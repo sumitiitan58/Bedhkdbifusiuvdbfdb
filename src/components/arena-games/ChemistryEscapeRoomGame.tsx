@@ -5,10 +5,13 @@ import {
   BookOpen,
   CheckCircle2,
   DoorOpen,
+  FileText,
   Flame,
   FlaskConical,
+  Grid3X3,
   KeyRound,
   Lightbulb,
+  Pause,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -22,6 +25,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { usePrepskm2 } from '../../context/Prepskm2Context';
 import { saveApexProfileStats } from '../../services/blueprintStore';
+import { ApexFullscreenShell, type ControlHintItem } from './ApexFullscreenShell';
 import {
   applyCyberLabPenalty,
   checkNumericalAnswer,
@@ -42,6 +46,37 @@ interface ChemistryEscapeRoomGameProps {
 }
 
 type CyberStationId = 'periodic' | 'mixing' | 'fume' | 'laser' | 'blast' | null;
+
+const CYBER_CONTROLS_HELP: ControlHintItem[] = [
+  { keys: '1 – 5', action: 'Open Lab Stations 1–5 (Periodic Safe to Blast Door)' },
+  { keys: 'P', action: 'Toggle Interactive Periodic Table Reference' },
+  { keys: 'H', action: 'Emergency Hint (−30s O₂)' },
+  { keys: 'Esc', action: 'Pause / Exit to Edition Selector' },
+];
+
+const KHANDAHAR_CONTROLS_HELP: ControlHintItem[] = [
+  { keys: '1 – 4', action: 'Inspect Nested Ruin Doors 1–4' },
+  { keys: 'R', action: 'Replay Voice Narrator Clue' },
+  { keys: 'T', action: 'Toggle Spoken Clues Transcript Drawer' },
+  { keys: 'Esc', action: 'Pause / Exit to Edition Selector' },
+];
+
+const QUICK_PERIODIC_ELEMENTS = [
+  { z: 1, sym: 'H', name: 'Hydrogen', note: '1s¹ · Oxidation ±1' },
+  { z: 6, sym: 'C', name: 'Carbon', note: '2s²2p² · Tetravalent' },
+  { z: 7, sym: 'N', name: 'Nitrogen', note: 'N₂ bond order = 3' },
+  { z: 8, sym: 'O', name: 'Oxygen', note: 'Peroxo O–O is −1 each' },
+  { z: 9, sym: 'F', name: 'Fluorine', note: 'Highest EN (4.0), always −1' },
+  { z: 15, sym: 'P', name: 'Phosphorus', note: 'PCl₅ sp³d (5 σ); P₄O₁₀ 4 P=O' },
+  { z: 16, sym: 'S', name: 'Sulfur', note: 'H₂SO₄: S = +6' },
+  { z: 17, sym: 'Cl', name: 'Chlorine', note: 'Highest electron affinity' },
+  { z: 24, sym: 'Cr', name: 'Chromium', note: '[Ar]3d⁵4s¹ · CrO₅ = +6' },
+  { z: 25, sym: 'Mn', name: 'Manganese', note: 'KMnO₄ acidic n-factor = 5' },
+  { z: 26, sym: 'Fe', name: 'Iron', note: 'Fe²⁺ (3d⁶): 4 unpaired in HS' },
+  { z: 27, sym: 'Co', name: 'Cobalt', note: '[Co(en)₂Cl₂]⁺: 3 stereoisomers' },
+  { z: 29, sym: 'Cu', name: 'Copper', note: '[Ar]3d¹⁰4s¹ · Cu²⁺ + 2e⁻ → Cu' },
+  { z: 54, sym: 'Xe', name: 'Xenon', note: 'XeF₄: sp³d², 2 LP, Sq Planar' },
+];
 
 function playSynthSfx(
   kind: 'click' | 'success' | 'buzzer' | 'explosion' | 'door-open',
@@ -131,6 +166,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
   const userScope = firebaseUser?.uid ?? 'guest';
 
   const [edition, setEdition] = useState<EscapeEdition | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [shakeActive, setShakeActive] = useState(false);
   const [smokePuff, setSmokePuff] = useState(false);
@@ -140,9 +176,11 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
   const [cyber, setCyber] = useState<CyberLabRunState>(() => createCyberLabRun('JEE Main'));
   const [activeStation, setActiveStation] = useState<CyberStationId>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [periodicModalOpen, setPeriodicModalOpen] = useState(false);
+  const [selectedElement, setSelectedElement] = useState(QUICK_PERIODIC_ELEMENTS[8]);
   const [formulaTab, setFormulaTab] = useState<'Physical' | 'Organic' | 'Inorganic'>('Physical');
   const [prepsBotTip, setPrepsBotTip] = useState(
-    'Tap any glowing Sector 7 station! Collect all 4 passcode digits & inventory tools to open the Hydraulic Blast Door.'
+    'Tap any glowing Sector 7 station (or press 1–5)! Collect all 4 passcode digits & inventory tools to open the Hydraulic Blast Door.'
   );
 
   // Cyber-Lab station local form inputs
@@ -160,11 +198,15 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
   const [c4CodeInput, setC4CodeInput] = useState('');
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [subtitleLine, setSubtitleLine] = useState('');
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [transcriptLog, setTranscriptLog] = useState<string[]>([]);
+  const [lanternPos, setLanternPos] = useState({ x: 50, y: 45 });
   const lastSpokenRef = useRef('');
 
   const speakNarrator = useCallback(
     (line: string) => {
       setSubtitleLine(line);
+      setTranscriptLog((prev) => (prev[0] === line ? prev : [line, ...prev].slice(0, 20)));
       lastSpokenRef.current = line;
       if (voiceMuted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       try {
@@ -203,9 +245,9 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
     };
   }, [edition, cyber.status, khandahar.status]);
 
-  // Cyber-Lab 1Hz countdown timer
+  // Cyber-Lab 1Hz countdown timer (pauses cleanly when ApexFullscreenShell is paused)
   useEffect(() => {
-    if (edition !== 'cyber-lab' || cyber.status !== 'playing') return;
+    if (edition !== 'cyber-lab' || cyber.status !== 'playing' || isPaused) return;
     const id = window.setInterval(() => {
       setCyber((prev) => {
         if (prev.status !== 'playing') return prev;
@@ -222,11 +264,11 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [edition, cyber.status]);
+  }, [edition, cyber.status, isPaused]);
 
-  // Khandahar 1Hz countdown timer
+  // Khandahar 1Hz countdown timer (pauses cleanly when ApexFullscreenShell is paused)
   useEffect(() => {
-    if (edition !== 'khandahar' || khandahar.status !== 'playing') return;
+    if (edition !== 'khandahar' || khandahar.status !== 'playing' || isPaused) return;
     const id = window.setInterval(() => {
       setKhandahar((prev) => {
         if (prev.status !== 'playing') return prev;
@@ -240,7 +282,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [edition, khandahar.status, sfxEnabled, speakNarrator]);
+  }, [edition, khandahar.status, isPaused, sfxEnabled, speakNarrator]);
 
   const triggerMistakeFx = useCallback(() => {
     playSynthSfx('buzzer', sfxEnabled);
@@ -255,6 +297,8 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       setCyberDifficulty(diff);
       setCyber(createCyberLabRun(diff, Date.now() + Math.floor(Math.random() * 999)));
       setActiveStation(null);
+      setPeriodicModalOpen(false);
+      setIsPaused(false);
       setSelectedReagent(0);
       setMixCoeffs([1, 1, 1]);
       setOrganicStepIdx(0);
@@ -262,7 +306,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       setBlastCodeInput('');
       setOverrideCoeffs([1, 1, 1]);
       setPrepsBotTip(
-        `Sector 7 lockdown active (${diff}). Solve all 4 lab stations to unlock the 4-digit Blast Door code!`
+        `Sector 7 lockdown active (${diff}). Solve stations 1–4 (keys 1–5) to unlock the 4-digit Blast Door code!`
       );
       setEdition('cyber-lab');
     },
@@ -276,6 +320,9 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       setKhandahar(fresh);
       setActiveDoorSlot(null);
       setC4CodeInput('');
+      setTranscriptLog([]);
+      setTranscriptOpen(false);
+      setIsPaused(false);
       setEdition('khandahar');
       speakNarrator(
         `You have entered ${fresh.chamberTitle}. A child is trapped beside an active C4 lock. Inspect all 4 nested doors to uncover the 4-digit chemistry disarm code.`
@@ -465,8 +512,8 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
     }
   };
 
-  const handleUseSmartHint = () => {
-    if (cyber.hintsRemaining <= 0) return;
+  const handleUseSmartHint = useCallback(() => {
+    if (cyber.hintsRemaining <= 0 || cyber.status !== 'playing') return;
     playSynthSfx('click', sfxEnabled);
     let hintMsg = cyber.puzzles.periodic.hint;
     if (!cyber.solvedStations.periodicSafe) hintMsg = `Periodic Safe Hint: ${cyber.puzzles.periodic.hint}`;
@@ -475,9 +522,54 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
     else if (!cyber.solvedStations.laserTerminal) hintMsg = `Laser Terminal Hint: ${cyber.puzzles.laser.hint}`;
     else hintMsg = `Final Override Hint: Balance ${cyber.puzzles.override.equationDisplay} with coefficients ${cyber.puzzles.override.targetCoefficients.join(', ')}.`;
 
-    setCyber((prev) => ({ ...prev, hintsRemaining: prev.hintsRemaining - 1 }));
-    setPrepsBotTip(hintMsg);
-  };
+    setCyber((prev) => ({
+      ...prev,
+      hintsRemaining: prev.hintsRemaining - 1,
+      timeRemainingSec: Math.max(0, prev.timeRemainingSec - 30),
+    }));
+    setPrepsBotTip(`[Emergency Hint −30s O₂] ${hintMsg}`);
+  }, [cyber, sfxEnabled]);
+
+  // Keyboard shortcuts for Cyber-Lab (1-5 stations, P Periodic Table, H Hint) & Khandahar (1-4 doors, R Replay, T Transcript)
+  useEffect(() => {
+    if (!edition || isPaused) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const k = e.key.toLowerCase();
+      if (edition === 'cyber-lab' && cyber.status === 'playing') {
+        if (k === '1') setActiveStation('periodic');
+        else if (k === '2') setActiveStation('mixing');
+        else if (k === '3') setActiveStation('fume');
+        else if (k === '4') setActiveStation('laser');
+        else if (k === '5') setActiveStation('blast');
+        else if (k === 'p') {
+          e.preventDefault();
+          setPeriodicModalOpen((o) => !o);
+        } else if (k === 'h') {
+          e.preventDefault();
+          handleUseSmartHint();
+        }
+      } else if (edition === 'khandahar' && khandahar.status === 'playing') {
+        if (k === '1' || k === '2' || k === '3' || k === '4') {
+          const slotIdx = Number(k) - 1;
+          const clue = khandahar.clues[slotIdx];
+          if (clue) {
+            playSynthSfx('click', sfxEnabled);
+            setActiveDoorSlot(slotIdx);
+          }
+        } else if (k === 'r') {
+          e.preventDefault();
+          speakNarrator(lastSpokenRef.current || khandahar.chamberTitle);
+        } else if (k === 't') {
+          e.preventDefault();
+          setTranscriptOpen((o) => !o);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [edition, isPaused, cyber.status, khandahar.status, khandahar.clues, khandahar.chamberTitle, handleUseSmartHint, sfxEnabled, speakNarrator]);
 
   // Khandahar Nested Door & C4 Disarm Handlers
   const handleSelectKhandaharDoor = (slotIdx: number) => {
@@ -600,7 +692,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
                 Cyber-Lab Sector 7
               </h3>
               <p className="text-sm text-slate-300 mt-2 leading-relaxed">
-                10:00 countdown &amp; Oxygen Integrity HUD. Solve 5 interactive lab stations: Periodic Wall Safe, Stoichiometry Mixing Bench, 3-Step Organic Fume Hood, Laser Numerical Terminal, and Hydraulic Blast Door.
+                12:00 countdown &amp; Oxygen Integrity HUD. Solve 5 interactive lab stations: Periodic Wall Safe, Stoichiometry Mixing Bench, 3-Step Organic Fume Hood, Laser Numerical Terminal, and Hydraulic Blast Door.
               </p>
               <div className="mt-4 flex items-center gap-2">
                 {(['JEE Main', 'JEE Advanced'] as const).map((diff) => (
@@ -688,24 +780,36 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
     ].filter(Boolean).length;
 
     return (
-      <div
-        className={`relative rounded-3xl bg-[#050A14] border border-cyan-500/30 overflow-hidden text-slate-100 ${
-          shakeActive ? 'animate-pulse ring-4 ring-rose-500' : ''
-        }`}
+      <ApexFullscreenShell
+        gameTitle={`Chemistry Escape · Cyber-Lab Sector 7`}
+        accentHex="#22D3EE"
+        audioEnabled={sfxEnabled}
+        onToggleAudio={() => setSfxEnabled((s) => !s)}
+        controlsHelp={CYBER_CONTROLS_HELP}
+        externalPaused={isPaused}
+        onPauseChange={setIsPaused}
+        onExit={() => setEdition(null)}
+        hideFloatingPauseButton
       >
+        <div
+          className={`relative flex-1 flex flex-col min-h-0 bg-[#050A14] overflow-hidden text-slate-100 ${
+            shakeActive ? 'animate-pulse ring-4 ring-rose-500' : ''
+          }`}
+        >
         {/* Top Sector 7 HUD */}
-        <div className="px-4 py-3 bg-[#091224] border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-3 sm:px-4 py-2.5 bg-[#091224] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setEdition(null)}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-              aria-label="Back to Edition Selector"
+              onClick={() => setIsPaused(true)}
+              className="min-h-[40px] px-3 rounded-xl bg-[#0F172A] border border-white/15 hover:border-[#22D3EE]/60 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+              aria-label="Pause Menu"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <Pause className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <span>Menu (Esc)</span>
             </button>
             <div>
-              <p className="text-xs font-mono uppercase tracking-wider text-cyan-400">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
                 Cyber-Lab Sector 7 · {cyber.difficulty}
               </p>
               <div className="flex items-center gap-3 text-xs font-mono tabular-nums mt-0.5">
@@ -722,7 +826,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Collected 4-Digit Passcode Slots */}
             <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs">
               <KeyRound className="w-3.5 h-3.5 text-cyan-400 mr-1" />
@@ -742,18 +846,28 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
 
             <button
               type="button"
+              data-testid="periodic-table-btn"
+              onClick={() => setPeriodicModalOpen(true)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold cursor-pointer"
+            >
+              <Grid3X3 className="w-3.5 h-3.5" />
+              [P] Periodic Table
+            </button>
+
+            <button
+              type="button"
               data-testid="formula-drawer-btn"
               onClick={() => setDrawerOpen((o) => !o)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              Formulas &amp; Hints ({cyber.hintsRemaining})
+              Formulas
             </button>
 
             <button
               type="button"
               onClick={() => setSfxEnabled((s) => !s)}
-              className="p-2 rounded-xl bg-slate-800 text-slate-200 cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-800 text-slate-200 cursor-pointer"
               aria-label="Toggle SFX"
             >
               {sfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -762,7 +876,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
         </div>
 
         {/* Interactive Sector 7 Lab Viewport */}
-        <div className="relative p-4 sm:p-6">
+        <div className="relative flex-1 min-h-0 overflow-y-auto p-3 sm:p-5">
           {smokePuff && (
             <div className="pointer-events-none absolute inset-0 z-20 bg-rose-500/20 flex items-center justify-center">
               <span className="px-4 py-2 rounded-xl bg-rose-950 border border-rose-500 text-rose-200 font-mono text-sm font-bold">
@@ -952,8 +1066,31 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
             ))}
           </div>
 
+          {/* Inventory & Clues Strip */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            <span className="text-slate-400 uppercase font-bold mr-1">Inventory:</span>
+            {[
+              { label: 'Lab Keycard', ok: cyber.inventory.labKeycard },
+              { label: 'Catalyst Vial', ok: cyber.inventory.catalystVial },
+              { label: 'Vent Chip', ok: cyber.inventory.ventChip },
+              { label: 'Laser Pass', ok: cyber.inventory.laserPass },
+            ].map((item) => (
+              <span
+                key={item.label}
+                className={`px-2.5 py-1 rounded-lg border font-bold ${
+                  item.ok
+                    ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-500'
+                }`}
+              >
+                {item.ok ? '✓ ' : '○ '}
+                {item.label}
+              </span>
+            ))}
+          </div>
+
           {/* Floating PrepsBot Guide Bar */}
-          <div className="mt-4 p-3.5 rounded-2xl bg-slate-900 border border-cyan-500/30 flex items-center justify-between gap-3">
+          <div className="mt-3 p-3.5 rounded-2xl bg-slate-900 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-slate-200">
               <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
               <span>
@@ -964,10 +1101,10 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
               type="button"
               disabled={cyber.hintsRemaining <= 0}
               onClick={handleUseSmartHint}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400/20 text-amber-300 text-xs font-bold disabled:opacity-40 shrink-0 cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-bold disabled:opacity-40 shrink-0 cursor-pointer"
             >
               <Lightbulb className="w-3.5 h-3.5" />
-              Hint ({cyber.hintsRemaining})
+              [H] Emergency Hint −30s ({cyber.hintsRemaining})
             </button>
           </div>
         </div>
@@ -1300,7 +1437,59 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
             </div>
           </div>
         )}
-      </div>
+        {/* Interactive Periodic Table Modal ([P] key) */}
+        {periodicModalOpen && (
+          <div className="fixed inset-0 z-[45] bg-slate-950/85 flex items-center justify-center p-4">
+            <div className="w-full max-w-2xl rounded-2xl bg-[#0F172A] border border-cyan-500/45 p-5 space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <Grid3X3 className="w-4 h-4 text-cyan-400" />
+                  <h3 className="font-display font-bold text-base text-white">
+                    Interactive JEE/NEET Periodic Reference
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPeriodicModalOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                {QUICK_PERIODIC_ELEMENTS.map((el) => {
+                  const active = selectedElement.z === el.z;
+                  return (
+                    <button
+                      key={el.z}
+                      type="button"
+                      onClick={() => setSelectedElement(el)}
+                      className={`p-2 rounded-xl border text-center cursor-pointer transition ${
+                        active
+                          ? 'bg-cyan-500/25 border-cyan-400 text-white'
+                          : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-cyan-500/50'
+                      }`}
+                    >
+                      <div className="font-mono text-[10px] text-cyan-400">{el.z}</div>
+                      <div className="font-display text-base font-bold">{el.sym}</div>
+                      <div className="text-[10px] text-slate-400 truncate">{el.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#070B14] border border-cyan-500/30 flex items-center justify-between gap-3">
+                <div>
+                  <div className="font-display font-bold text-sm text-white">
+                    {selectedElement.name} ({selectedElement.sym}) · Atomic Number Z = {selectedElement.z}
+                  </div>
+                  <div className="font-mono text-xs text-cyan-300 mt-0.5">{selectedElement.note}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        </div>
+      </ApexFullscreenShell>
     );
   }
 
@@ -1308,23 +1497,52 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
   // EDITION 2: KHANDAHAR (RUINED BUILDING)
   // ==========================================
   return (
+    <ApexFullscreenShell
+      gameTitle={`Chemistry Escape · ${khandahar.chamberTitle}`}
+      accentHex="#F59E0B"
+      audioEnabled={!voiceMuted}
+      onToggleAudio={() => {
+        const nextMuted = !voiceMuted;
+        setVoiceMuted(nextMuted);
+        if (nextMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      }}
+      controlsHelp={KHANDAHAR_CONTROLS_HELP}
+      externalPaused={isPaused}
+      onPauseChange={setIsPaused}
+      onExit={() => setEdition(null)}
+      hideFloatingPauseButton
+    >
     <div
-      className={`relative rounded-3xl bg-[#130B08] border border-amber-500/35 overflow-hidden text-stone-100 ${
+      onPointerMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+        const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+        setLanternPos({ x, y });
+      }}
+      className={`relative flex-1 flex flex-col min-h-0 bg-[#130B08] overflow-hidden text-stone-100 ${
         shakeActive ? 'animate-pulse ring-4 ring-red-600' : ''
       }`}
     >
+      {/* Dynamic Cursor/Touch Lantern Glow Spotlight */}
+      <div
+        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-150"
+        style={{
+          background: `radial-gradient(circle 280px at ${lanternPos.x}% ${lanternPos.y}%, rgba(251,191,36,0.14), rgba(8,4,2,0.58) 72%)`,
+        }}
+      />
       {/* Top Khandahar HUD */}
-      <div className="px-4 py-3 bg-[#1E110C] border-b border-stone-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 relative z-20 px-3 sm:px-4 py-2.5 bg-[#1E110C] border-b border-stone-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setEdition(null)}
-            className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 cursor-pointer"
+            onClick={() => setIsPaused(true)}
+            className="min-h-[40px] px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <Pause className="w-3.5 h-3.5 text-amber-400" />
+            <span>Menu (Esc)</span>
           </button>
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-amber-400">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
               {khandahar.chamberTitle} · {khandahar.difficultyLabel}
             </p>
             <div className="flex items-center gap-3 text-xs font-mono tabular-nums mt-0.5">
@@ -1337,13 +1555,22 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => speakNarrator(lastSpokenRef.current || khandahar.chamberTitle)}
-            className="px-3 py-1.5 rounded-xl bg-stone-800 text-amber-300 text-xs font-bold cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-300 text-xs font-bold cursor-pointer"
           >
-            Replay Voice
+            [R] Replay Voice
+          </button>
+          <button
+            type="button"
+            data-testid="khandahar-transcript-btn"
+            onClick={() => setTranscriptOpen((o) => !o)}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5 text-amber-400" />
+            [T] Transcript ({transcriptLog.length})
           </button>
           <button
             type="button"
@@ -1352,7 +1579,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
               setVoiceMuted(nextMuted);
               if (nextMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
             }}
-            className="p-2 rounded-xl bg-stone-800 text-stone-200 cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-stone-800 text-stone-200 cursor-pointer"
             aria-label="Toggle Voice Narrator"
           >
             {voiceMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -1361,7 +1588,7 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
       </div>
 
       {/* Haunted Ruin Chamber + Trapped Child Survivor & 4 Nested Doors */}
-      <div className="p-4 sm:p-6 space-y-5">
+      <div className="relative z-20 flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
         {/* Live Voice-Over Subtitle Bar */}
         <div className="p-3 rounded-xl bg-stone-950/90 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
           <Volume2 className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1425,28 +1652,90 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full md:w-auto">
-            <input
-              data-testid="khandahar-c4-input"
-              type="text"
-              maxLength={4}
-              value={c4CodeInput}
-              onChange={(e) => setC4CodeInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              placeholder="0000"
-              className="w-36 rounded-xl bg-stone-950 border border-red-500/50 px-3 py-2.5 font-mono text-xl tracking-[0.35em] text-center text-red-300"
-            />
-            <button
-              type="button"
-              data-testid="khandahar-disarm-btn"
-              disabled={c4CodeInput.length < 4}
-              onClick={handleDisarmC4}
-              className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-black text-sm cursor-pointer"
-            >
-              DISARM C4
-            </button>
+          <div className="space-y-3 w-full md:w-auto">
+            <div className="flex items-center gap-2.5">
+              <input
+                data-testid="khandahar-c4-input"
+                type="text"
+                maxLength={4}
+                value={c4CodeInput}
+                onChange={(e) => setC4CodeInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="0000"
+                className="w-36 rounded-xl bg-stone-950 border border-red-500/50 px-3 py-2.5 font-mono text-xl tracking-[0.35em] text-center text-red-300"
+              />
+              <button
+                type="button"
+                data-testid="khandahar-disarm-btn"
+                disabled={c4CodeInput.length < 4}
+                onClick={handleDisarmC4}
+                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-black text-sm cursor-pointer"
+              >
+                DISARM C4
+              </button>
+            </div>
+
+            {/* On-Screen 0–9 C4 Touch Keypad */}
+            <div className="grid grid-cols-6 gap-1.5 max-w-xs">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => setC4CodeInput((prev) => (prev.length < 4 ? prev + digit : prev))}
+                  className="min-h-[40px] rounded-lg bg-stone-900 hover:bg-amber-500/25 border border-stone-700 font-mono text-sm font-bold text-amber-200 cursor-pointer"
+                >
+                  {digit}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setC4CodeInput((prev) => prev.slice(0, -1))}
+                className="min-h-[40px] rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 font-mono text-xs font-bold text-stone-300 cursor-pointer"
+              >
+                ⌫
+              </button>
+              <button
+                type="button"
+                onClick={() => setC4CodeInput('')}
+                className="min-h-[40px] rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 font-mono text-xs font-bold text-rose-300 cursor-pointer"
+              >
+                CLR
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Khandahar Spoken Clues Transcript Drawer */}
+      {transcriptOpen && (
+        <div className="fixed inset-y-0 right-0 z-[45] w-80 max-w-[90vw] bg-[#1A0E0A] border-l border-amber-500/40 p-5 shadow-2xl overflow-y-auto">
+          <div className="flex items-center justify-between pb-3 border-b border-stone-800">
+            <h3 className="font-display font-bold text-base text-amber-300">
+              Spoken Clues Transcript
+            </h3>
+            <button
+              type="button"
+              onClick={() => setTranscriptOpen(false)}
+              className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <ul className="mt-3 space-y-2 text-xs text-stone-200">
+            {transcriptLog.length === 0 ? (
+              <li className="text-stone-400">No narrator clues logged yet.</li>
+            ) : (
+              transcriptLog.map((entry, idx) => (
+                <li
+                  key={idx}
+                  className="p-2.5 rounded-xl bg-stone-950/90 border border-stone-800 leading-relaxed"
+                >
+                  {entry}
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      )}
 
       {/* Nested Door Chemistry Question Modal */}
       {activeDoorSlot !== null && khandahar.status === 'playing' && (
@@ -1538,5 +1827,6 @@ export function ChemistryEscapeRoomGame({ onBack }: ChemistryEscapeRoomGameProps
         </div>
       )}
     </div>
+    </ApexFullscreenShell>
   );
 }

@@ -34,6 +34,7 @@ import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
 import { NativeBannerAd } from '../components/ads/NativeBannerAd';
 import { GuestDownloadBadge } from '../components/monetization/GuestDownloadBadge';
+import { EmptySectionCard } from '../components/EmptySectionCard';
 import { useAuth } from '../context/AuthContext';
 import { useDownloadGate } from '../context/DownloadGateContext';
 import { usePlatformData } from '../context/PlatformDataContext';
@@ -770,27 +771,15 @@ export default function MaterialsPage() {
             {/* Resource Cards OR Inline Chapter DPPs Inside Selected Sub-Tab */}
             {activeSubTab === 'chapter-dpps' ? (
               activeChapterDpps.items.length === 0 ? (
-                <ReusableCard className="py-12 text-center space-y-3">
-                  <ClipboardList className="w-10 h-10 text-slate-400 mx-auto" />
-                  <h2 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white">
-                    No Inline DPPs Published for This Subject Yet
-                  </h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Switch to the Inline Chapter DPPs tab on Study Materials or attempt a full NTA CBT Mock Test.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                    <ReusableButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleSwitchMode('dpps')}
-                    >
-                      Browse All Inline DPPs
-                    </ReusableButton>
-                    <ReusableButton variant="primary" size="sm" to="/cbt-mocks">
-                      Open CBT Mock Tests
-                    </ReusableButton>
-                  </div>
-                </ReusableCard>
+                <EmptySectionCard
+                  icon={<ClipboardList className="w-5 h-5" />}
+                  title={`Generate a Custom ${cleanActiveChapterName} DPP`}
+                  description={`No curated Chapter DPP is published for ${cleanActiveChapterName} yet — build a timed custom DPP instantly or launch a full NTA CBT Mock Test.`}
+                  primaryCtaLabel="Generate Custom DPP Now →"
+                  primaryCtaTo="/dpp"
+                  secondaryCtaLabel="Browse All Inline DPPs"
+                  onSecondaryAction={() => handleSwitchMode('dpps')}
+                />
               ) : (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -818,38 +807,56 @@ export default function MaterialsPage() {
                 </div>
               )
             ) : currentTabItems.length === 0 ? (
-              <ReusableCard className="py-12 text-center space-y-3">
-                <FolderOpen className="w-10 h-10 text-slate-400 mx-auto" />
-                <h2 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white">
-                  No {CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.label} in this chapter yet
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  {onlyBookmarked
-                    ? 'Clear the Saved Only filter or switch tabs to browse other resources in this chapter.'
-                    : 'Check the other resource tabs above, solve an inline Chapter DPP, or ask Preps AI for a quick chapter formula recap.'}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                  {onlyBookmarked && (
-                    <ReusableButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setOnlyBookmarked(false)}
-                    >
-                      Show All Resources
-                    </ReusableButton>
-                  )}
-                  <ReusableButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setActiveSubTab('chapter-dpps')}
-                  >
-                    Open Chapter DPPs
-                  </ReusableButton>
-                  <ReusableButton variant="primary" size="sm" to="/preps-ai">
-                    Ask Preps AI About This Chapter
-                  </ReusableButton>
-                </div>
-              </ReusableCard>
+              activeSubTab === 'chapter-pyqs' ? (
+                <EmptySectionCard
+                  icon={<Sparkles className="w-5 h-5" />}
+                  title={`Practice ${cleanActiveChapterName} PYQs Live`}
+                  description={
+                    onlyBookmarked
+                      ? 'No saved PYQ PDFs in this chapter yet. Clear Saved Only or jump straight into the live Chapter PYQ Sprint.'
+                      : `No static PYQ PDF is attached for ${cleanActiveChapterName} yet — solve exam-pattern questions immediately in the live PYQ Sprint.`
+                  }
+                  primaryCtaLabel="Practice Chapter PYQ Sprint →"
+                  primaryCtaTo="/workspace"
+                  secondaryCtaLabel={onlyBookmarked ? 'Show All Resources' : 'Open Chapter DPPs'}
+                  onSecondaryAction={() =>
+                    onlyBookmarked ? setOnlyBookmarked(false) : setActiveSubTab('chapter-dpps')
+                  }
+                />
+              ) : activeSubTab === 'mind-maps' ? (
+                <EmptySectionCard
+                  icon={<Layers className="w-5 h-5" />}
+                  title={`Mind Map Coming Soon for ${cleanActiveChapterName}`}
+                  description={
+                    onlyBookmarked
+                      ? 'No bookmarked Mind Maps here yet. Clear Saved Only or revise using the high-yield Formula Sheet.'
+                      : `While the visual mind map for ${cleanActiveChapterName} is being curated, revise every equation using the Formula Sheet tab.`
+                  }
+                  primaryCtaLabel="Open Formula Sheet Instead →"
+                  onPrimaryAction={() => {
+                    setOnlyBookmarked(false);
+                    setActiveSubTab('formula-sheets');
+                  }}
+                  secondaryCtaLabel="Ask Preps AI for Summary"
+                  secondaryCtaTo="/preps-ai"
+                />
+              ) : (
+                <EmptySectionCard
+                  icon={<FolderOpen className="w-5 h-5" />}
+                  title={`No ${CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.label} in ${cleanActiveChapterName} yet`}
+                  description={
+                    onlyBookmarked
+                      ? 'Clear the Saved Only filter or switch tabs to browse other resources in this chapter.'
+                      : 'Solve an inline Chapter DPP right away or ask Preps AI for a structured chapter recap.'
+                  }
+                  primaryCtaLabel="Generate Custom DPP Now →"
+                  primaryCtaTo="/dpp"
+                  secondaryCtaLabel={onlyBookmarked ? 'Show All Resources' : 'Open Chapter DPPs'}
+                  onSecondaryAction={() =>
+                    onlyBookmarked ? setOnlyBookmarked(false) : setActiveSubTab('chapter-dpps')
+                  }
+                />
+              )
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
                 {currentTabItems.map((mat) => {
@@ -1258,26 +1265,19 @@ export default function MaterialsPage() {
                 />
 
                 {publishedDpps.length === 0 ? (
-                  <ReusableCard className="py-14 text-center space-y-3">
-                    <ClipboardList className="w-10 h-10 text-slate-400 mx-auto" />
-                    <h2 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white">
-                      No Chapter DPPs Match This Filter
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                      Switch to All Classes &amp; Exam Tracks or All Subjects to browse all available timed Chapter DPPs.
-                    </p>
-                    <ReusableButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedCohort('all');
-                        setSelectedSubjectId('all');
-                        setSearchQuery('');
-                      }}
-                    >
-                      Show All Chapter DPPs
-                    </ReusableButton>
-                  </ReusableCard>
+                  <EmptySectionCard
+                    icon={<ClipboardList className="w-5 h-5" />}
+                    title="No Chapter DPPs Match This Filter"
+                    description="Launch a custom chapter DPP tailored to your current syllabus or switch to all exam tracks to browse every published DPP."
+                    primaryCtaLabel="Generate Custom DPP Now →"
+                    primaryCtaTo="/dpp"
+                    secondaryCtaLabel="Show All Chapter DPPs"
+                    onSecondaryAction={() => {
+                      setSelectedCohort('all');
+                      setSelectedSubjectId('all');
+                      setSearchQuery('');
+                    }}
+                  />
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     {publishedDpps.map((dpp) => renderDppCard(dpp))}

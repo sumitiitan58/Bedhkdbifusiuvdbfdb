@@ -24,7 +24,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { ChromaKeyMascotVideo } from '../components/hero/ChromaKeyMascotVideo';
+import { HOME_SCHOLAR_ROBOT_IMAGE } from '../utils/empireBuilderLogic';
 import { PageLayout } from '../layouts/PageLayout';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { SeoHead } from '../components/SeoHead';
@@ -340,12 +340,23 @@ const PALETTE_CYCLE: Record<PaletteStatus, PaletteStatus> = {
   skipped: 'unanswered',
 };
 
-const MASTERY_STAGES = [
-  { id: 'ncert', label: 'NCERT' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'dpp', label: 'DPP' },
-  { id: 'pyqs', label: 'PYQs' },
-  { id: 'mock', label: 'Mock' },
+type MasteryStageKey = 'ncert' | 'notes' | 'dpp' | 'pyqs' | 'mock';
+
+const HOME_MASTERY_STORAGE_KEY = 'prepskm_home_mastery_electrostatics';
+
+const MASTERY_STAGES: ReadonlyArray<{ key: MasteryStageKey; label: string }> = [
+  { key: 'ncert', label: 'NCERT' },
+  { key: 'notes', label: 'Notes' },
+  { key: 'dpp', label: 'DPP' },
+  { key: 'pyqs', label: 'PYQs' },
+  { key: 'mock', label: 'Mock' },
+];
+
+const HERO_QUICK_SHORTCUTS = [
+  { id: 'qs-pyqs', label: 'PYQs', to: '/learn?tab=pyqs', icon: BookOpen, accent: 'text-[#22D3EE]' },
+  { id: 'qs-mock', label: 'Mock Test', to: '/cbt-mocks', icon: ClipboardCheck, accent: 'text-[#F97316]' },
+  { id: 'qs-ai', label: 'AI Chat', to: '/preps-ai', icon: Sparkles, accent: 'text-[#38BDF8]' },
+  { id: 'qs-arena', label: 'Apex Arena', to: '/arena', icon: Gamepad2, accent: 'text-[#FF9E3D]' },
 ];
 
 const DAILY_TRIFECTA = [
@@ -398,7 +409,7 @@ const SUBJECT_TRACKS = [
 ];
 
 export function HomePage() {
-  const { openOnboardingModal } = useAuth();
+  const { firebaseUser, openOnboardingModal } = useAuth();
 
   // Hero PrepBot Interactive Stage state
   const [completedTasks, setCompletedTasks] = useState<string[]>(['pyqs']);
@@ -429,8 +440,22 @@ export function HomePage() {
   // Bento 4: 15-Bubble NTA CBT Palette state
   const [palette, setPalette] = useState<PaletteStatus[]>(INITIAL_PALETTE);
 
-  // Bento 5: 5-Stage Chapter Mastery state
-  const [masteryDone, setMasteryDone] = useState<string[]>(['ncert', 'notes', 'dpp']);
+  // Bento 5: 5-Stage Chapter Mastery state (persisted to localStorage)
+  const [masteryDone, setMasteryDone] = useState<MasteryStageKey[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(HOME_MASTERY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const validKeys = new Set<MasteryStageKey>(['ncert', 'notes', 'dpp', 'pyqs', 'mock']);
+          return parsed.filter((k): k is MasteryStageKey => validKeys.has(k));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return ['ncert', 'notes', 'dpp'];
+  });
 
   // Bento 6: Daily Trifecta state
   const [trifectaDone, setTrifectaDone] = useState<string[]>(['t1']);
@@ -600,11 +625,19 @@ export function HomePage() {
     setPalette((prev) => prev.map((st, i) => (i === idx ? PALETTE_CYCLE[st] : st)));
   };
 
-  const handleToggleMastery = (stageId: string) => {
+  const toggleStage = (stageKey: MasteryStageKey) => {
     playClick();
-    setMasteryDone((prev) =>
-      prev.includes(stageId) ? prev.filter((id) => id !== stageId) : [...prev, stageId]
-    );
+    setMasteryDone((prev) => {
+      const next = prev.includes(stageKey)
+        ? prev.filter((id) => id !== stageKey)
+        : [...prev, stageKey];
+      try {
+        window.localStorage.setItem(HOME_MASTERY_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   };
 
   const handleToggleTrifecta = (taskId: string) => {
@@ -622,8 +655,9 @@ export function HomePage() {
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - sprintProgress);
 
-  const masteryPercent = Math.round((masteryDone.length / MASTERY_STAGES.length) * 100);
+  const masteryPercent = Math.round((masteryDone.length / 5) * 100);
   const trifectaXp = trifectaDone.length * 50;
+  const heroXpEarnedToday = completedTasks.length * 40 + trifectaXp;
   const answeredCount = palette.filter((s) => s === 'answered').length;
   const markedCount = palette.filter((s) => s === 'marked').length;
 
@@ -657,18 +691,18 @@ export function HomePage() {
         />
 
         <ResponsiveContainer>
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-7 items-center">
             {/* LEFT COLUMN: Slogan, Subheadline, CTAs & Stats */}
-            <div className="lg:col-span-6 space-y-6">
+            <div className="lg:col-span-6 min-w-0 space-y-5">
               {/* Hero Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0B1120]/90 border border-[#00D4FF]/30 text-[#00D4FF] text-sm tracking-wide shadow-[0_0_24px_rgba(0,212,255,0.12)]">
-                <span className="w-2 h-2 rounded-full bg-[#FF7A00] animate-pulse" />
-                <span>JEE, NEET &amp; Class 9–12 • 100% Free Forever</span>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0B1120]/90 border border-[#00D4FF]/30 text-[#00D4FF] text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(0,212,255,0.12)] max-w-full">
+                <span className="w-2 h-2 rounded-full bg-[#FF7A00] animate-pulse shrink-0" />
+                <span className="truncate">JEE, NEET &amp; Class 9–12 • 100% Free Forever</span>
               </div>
 
               {/* Main Hero Slogan */}
-              <h1 className="font-display text-4xl sm:text-[2.95rem] xl:text-[3.2rem] font-bold leading-[1.12] tracking-tight text-[#F8FAFC]">
-                <span className="block sm:whitespace-nowrap">One desk for JEE &amp; NEET.</span>
+              <h1 className="font-display text-4xl sm:text-[2.75rem] xl:text-[3.1rem] font-bold leading-[1.12] tracking-tight text-[#F8FAFC]">
+                <span className="block xl:whitespace-nowrap">One desk for JEE &amp; NEET.</span>
                 <span className="block text-[#94A3B8]">Zero chaos.</span>
                 <span className="relative inline-block mt-1">
                   <span className="bg-gradient-to-r from-[#FF7A00] via-[#FF9E3D] to-[#00D4FF] bg-clip-text text-transparent">
@@ -707,24 +741,37 @@ export function HomePage() {
               </h1>
 
               {/* Subheadline */}
-              <p className="text-lg sm:text-xl leading-relaxed text-[#94A3B8] max-w-xl">
+              <p className="text-base sm:text-lg leading-relaxed text-[#94A3B8] max-w-xl">
                 Handwritten notes, chapter-wise DPPs, authentic NTA CBT mocks, Apex Arena duels, and a live Preps AI
                 whiteboard tutor — all 100% free inside one obsidian workspace.
               </p>
 
-              {/* Primary & Secondary CTAs */}
+              {/* Primary & Secondary CTAs (Auth-Aware Primary Action) */}
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    openOnboardingModal();
-                  }}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap"
-                >
-                  <span>Start Free</span>
-                  <ArrowRight className="w-5 h-5" />
-                </button>
+                {firebaseUser ? (
+                  <Link
+                    to="/workspace"
+                    onClick={() => playNav()}
+                    data-testid="hero-primary-cta"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap"
+                  >
+                    <span>Continue Studying</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="hero-primary-cta"
+                    onClick={() => {
+                      playClick();
+                      openOnboardingModal();
+                    }}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <span>Start Free</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </button>
+                )}
 
                 <a
                   href="#five-spaces"
@@ -739,55 +786,55 @@ export function HomePage() {
               <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-400/15 max-w-lg">
                 <div>
                   <p className="font-mono text-xl sm:text-2xl font-bold text-[#F8FAFC] tabular-nums">1,00,000+</p>
-                  <p className="text-sm text-[#94A3B8]">Practice Questions</p>
+                  <p className="text-xs sm:text-sm text-[#94A3B8]">Practice Questions</p>
                 </div>
                 <div>
                   <p className="font-mono text-xl sm:text-2xl font-bold text-[#00D4FF] tabular-nums">3,771</p>
-                  <p className="text-sm text-[#94A3B8]">Mapped Concepts</p>
+                  <p className="text-xs sm:text-sm text-[#94A3B8]">Mapped Concepts</p>
                 </div>
                 <div>
                   <p className="font-mono text-xl sm:text-2xl font-bold text-[#FF7A00] tabular-nums">100%</p>
-                  <p className="text-sm text-[#94A3B8]">Free Forever</p>
+                  <p className="text-xs sm:text-sm text-[#94A3B8]">Free Forever</p>
                 </div>
               </div>
             </div>
 
-            {/* RIGHT COLUMN: 3D Chroma-Keyed Mascot Stage + Speech Bubble + 4 Interactive Task Cards */}
-            <div className="lg:col-span-6">
-              <div className="relative obsidian-card rounded-3xl p-5 sm:p-6 border border-slate-400/15 overflow-hidden">
+            {/* RIGHT COLUMN: Compact Study Hub Widget (PrepSMBot Avatar + Quick Shortcuts + Daily XP Progress) */}
+            <div className="lg:col-span-6 min-w-0">
+              <div className="relative obsidian-card rounded-3xl p-4 sm:p-5 border border-slate-400/15 overflow-hidden">
                 {/* Subtle radial interior aura */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0"
                   style={{
                     background:
-                      'radial-gradient(circle at 50% 38%, rgba(0, 212, 255, 0.14), rgba(37, 99, 235, 0.08) 45%, transparent 74%)',
+                      'radial-gradient(circle at 50% 35%, rgba(0, 212, 255, 0.13), rgba(37, 99, 235, 0.07) 45%, transparent 74%)',
                   }}
                 />
 
-                {/* Top Control Strip: Live Speech Bubble + Voice Mute/Unmute & Hear Buddy */}
-                <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 mb-2">
+                {/* Top Control Strip: PrepSMBot Avatar Pill + Speech Bubble + Voice Controls */}
+                <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 mb-2.5">
                   <div
-                    className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#060A14]/85 border border-[#00D4FF]/30 max-w-xs sm:max-w-sm shadow-lg"
+                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl bg-[#060A14]/88 border border-[#00D4FF]/30 max-w-xs sm:max-w-sm shadow-lg"
                     data-testid="prepbot-speech-bubble"
                   >
-                    <span
-                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        isSpeaking ? 'bg-[#FF7A00] animate-ping' : 'bg-[#00D4FF]'
-                      }`}
+                    <img
+                      src={HOME_SCHOLAR_ROBOT_IMAGE}
+                      alt="PrepsKM Scholar Robot Avatar"
+                      className="w-8 h-8 rounded-full object-cover shrink-0 bg-[#0B1426] border border-[#22D3EE]/40 p-0.5"
                     />
                     <motion.p
                       key={activeBubbleText}
                       initial={{ opacity: 0.65, y: 3 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.16 }}
-                      className="text-base text-[#F8FAFC] leading-snug"
+                      className="text-sm font-medium text-[#F8FAFC] leading-snug"
                     >
                       {activeBubbleText}
                     </motion.p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <label className="sr-only" htmlFor="home-gemini-voice-select">
                       Select Gemini Voice
                     </label>
@@ -796,7 +843,7 @@ export function HomePage() {
                       aria-label="Gemini Voice"
                       value={selectedVoice}
                       onChange={(e) => handleSelectGeminiVoice(e.target.value as GeminiVoiceName)}
-                      className="h-9 px-2.5 rounded-xl bg-[#060A14]/90 border border-[#00D4FF]/35 text-[#E2E8F0] text-xs font-mono font-semibold focus:border-[#00D4FF] focus:outline-none"
+                      className="h-8 px-2 rounded-xl bg-[#060A14]/90 border border-[#00D4FF]/35 text-[#E2E8F0] text-[11px] font-mono font-semibold focus:border-[#00D4FF] focus:outline-none"
                     >
                       {GEMINI_VOICES.map((voice) => (
                         <option key={voice.id} value={voice.id} className="bg-[#0B1120] text-[#F8FAFC]">
@@ -808,9 +855,9 @@ export function HomePage() {
                     <button
                       type="button"
                       onClick={handleHearBuddy}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF7A00]/15 hover:bg-[#FF7A00]/25 border border-[#FF7A00]/45 text-[#FF9E3D] text-sm font-bold transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#FF7A00]/15 hover:bg-[#FF7A00]/25 border border-[#FF7A00]/45 text-[#FF9E3D] text-xs font-bold transition-colors whitespace-nowrap"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <Volume2 className="w-3.5 h-3.5" />
                       <span>{isSpeaking ? 'Speaking...' : 'Hear Buddy'}</span>
                     </button>
 
@@ -819,21 +866,21 @@ export function HomePage() {
                       onClick={handleToggleVoice}
                       aria-label={voiceEnabled ? 'Mute PrepBot voice' : 'Unmute PrepBot voice'}
                       title={voiceEnabled ? 'Voice On (click to mute)' : 'Voice Off (click to unmute)'}
-                      className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-colors ${
+                      className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border transition-colors ${
                         voiceEnabled
                           ? 'bg-[#00D4FF]/15 border-[#00D4FF]/45 text-[#00D4FF]'
                           : 'bg-[#0B1120] border-slate-500/30 text-[#94A3B8]'
                       }`}
                     >
-                      {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                      {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                 </div>
 
-                {/* Central Stage: 3D Chroma-Keyed Muted AI Robot Video + 4 Orbiting Clickable Cards */}
-                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-12 items-center gap-3 py-1">
+                {/* Central Stage: 3D Chroma-Keyed Mascot + 4 Compact Interactive Daily Task Cards */}
+                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-12 items-center gap-2.5 py-0.5">
                   {/* Left 2 Orbiting Cards */}
-                  <div className="sm:col-span-4 space-y-3 order-2 sm:order-1">
+                  <div className="sm:col-span-4 space-y-2 order-2 sm:order-1">
                     {ORBITAL_TASKS.slice(0, 2).map((task) => {
                       const done = completedTasks.includes(task.id);
                       return (
@@ -842,40 +889,63 @@ export function HomePage() {
                           type="button"
                           onClick={() => handleToggleOrbitalTask(task)}
                           aria-pressed={done}
-                          className={`w-full text-left p-3 rounded-2xl border backdrop-blur-md transition-all duration-200 ${
+                          className={`w-full text-left p-2.5 rounded-2xl border backdrop-blur-md transition-all duration-200 cursor-pointer ${
                             done
-                              ? 'bg-[#0E1A30]/95 border-[#00D4FF]/55 shadow-[0_0_20px_rgba(0,212,255,0.14)]'
+                              ? 'bg-[#0E1A30]/95 border-[#22D3EE]/55 shadow-[0_0_16px_rgba(34,211,238,0.14)]'
                               : `bg-[#0B1120]/85 border-slate-400/15 ${task.accentBorder}`
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="flex items-center gap-2 text-sm font-bold text-[#F8FAFC] leading-tight">
+                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#F8FAFC] leading-tight">
                               <span className={`w-2 h-2 rounded-full shrink-0 ${task.dotColor}`} />
                               <span>{task.label}</span>
                             </span>
                             <span
-                              className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
+                              className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
                                 done
                                   ? 'bg-[#FF7A00] border-[#FF7A00] text-[#060A14]'
                                   : 'border-slate-500/40 text-transparent'
                               }`}
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <Check className="w-3 h-3 stroke-[3]" />
                             </span>
                           </div>
-                          <p className="text-xs text-[#94A3B8] mt-1 pl-4">{task.meta}</p>
+                          <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5">{task.meta}</p>
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Center Transparent 3D Chroma-Key Mascot Video */}
-                  <div className="sm:col-span-4 flex justify-center order-1 sm:order-2">
-                    <ChromaKeyMascotVideo src="/video_1.mp4" onClick={handleHearBuddy} />
+                  {/* Center Redesigned Education-Themed Scholar Robot Avatar */}
+                  <div className="sm:col-span-4 flex flex-col items-center justify-center gap-2 order-1 sm:order-2">
+                    <motion.button
+                      type="button"
+                      data-testid="home-scholar-robot"
+                      onClick={handleHearBuddy}
+                      aria-label="Tap PrepsKM Scholar Robot to hear study motivation"
+                      whileHover={{ y: -4, scale: 1.04 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="group relative w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-gradient-to-b from-white via-[#F8FAFC] to-[#E2E8F0] ring-4 ring-[#22D3EE]/55 hover:ring-[#22D3EE] p-2.5 shadow-[0_18px_40px_rgba(0,0,0,0.55),0_0_36px_rgba(34,211,238,0.28)] flex items-center justify-center overflow-hidden cursor-pointer transition-all"
+                    >
+                      <motion.img
+                        src={HOME_SCHOLAR_ROBOT_IMAGE}
+                        alt="PrepsKM Education Scholar Robot"
+                        animate={{ y: [0, -4, 0] }}
+                        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+                        className="relative z-10 w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(15,23,42,0.18)]"
+                      />
+                    </motion.button>
+                    <button
+                      type="button"
+                      onClick={handleHearBuddy}
+                      className="px-3 py-1 rounded-full bg-[#070B14]/90 border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[10px] font-mono font-bold text-[#22D3EE] whitespace-nowrap cursor-pointer transition-colors"
+                    >
+                      PrepsBot Scholar · Tap to Talk
+                    </button>
                   </div>
 
                   {/* Right 2 Orbiting Cards */}
-                  <div className="sm:col-span-4 space-y-3 order-3">
+                  <div className="sm:col-span-4 space-y-2 order-3">
                     {ORBITAL_TASKS.slice(2, 4).map((task) => {
                       const done = completedTasks.includes(task.id);
                       return (
@@ -884,49 +954,72 @@ export function HomePage() {
                           type="button"
                           onClick={() => handleToggleOrbitalTask(task)}
                           aria-pressed={done}
-                          className={`w-full text-left p-3 rounded-2xl border backdrop-blur-md transition-all duration-200 ${
+                          className={`w-full text-left p-2.5 rounded-2xl border backdrop-blur-md transition-all duration-200 cursor-pointer ${
                             done
-                              ? 'bg-[#0E1A30]/95 border-[#FF7A00]/55 shadow-[0_0_20px_rgba(255,122,0,0.14)]'
+                              ? 'bg-[#0E1A30]/95 border-[#FF7A00]/55 shadow-[0_0_16px_rgba(255,122,0,0.14)]'
                               : `bg-[#0B1120]/85 border-slate-400/15 ${task.accentBorder}`
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="flex items-center gap-2 text-sm font-bold text-[#F8FAFC] leading-tight">
+                            <span className="flex items-center gap-1.5 text-xs font-bold text-[#F8FAFC] leading-tight">
                               <span className={`w-2 h-2 rounded-full shrink-0 ${task.dotColor}`} />
                               <span>{task.label}</span>
                             </span>
                             <span
-                              className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
+                              className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
                                 done
                                   ? 'bg-[#FF7A00] border-[#FF7A00] text-[#060A14]'
                                   : 'border-slate-500/40 text-transparent'
                               }`}
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <Check className="w-3 h-3 stroke-[3]" />
                             </span>
                           </div>
-                          <p className="text-xs text-[#94A3B8] mt-1 pl-4">{task.meta}</p>
+                          <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5">{task.meta}</p>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Daily Progress Bar ("X / 4 done today") */}
-                <div className="relative z-20 mt-4 pt-3.5 border-t border-slate-400/15">
-                  <div className="flex items-center justify-between text-sm mb-2">
-                    <span className="text-[#94A3B8]">Tap cards to check off today&apos;s momentum</span>
-                    <span
-                      data-testid="daily-progress-label"
-                      className="font-mono text-xs font-bold text-[#00D4FF] tabular-nums"
-                    >
-                      {completedTasks.length} / {ORBITAL_TASKS.length} done today
-                    </span>
+                {/* Quick Shortcuts Row (PYQs, Mock Test, AI Chat, Apex Arena) */}
+                <div
+                  data-testid="hero-quick-shortcuts"
+                  className="relative z-20 grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-slate-400/15"
+                >
+                  {HERO_QUICK_SHORTCUTS.map((sc) => {
+                    const Icon = sc.icon;
+                    return (
+                      <Link
+                        key={sc.id}
+                        to={sc.to}
+                        onClick={() => playNav()}
+                        className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#060A14]/85 hover:bg-[#0E1A30] border border-white/10 hover:border-[#22D3EE]/50 text-xs font-bold text-[#F8FAFC] transition-colors whitespace-nowrap"
+                      >
+                        <Icon className={`w-3.5 h-3.5 shrink-0 ${sc.accent}`} />
+                        <span>{sc.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {/* Live Daily Study Progress Tracker (Tasks + XP Earned Today) */}
+                <div className="relative z-20 mt-3 pt-2.5 border-t border-slate-400/15">
+                  <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                    <span className="text-[#94A3B8] font-medium">Daily Study Progress</span>
+                    <div className="flex items-center gap-2.5 font-mono font-bold tabular-nums">
+                      <span data-testid="daily-progress-label" className="text-[#22D3EE]">
+                        {completedTasks.length} / {ORBITAL_TASKS.length} tasks
+                      </span>
+                      <span className="text-[#FF9E3D]">+{heroXpEarnedToday} XP today</span>
+                    </div>
                   </div>
                   <div className="h-2 rounded-full bg-[#060A14] overflow-hidden border border-slate-400/15">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#FF7A00] via-[#FF9E3D] to-[#00D4FF] transition-all duration-300"
-                      style={{ width: `${(completedTasks.length / ORBITAL_TASKS.length) * 100}%` }}
+                    <motion.div
+                      className="h-full rounded-full bg-gradient-to-r from-[#FF7A00] via-[#FF9E3D] to-[#22D3EE]"
+                      initial={false}
+                      animate={{ width: `${(completedTasks.length / ORBITAL_TASKS.length) * 100}%` }}
+                      transition={{ duration: 0.25, ease: 'easeOut' }}
                     />
                   </div>
                 </div>
@@ -1421,29 +1514,38 @@ export function HomePage() {
                 </p>
 
                 <div className="h-2.5 rounded-full bg-[#060A14] border border-slate-400/15 overflow-hidden mt-4">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#2563EB] via-[#00D4FF] to-[#FF7A00] transition-all duration-300"
-                    style={{ width: `${masteryPercent}%` }}
+                  <motion.div
+                    className="h-full rounded-full bg-gradient-to-r from-[#2563EB] via-[#22D3EE] to-[#F97316]"
+                    initial={false}
+                    animate={{ width: `${masteryPercent}%` }}
+                    transition={{ duration: 0.25, ease: 'easeOut' }}
                   />
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5 mt-4">
+                <div className="grid grid-cols-5 gap-1.5 mt-4 relative z-10">
                   {MASTERY_STAGES.map((stage) => {
-                    const active = masteryDone.includes(stage.id);
+                    const active = masteryDone.includes(stage.key);
                     return (
                       <button
-                        key={stage.id}
+                        key={stage.key}
                         type="button"
+                        data-testid={`mastery-stage-${stage.key}`}
                         aria-pressed={active}
-                        onClick={() => handleToggleMastery(stage.id)}
-                        className={`py-2.5 px-1 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
+                        onClick={() => toggleStage(stage.key)}
+                        className={`relative z-10 cursor-pointer py-2.5 px-1 rounded-xl border text-center transition-colors flex flex-col items-center gap-1 select-none ${
                           active
-                            ? 'bg-[#00D4FF]/15 border-[#00D4FF]/60 text-[#F8FAFC]'
-                            : 'bg-[#060A14]/75 border-slate-500/25 text-[#94A3B8] hover:border-slate-400/50'
+                            ? 'bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]'
+                            : 'bg-[#0B1120] border-white/10 text-slate-400 hover:border-white/25 hover:text-slate-200'
                         }`}
                       >
-                        <CheckCircle2 className={`w-4 h-4 ${active ? 'text-[#00D4FF]' : 'text-slate-600'}`} />
-                        <span className="text-xs font-bold leading-none">{stage.label}</span>
+                        <CheckCircle2
+                          className={`pointer-events-none w-4 h-4 ${
+                            active ? 'text-[#22D3EE]' : 'text-slate-600'
+                          }`}
+                        />
+                        <span className="pointer-events-none text-xs font-bold leading-none">
+                          {stage.label}
+                        </span>
                       </button>
                     );
                   })}

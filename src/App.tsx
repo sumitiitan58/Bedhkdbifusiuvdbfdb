@@ -14,6 +14,8 @@ import { CommandPalette } from './components/CommandPalette';
 import { ZenStudyOverlay } from './components/ZenStudyOverlay';
 import { PrepsBotWidget } from './components/ai-copilot/PrepsBotWidget';
 import { LiveTeacherModal } from './components/live-teacher/LiveTeacherModal';
+import { ScrollToTop } from './components/ScrollToTop';
+import { OfflineSyncBanner } from './components/OfflineSyncBanner';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
@@ -48,6 +50,7 @@ export default function App() {
                 <ExamProvider>
                   <Prepskm2Provider>
                     <BrowserRouter>
+                      <ScrollToTop />
                       <Suspense
                         fallback={<LoadingScreen fullScreen message="Loading PREPSKM workspace..." />}
                       >
@@ -90,6 +93,7 @@ export default function App() {
                       <ZenStudyOverlay />
                       <PrepsBotWidget />
                       <LiveTeacherModal />
+                      <OfflineSyncBanner />
                     </BrowserRouter>
                   </Prepskm2Provider>
                 </ExamProvider>

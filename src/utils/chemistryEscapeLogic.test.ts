@@ -11,9 +11,9 @@ import {
 } from './chemistryEscapeLogic';
 
 describe('chemistryEscapeLogic', () => {
-  it('initializes Cyber-Lab Sector 7 with 10:00 timer, 100% O2, and 3 hints', () => {
+  it('initializes Cyber-Lab Sector 7 with 12:00 timer, 100% O2, and 3 hints', () => {
     const run = createCyberLabRun('JEE Main', 42);
-    assert.equal(run.timeRemainingSec, 600);
+    assert.equal(run.timeRemainingSec, 720);
     assert.equal(run.oxygenPercent, 100);
     assert.equal(run.hintsRemaining, 3);
     assert.equal(run.status, 'playing');
@@ -22,7 +22,7 @@ describe('chemistryEscapeLogic', () => {
   it('applies exact -20s timer and -10% oxygen penalty on wrong answers and triggers failure at 0', () => {
     let run = createCyberLabRun('JEE Main', 42);
     run = applyCyberLabPenalty(run);
-    assert.equal(run.timeRemainingSec, 580);
+    assert.equal(run.timeRemainingSec, 700);
     assert.equal(run.oxygenPercent, 90);
     assert.equal(run.status, 'playing');
 

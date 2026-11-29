@@ -144,13 +144,19 @@ interface AppSidebarProps {
 
 export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
   const location = useLocation();
-  const { isAdmin, openOnboardingModal } = useAuth();
-  const { attempts, questions, resolvedMistakeIds } = usePlatformData();
+  const { isAdmin, openOnboardingModal, cohortId, selectCohort } = useAuth();
+  const { allCohorts, attempts, questions, resolvedMistakeIds } = usePlatformData();
   const { sidebarCollapsed, toggleSidebarCollapsed } = usePrepskm2();
   const { t } = useLanguage();
   const { trackConfig } = useExam();
 
-  const currentTab = useMemo(() => new URLSearchParams(location.search).get('tab'), [location.search]);
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const currentTab = searchParams.get('tab');
+  const urlTrackParam = searchParams.get('track');
+  const urlViewingCohort = useMemo(() => {
+    if (!urlTrackParam || urlTrackParam === 'all' || urlTrackParam === cohortId) return null;
+    return allCohorts.find((c) => c.id === urlTrackParam) ?? null;
+  }, [allCohorts, cohortId, urlTrackParam]);
 
   const unresolvedMistakeCount = useMemo(() => {
     if (attempts.length === 0) return 0;
@@ -355,10 +361,10 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
 
         {/* Bottom Track Summary (Expanded Only) */}
         {!collapsed && (
-          <div className="p-3 border-t border-[#E2E8F0] dark:border-white/[0.08] shrink-0">
-            <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/[0.08] p-3 space-y-1.5">
+          <div className="p-3 border-t border-white/[0.08] shrink-0">
+            <div className="rounded-xl bg-[#0F172A] border border-white/[0.08] p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#475569] dark:text-[#94A3B8]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#94A3B8]">
                   Active Track
                 </span>
                 <button
@@ -368,14 +374,34 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                     if (isMobileDrawer) onCloseMobile();
                     openOnboardingModal();
                   }}
-                  className="text-xs font-semibold text-[#0284C7] dark:text-[#06B6D4] hover:underline"
+                  className="text-xs font-semibold text-[#22D3EE] hover:underline"
                 >
                   Change
                 </button>
               </div>
-              <p className="font-display text-sm font-bold text-[#0B1F3A] dark:text-[#F8FAFC] truncate">
+              <p className="font-display text-sm font-bold text-[#F8FAFC] truncate">
                 {trackConfig.primaryExamName}
               </p>
+              {urlViewingCohort && (
+                <div
+                  data-testid="sidebar-viewing-track"
+                  className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <span className="text-[#22D3EE]/90 truncate">
+                    Viewing: <strong className="font-semibold text-[#F8FAFC]">{urlViewingCohort.shortLabel || urlViewingCohort.label}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      void selectCohort(urlViewingCohort.id);
+                    }}
+                    className="shrink-0 font-semibold text-[#22D3EE] hover:underline whitespace-nowrap"
+                  >
+                    Set as Active
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

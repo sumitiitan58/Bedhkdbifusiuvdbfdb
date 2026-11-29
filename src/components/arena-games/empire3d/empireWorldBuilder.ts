@@ -1,5 +1,18 @@
 import * as THREE from 'three';
-import type { RobotAvatarSpec } from '../../../utils/empireBuilderLogic';
+import type {
+  ActiveConstructionPlot,
+  RobotAvatarSpec,
+  ZoneBossSpec,
+} from '../../../utils/empireBuilderLogic';
+import { ZONE_BOSSES } from '../../../utils/empireBuilderLogic';
+
+export interface ZoneBossEntity {
+  spec: ZoneBossSpec;
+  mesh: THREE.Group;
+  hp: number;
+  maxHp: number;
+  defeated: boolean;
+}
 
 export interface TargetDummyEntity {
   id: string;
@@ -48,12 +61,14 @@ export interface WorldRefs {
   ghodaGaadiGroup: THREE.Group;
   senapatiGroup: THREE.Group;
   dynamicHousesGroup: THREE.Group;
+  dynamicConstructionGroup: THREE.Group;
   dynamicTowersGroup: THREE.Group;
   dynamicWallsGroup: THREE.Group;
   alliedEmpiresGroup: THREE.Group;
   spotlights: THREE.PointLight[];
   dummies: TargetDummyEntity[];
   raiders: RaiderEntity[];
+  bosses: ZoneBossEntity[];
   guards: GuardEntity[];
   villagers: VillagerEntity[];
   fountainWater: THREE.Mesh;
@@ -77,11 +92,13 @@ export function createNameTagSprite(label: string, accentHex = '#C6FF00'): THREE
   ctx.lineWidth = 6;
   ctx.stroke();
 
+  const text = label.slice(0, 28) || 'PrepsKM';
+  const fontSize = text.length > 20 ? 28 : text.length > 14 ? 34 : 42;
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 42px system-ui, sans-serif';
+  ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label.slice(0, 18) || 'PrepsKM', 256, 65);
+  ctx.fillText(text, 256, 65);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -558,10 +575,17 @@ export function buildEmpireWorld(
 
   // 6. Dynamic Empire Architecture Containers
   const dynamicHousesGroup = new THREE.Group();
+  const dynamicConstructionGroup = new THREE.Group();
   const dynamicTowersGroup = new THREE.Group();
   const dynamicWallsGroup = new THREE.Group();
   const alliedEmpiresGroup = new THREE.Group();
-  scene.add(dynamicHousesGroup, dynamicTowersGroup, dynamicWallsGroup, alliedEmpiresGroup);
+  scene.add(
+    dynamicHousesGroup,
+    dynamicConstructionGroup,
+    dynamicTowersGroup,
+    dynamicWallsGroup,
+    alliedEmpiresGroup
+  );
 
   // 7. Training Grounds Floating Target Dummies
   const dummies: TargetDummyEntity[] = [];
@@ -662,6 +686,48 @@ export function buildEmpireWorld(
   senapatiGroup.add(senSprite);
   scene.add(senapatiGroup);
 
+  // 11b. Distinct Zone AI Bosses guarding frontier regions
+  const bosses: ZoneBossEntity[] = ZONE_BOSSES.map((spec) => {
+    const bossMesh = buildRobotAvatar(
+      {
+        ...avatarSpec,
+        primaryColor: spec.primaryHex,
+        accentColor: spec.accentHex,
+        visorColor: '#fef08a',
+      },
+      1.75
+    );
+    // Glowing Energy Halo & Pedestal Ring beneath boss
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2.8, 0.16, 10, 28),
+      new THREE.MeshStandardMaterial({
+        color: spec.accentHex,
+        emissive: spec.accentHex,
+        emissiveIntensity: 0.75,
+        roughness: 0.2,
+      })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.12;
+    bossMesh.add(ring);
+
+    const tag = createNameTagSprite(`BOSS: ${spec.name}`, spec.accentHex);
+    tag.scale.set(6.4, 1.45, 1);
+    tag.position.set(0, 4.0, 0);
+    bossMesh.add(tag);
+
+    bossMesh.position.set(spec.worldX, 0, spec.worldZ);
+    scene.add(bossMesh);
+
+    return {
+      spec,
+      mesh: bossMesh,
+      hp: spec.maxHp,
+      maxHp: spec.maxHp,
+      defeated: false,
+    };
+  });
+
   // 12. Player Robot Avatar + Floating Name Tag
   const playerGroup = buildRobotAvatar(avatarSpec, 1);
   playerGroup.position.set(0, 0, 14);
@@ -677,12 +743,14 @@ export function buildEmpireWorld(
     ghodaGaadiGroup,
     senapatiGroup,
     dynamicHousesGroup,
+    dynamicConstructionGroup,
     dynamicTowersGroup,
     dynamicWallsGroup,
     alliedEmpiresGroup,
     spotlights,
     dummies,
     raiders,
+    bosses,
     guards,
     villagers,
     fountainWater,
@@ -699,6 +767,8 @@ export function syncEmpireStructuresInWorld(
     watchtowersBuilt: number;
     wallsBuilt: number;
     alliedEmpires: Array<{ id: string; name: string; areaSqFt: number; bannerColor: string }>;
+    activeConstructions?: ActiveConstructionPlot[];
+    defeatedBossIds?: string[];
   }
 ) {
   refs.dynamicHousesGroup.clear();
@@ -709,12 +779,87 @@ export function syncEmpireStructuresInWorld(
     [-34, -2],
     [34, -2],
     [22, 26],
+    [-12, 26],
+    [12, -16],
   ];
   for (let i = 0; i < Math.min(counts.housesBuilt, houseSpots.length); i++) {
     const h = buildFurnishedHouse(i);
     h.position.set(houseSpots[i][0], 0, houseSpots[i][1]);
     h.rotation.y = houseSpots[i][0] < 0 ? Math.PI / 2 : -Math.PI / 2;
     refs.dynamicHousesGroup.add(h);
+  }
+
+  // Render Physical 3D House Construction Plots with Live Countdown Sprites
+  refs.dynamicConstructionGroup.clear();
+  const activePlots = counts.activeConstructions ?? [];
+  const timberMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.85 });
+  const tapeMat = new THREE.MeshStandardMaterial({
+    color: '#facc15',
+    emissive: '#ca8a04',
+    emissiveIntensity: 0.35,
+    roughness: 0.4,
+  });
+  const padMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
+
+  for (const plot of activePlots) {
+    const site = new THREE.Group();
+    const progress = Math.max(0.15, 1 - plot.remainingSec / Math.max(1, plot.totalSec));
+
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.24, 7.6), padMat);
+    pad.position.y = 0.12;
+    site.add(pad);
+
+    // 4 Corner scaffolding posts
+    for (const [px, pz] of [
+      [-4, -3.5],
+      [4, -3.5],
+      [-4, 3.5],
+      [4, 3.5],
+    ]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.4, 0.32), timberMat);
+      post.position.set(px, 2.2, pz);
+      site.add(post);
+    }
+
+    // Caution perimeter tape beams
+    const frontTape = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.22, 0.12), tapeMat);
+    frontTape.position.set(0, 1.15, 3.5);
+    const backTape = frontTape.clone();
+    backTape.position.z = -3.5;
+    site.add(frontTape, backTape);
+
+    // Rising wireframe/solid construction core scaled by countdown progress
+    const coreHeight = 0.8 + progress * 3.8;
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, coreHeight, 5.8),
+      new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.3,
+      })
+    );
+    core.position.y = 0.24 + coreHeight / 2;
+    site.add(core);
+
+    const timerTag = createNameTagSprite(
+      `BUILD ${Math.ceil(plot.remainingSec)}s · QUIZ BOOST`,
+      '#facc15'
+    );
+    timerTag.scale.set(6.8, 1.45, 1);
+    timerTag.position.set(0, 5.8, 0);
+    site.add(timerTag);
+
+    site.position.set(plot.x, 0, plot.z);
+    refs.dynamicConstructionGroup.add(site);
+  }
+
+  // Hide defeated Zone Bosses from the frontier
+  const defeatedSet = new Set(counts.defeatedBossIds ?? []);
+  for (const b of refs.bosses) {
+    const isDef = defeatedSet.has(b.spec.id);
+    b.defeated = isDef;
+    b.mesh.visible = !isDef;
   }
 
   refs.dynamicTowersGroup.clear();

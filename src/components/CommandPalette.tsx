@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -36,9 +37,9 @@ export function CommandPalette() {
     commandPaletteOpen,
     setCommandPaletteOpen,
     toggleZenMode,
-    setCopilotOpen,
   } = usePrepskm2();
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -46,7 +47,8 @@ export function CommandPalette() {
     if (commandPaletteOpen) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
+      const id = window.requestAnimationFrame(() => inputRef.current?.focus());
+      return () => window.cancelAnimationFrame(id);
     }
   }, [commandPaletteOpen]);
 
@@ -124,9 +126,9 @@ export function CommandPalette() {
       {
         id: 'nav-arena',
         group: 'Navigation',
-        title: 'Apex Arena — 4 Competitive Study Games',
-        subtitle: 'Formula Clash, Concept Link, Kaun Banega Topper & Syllabus Dominion',
-        keywords: 'arena games formula clash concept link kaun banega topper syllabus dominion',
+        title: 'Apex Arena — 4 Flagship Study Games',
+        subtitle: '3D Study Empire Builder, Chemistry Lab Escape, Formula Runner & Concept Tower Defense',
+        keywords: 'arena games empire builder chemistry escape formula runner tower defense',
         icon: Gamepad2,
         run: () => go('/arena'),
       },
@@ -203,10 +205,10 @@ export function CommandPalette() {
     }));
 
     return [...quickItems, ...navItems, ...learnItems, ...mentorItems, ...chapterItems];
-  }, [navigate, setCommandPaletteOpen, toggleZenMode, setCopilotOpen]);
+  }, [navigate, setCommandPaletteOpen, toggleZenMode]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return allItems.slice(0, 12);
     const terms = q.split(/\s+/).filter(Boolean);
     return allItems
@@ -215,134 +217,141 @@ export function CommandPalette() {
         return terms.every((t) => hay.includes(t));
       })
       .slice(0, 18);
-  }, [allItems, query]);
+  }, [allItems, deferredQuery]);
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query]);
+  }, [deferredQuery]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {commandPaletteOpen && (
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Global command palette"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-md flex items-start justify-center pt-[10vh] px-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setCommandPaletteOpen(false);
-          }}
-        >
+        <>
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-2xl rounded-2xl bg-[#FFFFFF] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/10 shadow-2xl overflow-hidden"
+            key="command-palette-backdrop"
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12, ease: 'easeOut' }}
+            className="fixed inset-0 z-[9998] bg-[#050811]/85 backdrop-blur-sm"
+            onClick={() => setCommandPaletteOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Global command palette"
+            className="fixed inset-0 z-[9999] flex items-start justify-center pt-[12vh] px-4 pointer-events-none"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setCommandPaletteOpen(false);
+            }}
           >
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#E2E8F0] dark:border-white/[0.08]">
-              <Search className="w-4 h-4 text-[#0284C7] dark:text-[#06B6D4] shrink-0" />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    setSelectedIndex((idx) => Math.min(filtered.length - 1, idx + 1));
-                  } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    setSelectedIndex((idx) => Math.max(0, idx - 1));
-                  } else if (e.key === 'Enter' && filtered[selectedIndex]) {
-                    e.preventDefault();
-                    filtered[selectedIndex].run();
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault();
-                    setCommandPaletteOpen(false);
-                  }
-                }}
-                placeholder="Search chapters, PYQs, 2027 Predictor, CBT mocks, mentors, counselling..."
-                className="flex-1 bg-transparent text-sm text-[#0B1F3A] dark:text-[#F8FAFC] placeholder:text-[#475569] dark:placeholder:text-[#94A3B8] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setCommandPaletteOpen(false)}
-                aria-label="Close command palette"
-                className="p-1.5 rounded-lg text-[#475569] dark:text-[#94A3B8] hover:bg-[#EEF4FF] dark:hover:bg-[#162033]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <motion.div
+              key="command-palette-card"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.12, ease: 'easeOut' }}
+              className="pointer-events-auto bg-[#0F172A] border border-[#22D3EE]/25 rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.75)] w-full max-w-xl overflow-hidden"
+            >
+              <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
+                <Search className="w-4 h-4 text-[#22D3EE] shrink-0" />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setSelectedIndex((idx) => Math.min(Math.max(0, filtered.length - 1), idx + 1));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSelectedIndex((idx) => Math.max(0, idx - 1));
+                    } else if (e.key === 'Enter' && filtered[selectedIndex]) {
+                      e.preventDefault();
+                      filtered[selectedIndex].run();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setCommandPaletteOpen(false);
+                    }
+                  }}
+                  placeholder="Search chapters, PYQs, 2027 Predictor, CBT mocks, mentors, counselling..."
+                  className="flex-1 bg-transparent text-sm text-[#F8FAFC] placeholder:text-[#94A3B8] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCommandPaletteOpen(false)}
+                  aria-label="Close command palette"
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#162033]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            <div className="max-h-[58vh] overflow-y-auto p-2 space-y-1">
-              {filtered.length === 0 ? (
-                <div className="py-10 text-center text-sm text-[#475569] dark:text-[#94A3B8]">
-                  No chapters, PYQs, or tools match &ldquo;{query}&rdquo;.
-                </div>
-              ) : (
-                filtered.map((item, idx) => {
-                  const Icon = item.icon;
-                  const active = idx === selectedIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onMouseEnter={() => setSelectedIndex(idx)}
-                      onClick={item.run}
-                      className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors ${
-                        active
-                          ? 'bg-[#0284C7] dark:bg-[#06B6D4] text-white dark:text-[#070B14]'
-                          : 'text-[#0B1F3A] dark:text-[#F8FAFC] hover:bg-[#EEF4FF] dark:hover:bg-[#162033]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            active
-                              ? 'text-white dark:text-[#070B14]'
-                              : 'text-[#0284C7] dark:text-[#06B6D4]'
-                          }`}
-                        />
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{item.title}</p>
-                          <p
-                            className={`text-xs truncate ${
-                              active
-                                ? 'text-white/85 dark:text-[#070B14]/80'
-                                : 'text-[#475569] dark:text-[#94A3B8]'
-                            }`}
-                          >
-                            {item.subtitle}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[11px] font-mono shrink-0 ${
+              <div className="max-h-[58vh] overflow-y-auto p-2 space-y-1">
+                {filtered.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-[#94A3B8]">
+                    No chapters, PYQs, or tools match &ldquo;{query}&rdquo;.
+                  </div>
+                ) : (
+                  filtered.map((item, idx) => {
+                    const Icon = item.icon;
+                    const active = idx === selectedIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => setSelectedIndex(idx)}
+                        onClick={item.run}
+                        className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors ${
                           active
-                            ? 'text-white/90 dark:text-[#070B14]/80'
-                            : 'text-[#475569] dark:text-[#94A3B8]'
+                            ? 'bg-[#22D3EE] text-[#070B14]'
+                            : 'text-[#F8FAFC] hover:bg-[#162033]'
                         }`}
                       >
-                        {item.group}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              active ? 'text-[#070B14]' : 'text-[#22D3EE]'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold truncate">{item.title}</p>
+                            <p
+                              className={`text-xs truncate ${
+                                active ? 'text-[#070B14]/80' : 'text-[#94A3B8]'
+                              }`}
+                            >
+                              {item.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[11px] font-mono shrink-0 ${
+                            active ? 'text-[#070B14]/80' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          {item.group}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
 
-            <div className="px-4 py-2.5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-[#475569] dark:text-[#94A3B8] font-mono">
-              <span>↑↓ Navigate · Enter Open · Esc Close</span>
-              <span>Prepskm 2.0 Search</span>
-            </div>
-          </motion.div>
-        </motion.div>
+              <div className="px-4 py-2.5 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-[#94A3B8] font-mono">
+                <span>↑↓ Navigate · Enter Open · Esc Close</span>
+                <span>Prepskm Search</span>
+              </div>
+            </motion.div>
+          </div>
+        </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

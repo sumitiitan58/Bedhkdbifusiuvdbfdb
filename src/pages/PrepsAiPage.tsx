@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Download,
@@ -21,7 +23,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { PageLayout } from '../layouts/PageLayout';
 import { SeoHead } from '../components/SeoHead';
 import {
   TutorWorkspaceStudio,
@@ -253,7 +254,46 @@ function downloadSvgDiagram(diagram: ChatDiagramAsset) {
 
 export default function PrepsAiPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { profile, firebaseUser, cohortId } = useAuth();
+  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [allowPortraitOverride, setAllowPortraitOverride] = useState(false);
+
+  // Lock body scroll & enforce universal auto-landscape on mobile when in dedicated full-screen AI Tutor mode
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const orientationApi = window.screen?.orientation as
+      | (ScreenOrientation & { lock?: (orientation: string) => Promise<void>; unlock?: () => void })
+      | undefined;
+
+    if (orientationApi && typeof orientationApi.lock === 'function') {
+      void orientationApi.lock('landscape').catch(() => {
+        // Fallback handled automatically via CSS transform on portrait mobile
+      });
+    }
+
+    const checkOrientation = () => {
+      setIsPortraitMobile(window.innerHeight > window.innerWidth && window.innerWidth < 768);
+    };
+    checkOrientation();
+    window.addEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+      if (orientationApi && typeof orientationApi.unlock === 'function') {
+        try {
+          orientationApi.unlock();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
   const {
     allCohorts,
     attempts,
@@ -696,79 +736,108 @@ export default function PrepsAiPage() {
     </div>
   );
 
-  return (
-    <PageLayout hideFooter>
-      <SeoHead
-        title="Preps AI — Study Mentor & Visual Diagram Assistant | prepskm.in"
-        description="Distraction-free Gemini-style AI study mentor with persistent chat history, inline scientific diagrams, and direct JEE/NEET support."
-        canonicalPath="/preps-ai"
-      />
+  const applyCssLandscape = isPortraitMobile && !allowPortraitOverride;
 
-      <div className="flex h-[calc(100vh-4.25rem)] bg-white dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 overflow-hidden relative">
-        {/* Desktop Collapsible Left Sidebar */}
-        {sidebarOpen && (
-          <aside className="hidden lg:block w-72 shrink-0 h-full">
-            {sidebarContent}
-          </aside>
-        )}
+  const fullScreenTutor = (
+    <div
+      data-testid="preps-ai-fullscreen-shell"
+      data-landscape-fallback={applyCssLandscape ? 'rotated' : 'native'}
+      style={
+        applyCssLandscape
+          ? {
+              width: '100dvh',
+              height: '100vw',
+              transform: 'rotate(90deg)',
+              transformOrigin: 'top left',
+              left: '100vw',
+              top: 0,
+            }
+          : undefined
+      }
+      className="fixed inset-0 z-[55] w-screen h-[100dvh] flex bg-[#070B14] text-slate-100 overflow-hidden"
+    >
+      {/* Desktop Collapsible Left Sidebar */}
+      {sidebarOpen && (
+        <aside className="hidden lg:block w-72 shrink-0 h-full">
+          {sidebarContent}
+        </aside>
+      )}
 
-        {/* Mobile Slide-Out Drawer */}
-        {mobileDrawerOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-72 max-w-[85vw] h-full shadow-2xl">{sidebarContent}</div>
-            <div
-              className="flex-1 bg-slate-950/50"
-              onClick={() => setMobileDrawerOpen(false)}
-            />
-          </div>
-        )}
+      {/* Mobile Slide-Out Drawer */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden flex">
+          <div className="w-72 max-w-[85vw] h-full shadow-2xl">{sidebarContent}</div>
+          <div
+            className="flex-1 bg-slate-950/60"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+        </div>
+      )}
 
-        {/* Main Minimalist Workspace */}
-        <div className="flex-1 flex flex-col min-w-0 h-full">
-          {/* Ultra-Minimal Top Bar (zero clutter cards, zero voice/telemetry ribbons) */}
-          <header className="h-14 shrink-0 px-4 sm:px-6 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+      {/* Main Dedicated Full-Screen AI Tutor Workspace */}
+      <div className="flex-1 flex flex-col min-w-0 h-full bg-white dark:bg-[#070B14] text-slate-900 dark:text-slate-100">
+        <header className="h-14 shrink-0 px-3 sm:px-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2 bg-white dark:bg-[#0B1222]">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              data-testid="preps-ai-exit-btn"
+              onClick={() => navigate('/')}
+              aria-label="Exit Full-Screen AI Tutor"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-100 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#22D3EE]" />
+              <span>Exit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Open chat history"
+              className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            {!sidebarOpen && (
               <button
                 type="button"
-                onClick={() => setMobileDrawerOpen(true)}
-                aria-label="Open chat history"
-                className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Expand chat history sidebar"
+                className="hidden lg:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <Menu className="w-5 h-5" />
+                <PanelLeftOpen className="w-4 h-4" />
               </button>
-              {!sidebarOpen && (
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(true)}
-                  aria-label="Expand chat history sidebar"
-                  className="hidden lg:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <PanelLeftOpen className="w-4 h-4" />
-                </button>
-              )}
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="font-display font-bold text-base tracking-tight truncate">
-                  Preps AI
-                </span>
-                <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">
-                  / {activeModeLabel}
-                </span>
-              </div>
+            )}
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#22D3EE] shrink-0" />
+              <span className="font-display font-bold text-base tracking-tight truncate">
+                Preps AI
+              </span>
+              <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">
+                / {activeModeLabel}
+              </span>
             </div>
+          </div>
 
-            <div className="flex items-center gap-2">
-              {isStudioMode && (
-                <button
-                  type="button"
-                  onClick={() => setActiveMode('mentor')}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  Back to Chat
-                </button>
-              )}
-            </div>
-          </header>
+          <div className="flex items-center gap-2">
+            {isPortraitMobile && (
+              <button
+                type="button"
+                onClick={() => setAllowPortraitOverride((prev) => !prev)}
+                className="px-2.5 py-1 rounded-lg bg-[#0F172A] border border-[#22D3EE]/40 text-[11px] font-bold text-[#22D3EE] cursor-pointer"
+              >
+                {allowPortraitOverride ? 'Landscape' : 'Portrait'}
+              </button>
+            )}
+            {isStudioMode && (
+              <button
+                type="button"
+                onClick={() => setActiveMode('mentor')}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                Back to Chat
+              </button>
+            )}
+          </div>
+        </header>
 
           {supportSubmittedBanner && (
             <div className="mx-auto mt-3 max-w-2xl px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-medium flex items-center gap-2">
@@ -810,15 +879,15 @@ export default function PrepsAiPage() {
               <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
                 <div className="max-w-3xl mx-auto space-y-6">
                   {activeThread.messages.length === 0 ? (
-                    <div className="pt-8 sm:pt-14 pb-6">
-                      <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    <div className="pt-3 sm:pt-8 pb-4">
+                      <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
                         Hello, {studentName.split(' ')[0]}
                       </h1>
-                      <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 max-w-xl">
+                      <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 mt-1.5 max-w-xl">
                         Ask any JEE, NEET, or Board concept doubt, request a labeled scientific diagram, or plan your next study sprint.
                       </p>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-8">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-4 sm:mt-7">
                         {STARTER_PROMPTS.map((item) => (
                           <button
                             key={item.title}
@@ -1098,11 +1167,10 @@ export default function PrepsAiPage() {
             </>
           )}
         </div>
-      </div>
 
       {/* Direct Admin Support & Feature Request Modal */}
       {supportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[70] bg-slate-950/60 flex items-center justify-center p-4">
           <div
             data-testid="admin-support-modal"
             className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-6"
@@ -1220,6 +1288,19 @@ export default function PrepsAiPage() {
           </div>
         </div>
       )}
-    </PageLayout>
+    </div>
+  );
+
+  return (
+    <>
+      <SeoHead
+        title="Preps AI — Full-Screen Study Mentor & Visual Diagram Assistant | prepskm.in"
+        description="Distraction-free full-screen AI study mentor with persistent chat history, inline scientific diagrams, and direct JEE/NEET support."
+        canonicalPath="/preps-ai"
+      />
+      {typeof document !== 'undefined'
+        ? createPortal(fullScreenTutor, document.body)
+        : fullScreenTutor}
+    </>
   );
 }

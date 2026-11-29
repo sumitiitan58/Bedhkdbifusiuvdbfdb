@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Mic, MicOff, Sparkles, Trophy, Volume2, X } from 'lucide-react';
+import { ChevronLeft, Mic, MicOff, Sparkles, Trophy, Volume2, X } from 'lucide-react';
 import { AiRoleAvatar } from '../ai/AiRoleAvatar';
 import { usePrepskm2 } from '../../context/Prepskm2Context';
 import { useAuth } from '../../context/AuthContext';
@@ -77,11 +77,15 @@ export function PrepsBotWidget() {
   }, [location.pathname]);
 
   const isArenaFightMode = location.pathname.startsWith('/arena');
+  const isRouteHidden =
+    location.pathname.startsWith('/preps-ai') ||
+    location.pathname.startsWith('/cbt-mocks/');
 
   // Hands-Free "Hey Buddy / AI Buddy / Preps" Voice State (STRICT NO-CHAT-POPUP RULE!)
   const [buddyState, setBuddyState] = useState<BuddyState>('idle');
   const [wakeWordArmed, setWakeWordArmed] = useState(false);
   const [buddyDismissed, setBuddyDismissed] = useState(false);
+  const [buddyMinimized, setBuddyMinimized] = useState(false);
   const [statusCaption, setStatusCaption] = useState<string | null>(null);
 
   const buddyDismissedRef = useRef(false);
@@ -422,7 +426,7 @@ export function PrepsBotWidget() {
 
   // Continuous background "Hello Buddy" wake-word listener when armed
   useEffect(() => {
-    if (!wakeWordArmed || inLiveCbtExam || zenMode || liveTeacherRequest) {
+    if (!wakeWordArmed || inLiveCbtExam || zenMode || liveTeacherRequest || isRouteHidden) {
       if (wakeRecRef.current) {
         try {
           wakeRecRef.current.stop();
@@ -514,6 +518,7 @@ export function PrepsBotWidget() {
     inLiveCbtExam,
     zenMode,
     liveTeacherRequest,
+    isRouteHidden,
     wakeBuddyHandsFree,
     executeBuddyTranscript,
   ]);
@@ -590,31 +595,35 @@ export function PrepsBotWidget() {
     return () => window.clearTimeout(timer);
   }, [prepsbotVictory, clearPrepsBotVictory]);
 
-  // Hide completely during live NTA CBT Exam Mode, Zen Study Mode, or active Live Teacher Classroom
-  if (inLiveCbtExam || zenMode || liveTeacherRequest) return null;
+  // Hide completely on /preps-ai, active /cbt-mocks/* exam mode, live NTA CBT Exam Mode, Zen Mode, or Live Teacher
+  if (isRouteHidden || inLiveCbtExam || zenMode || liveTeacherRequest) return null;
 
-  // REQ-05: When dismissed by voice ("door ho jao", "gayab ho jao", etc.), hide AI Buddy from active screen
-  // while keeping lightweight background wake/recall listening active + tiny recall trigger dot.
-  if (buddyDismissed) {
+  // Collapsible slim right-edge tab when minimized or voice-dismissed
+  if (buddyDismissed || buddyMinimized) {
     return (
       <div
         data-testid="hello-buddy-dock"
-        data-buddy-state="dismissed"
-        data-buddy-dismissed="true"
-        className="fixed bottom-16 right-3 lg:bottom-5 lg:right-5 z-[75] pointer-events-auto"
+        data-buddy-state={buddyDismissed ? 'dismissed' : 'minimized'}
+        data-buddy-dismissed={buddyDismissed ? 'true' : 'false'}
+        className="fixed bottom-16 right-0 lg:bottom-5 z-40 pointer-events-auto"
       >
         <button
           type="button"
-          data-testid="buddy-dismissed-recall-dot"
-          aria-label='Recall AI Buddy — say "Hey buddy, please aa jao" or click to bring Buddy back'
-          title='AI Buddy hidden · Say "Hey buddy, please aa jao" or click to recall'
+          data-testid={buddyDismissed ? 'buddy-dismissed-recall-dot' : 'buddy-minimized-edge-tab'}
+          aria-label="Restore Hello Buddy assistant"
+          title="Restore Hello Buddy assistant"
           onClick={() => {
             playAiSparkle();
-            void executeBuddyTranscript('Hey buddy, please aa jao');
+            setBuddyMinimized(false);
+            if (buddyDismissed) {
+              void executeBuddyTranscript('Hey buddy, please aa jao');
+            }
           }}
-          className="h-8 w-8 rounded-full bg-[#0b1120]/70 hover:bg-[#0b1120] border border-sky-400/35 hover:border-sky-400 text-sky-300/80 hover:text-sky-200 shadow-lg backdrop-blur-md inline-flex items-center justify-center transition-all"
+          className="flex items-center gap-1.5 rounded-l-full px-2.5 py-2 bg-[#0F172A]/95 border border-r-0 border-[#22D3EE]/30 text-[#22D3EE] hover:bg-[#162033] hover:border-[#22D3EE]/60 shadow-lg backdrop-blur-md transition-all cursor-pointer"
         >
-          <Mic className={`w-3.5 h-3.5 ${wakeWordArmed ? 'animate-pulse text-emerald-400' : ''}`} />
+          <ChevronLeft className="w-3.5 h-3.5" />
+          <Mic className={`w-3.5 h-3.5 ${wakeWordArmed ? 'animate-pulse text-emerald-400' : 'text-[#22D3EE]'}`} />
+          <span className="text-[11px] font-bold tracking-wide text-slate-200 pr-0.5">Buddy</span>
         </button>
       </div>
     );
@@ -628,7 +637,7 @@ export function PrepsBotWidget() {
       data-testid="hello-buddy-dock"
       data-buddy-state={buddyState}
       data-buddy-dismissed="false"
-      className="fixed bottom-16 right-3 lg:bottom-5 lg:right-5 z-[75] flex flex-col items-end pointer-events-none"
+      className="fixed bottom-16 right-4 lg:bottom-5 lg:right-5 z-40 flex flex-col items-end pointer-events-none"
     >
       {/* TINY NON-BLOCKING STATUS TOAST (ZERO CHAT MODAL OR POPUP!) */}
       <div className="flex flex-col items-end gap-1.5 pointer-events-auto">
@@ -694,7 +703,22 @@ export function PrepsBotWidget() {
           ) : null}
         </AnimatePresence>
 
-        <div className="flex items-end gap-2">
+        <div className="group/dock relative flex items-end gap-2">
+          {/* Hover/focus minimize toggle to tuck mascot into slim edge tab */}
+          <button
+            type="button"
+            data-testid="buddy-minimize-btn"
+            aria-label="Minimize Hello Buddy to edge tab"
+            title="Minimize Buddy"
+            onClick={() => {
+              playClick();
+              stopBuddyVoice();
+              setBuddyMinimized(true);
+            }}
+            className="opacity-70 group-hover/dock:opacity-100 focus:opacity-100 absolute -top-2 -right-1 z-20 h-6 w-6 rounded-full bg-[#0F172A]/95 border border-white/15 hover:border-[#22D3EE]/60 text-slate-400 hover:text-white inline-flex items-center justify-center shadow-md transition-all cursor-pointer"
+          >
+            <X className="w-3 h-3" />
+          </button>
 
         {/* Subtle Hands-Free "Hey Buddy / AI Buddy / Preps" Wake-Word Mic Arm Button */}
         <button

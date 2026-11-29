@@ -136,7 +136,40 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             <span>{t('top.zen', 'Zen')}</span>
           </button>
 
-          {firebaseUser || hasCustomName ? (
+          {firebaseUser ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/workspace"
+                onClick={() => playNav()}
+                data-testid="navbar-continue-studying"
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-xs font-bold text-white transition-all whitespace-nowrap shrink-0 shadow-[0_8px_22px_-6px_rgba(255,122,0,0.55)]"
+              >
+                <span>Continue Studying →</span>
+              </Link>
+              <Link
+                to="/profile"
+                onClick={() => playNav()}
+                data-testid="navbar-user-pill"
+                aria-label="Student Profile and Season XP"
+                className="inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-slate-400/20 bg-[#0B1120]/90 hover:border-[#22D3EE]/50 text-[#F8FAFC] text-xs font-bold transition-all whitespace-nowrap shrink-0"
+              >
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={profile?.displayName ?? 'Profile'}
+                    referrerPolicy="no-referrer"
+                    className="w-5 h-5 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <UserCircle2 className="w-4 h-4 text-[#22D3EE] shrink-0" />
+                )}
+                <span className="max-w-[84px] truncate">{displayFirstName}</span>
+                <span className="font-mono text-[11px] font-bold tabular-nums text-[#22D3EE]">
+                  {progression.seasonXp.toLocaleString('en-IN')} XP
+                </span>
+              </Link>
+            </div>
+          ) : hasCustomName ? (
             <Link
               to="/profile"
               onClick={() => playNav()}
@@ -144,16 +177,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
               aria-label="Student Profile and Season XP"
               className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 shadow-[0_8px_22px_-6px_rgba(255,122,0,0.55)]"
             >
-              {avatarSrc ? (
-                <img
-                  src={avatarSrc}
-                  alt={profile?.displayName ?? 'Profile'}
-                  referrerPolicy="no-referrer"
-                  className="w-5 h-5 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <UserCircle2 className="w-4 h-4 text-white shrink-0" />
-              )}
+              <UserCircle2 className="w-4 h-4 text-white shrink-0" />
               <span className="max-w-[96px] truncate">{displayFirstName}</span>
               <span className="font-mono text-[11px] font-bold tabular-nums text-white/90">
                 {progression.seasonXp.toLocaleString('en-IN')} XP

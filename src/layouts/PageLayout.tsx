@@ -71,12 +71,13 @@ export function PageLayout({
         )}
 
         <motion.main
+          id="app-scroll-container"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className={`flex-1 w-full flex flex-col ${
             containerMode === 'contained' ? 'w-full max-w-[1280px] mx-auto px-4 md:px-6 py-8' : ''
-          } ${showBottomBar ? 'pb-20 md:pb-0' : ''} ${className}`}
+          } ${showBottomBar ? 'pb-24' : ''} ${className}`}
         >
           {children}
         </motion.main>

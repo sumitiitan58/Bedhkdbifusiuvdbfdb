@@ -442,7 +442,7 @@ export function createCyberLabRun(
 
   return {
     difficulty,
-    timeRemainingSec: 600, // 10:00 countdown
+    timeRemainingSec: 720, // 12:00 countdown
     oxygenPercent: 100,
     score: 0,
     attempts: 0,

@@ -203,14 +203,30 @@ async function postJson<T>(
         signal: controller.signal,
       });
 
-      const data = (await res.json().catch(() => ({}))) as {
+      const rawText = await res.text().catch(() => '');
+      let parsed: Record<string, unknown> = {};
+      if (rawText) {
+        try {
+          parsed = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+      }
+      const data = parsed as {
         ok?: boolean;
         error?: string;
         providerErrors?: ProviderErrorSummary[];
       } & T;
       if (!res.ok || data.ok === false) {
+        const snippet =
+          !data.error && rawText && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 180)
+            : '';
         const httpErr = new ApiHttpError(
-          formatApiErrorMessage(resolvedUrl, res.status, data),
+          formatApiErrorMessage(resolvedUrl, res.status, {
+            ...data,
+            error: data.error || snippet || undefined,
+          }),
           res.status,
           data.providerErrors
         );
@@ -328,8 +344,16 @@ export async function requestPrepsAiMessages(payload: {
     } catch (err) {
       lastErr = err;
       const status = err instanceof ApiHttpError ? err.status : 0;
-      // Fail over cleanly to alternate backend endpoint on route/transient errors
-      if (status === 404 || status === 405 || status === 502 || status === 503 || status === 504 || status === 0) {
+      // Fail over cleanly to alternate backend endpoint on route/server/transient errors
+      if (
+        status === 404 ||
+        status === 405 ||
+        status === 500 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        status === 0
+      ) {
         continue;
       }
       throw err;

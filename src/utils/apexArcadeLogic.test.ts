@@ -56,6 +56,9 @@ describe('apexArcadeLogic', () => {
     const wave2 = createWaveEnemies(2);
     assert.ok(wave2.some((e) => e.archetype === 'trap-boss'));
 
+    const wave10 = createWaveEnemies(10);
+    assert.ok(wave10.some((e) => e.archetype === 'mega-boss'));
+
     const mid = samplePathPoint(
       [
         { x: 0, y: 0 },
@@ -66,5 +69,18 @@ describe('apexArcadeLogic', () => {
     );
     assert.equal(Math.round(mid.x), 100);
     assert.equal(Math.round(mid.y), 0);
+  });
+
+  it('absorbs wrong gate with active Shield power-up without losing life', () => {
+    const armed = {
+      ...createInitialFormulaRunnerState(),
+      status: 'playing' as const,
+      shieldPowerActive: true,
+    };
+    const res = resolveFormulaGatePass(armed, 0, 2);
+    assert.equal(res.hitCorrect, false);
+    assert.equal(res.shieldAbsorbed, true);
+    assert.equal(res.nextState.shields, 3);
+    assert.equal(res.nextState.shieldPowerActive, false);
   });
 });

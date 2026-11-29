@@ -26,6 +26,7 @@ import {
 import { PageLayout } from '../layouts/PageLayout';
 import { SeoHead } from '../components/SeoHead';
 import { EmpireBuilderGame } from '../components/arena-games/EmpireBuilderGame';
+import { BubbleFormulaGame } from '../components/arena-games/BubbleFormulaGame';
 import { ChemistryEscapeRoomGame } from '../components/arena-games/ChemistryEscapeRoomGame';
 import { FormulaRunnerGame } from '../components/arena-games/FormulaRunnerGame';
 import { ConceptTowerDefenseGame } from '../components/arena-games/ConceptTowerDefenseGame';
@@ -36,6 +37,7 @@ import { SyllabusDominionGame } from '../components/arena-games/SyllabusDominion
 
 type ArenaGameId =
   | 'empire-builder'
+  | 'bubble-formula'
   | 'chemistry-escape'
   | 'formula-runner'
   | 'tower-defense'
@@ -65,10 +67,23 @@ const SHOWCASE_GAMES: ShowcaseGameMeta[] = [
     difficulty: 'Flagship · 3D WebGL',
     rewardBadge: 'Empire Coins · 10 → 3,000 sq. ft.',
     description:
-      'Pick 1 of 5 PrepSKM Robot Avatars, explore your enterable Rajmahal & Gaon village, watch Live Study TV, drive Gaadi & Ghoda Gaadi, and win Palda Tug-of-War Quiz Battles.',
+      'Pick 1 of 5 custom PrepSKM Robot Heroes, build 3D houses with Quiz Speed-Ups, watch Study TV video lessons, defeat Zone AI Bosses, and play Palda Tug-of-War.',
     accentGradient: 'obsidian-glow-lime',
     borderHover: 'hover:border-[#C6FF00]/60',
     icon: Castle,
+    flagship: true,
+  },
+  {
+    id: 'bubble-formula',
+    title: 'Bubble Formula Rush',
+    subtitle: 'Floating Formula Recall & Highest Rank',
+    difficulty: 'Flagship · Chapter Filter',
+    rewardBadge: 'Highest Rank · Offline Ready',
+    description:
+      'Tap the floating bubble matching the displayed Physics, Chemistry, or Maths value! Wrong taps drop the bubble sharply—touching the floor ends the run and records your highest rank.',
+    accentGradient: 'obsidian-glow-blue',
+    borderHover: 'hover:border-[#22D3EE]/60',
+    icon: Sparkles,
     flagship: true,
   },
   {
@@ -102,9 +117,9 @@ const SHOWCASE_GAMES: ShowcaseGameMeta[] = [
     title: 'Concept Tower Defense',
     subtitle: 'Defend the Knowledge Core',
     difficulty: 'Strategy · Waves',
-    rewardBadge: '3 Subject Turrets · Boss Waves',
+    rewardBadge: '4 Subject Turrets · 10 Waves',
     description:
-      'Construct and upgrade Optics Lasers, Organic Acid Cannons, and Calculus Pulse Towers by solving subject questions against waves of exam-trap enemies.',
+      'Construct and upgrade Physics Lasers, Chem Splash cannons, Maths Freezers, and NCERT Amplifiers across 10 waves ending with the Negative-Mark Mega Boss.',
     accentGradient: 'obsidian-glow-purple',
     borderHover: 'hover:border-purple-400/55',
     icon: Crosshair,
@@ -175,12 +190,26 @@ function GameArtBanner({ id }: { id: ArenaGameId }) {
       </svg>
     );
   }
+  if (id === 'bubble-formula') {
+    return (
+      <svg viewBox="0 0 360 110" className="w-full h-28" aria-hidden="true">
+        <circle cx="88" cy="48" r="28" fill="rgba(34,211,238,0.18)" stroke="#22d3ee" strokeWidth="1.8" />
+        <text x="88" y="51" textAnchor="middle" fill="#e0f2fe" fontSize="9.5" fontWeight="900">F = ma</text>
+        <circle cx="182" cy="36" r="32" fill="rgba(198,255,0,0.16)" stroke="#C6FF00" strokeWidth="2" />
+        <text x="182" y="39" textAnchor="middle" fill="#C6FF00" fontSize="9.5" fontWeight="900">q / ε₀</text>
+        <circle cx="274" cy="54" r="26" fill="rgba(249,115,22,0.18)" stroke="#f97316" strokeWidth="1.8" />
+        <text x="274" y="57" textAnchor="middle" fill="#ffedd5" fontSize="9" fontWeight="900">PV = nRT</text>
+        <line x1="20" y1="96" x2="340" y2="96" stroke="#f43f5e" strokeWidth="2" strokeDasharray="6 4" />
+        <text x="180" y="106" textAnchor="middle" fill="#fda4af" fontSize="7.5" fontWeight="800">DANGER FLOOR · HIGHEST RANK</text>
+      </svg>
+    );
+  }
   if (id === 'chemistry-escape') {
     return (
       <svg viewBox="0 0 360 110" className="w-full h-28" aria-hidden="true">
         <rect x="24" y="20" width="140" height="72" rx="12" fill="rgba(6,182,212,0.14)" stroke="#22d3ee" strokeWidth="1.6" />
         <text x="94" y="50" textAnchor="middle" fill="#cffafe" fontSize="10.5" fontWeight="900">CYBER-LAB 7</text>
-        <text x="94" y="68" textAnchor="middle" fill="#22d3ee" fontSize="8.5" fontWeight="700">10:00 · 5 STATIONS</text>
+        <text x="94" y="68" textAnchor="middle" fill="#22d3ee" fontSize="8.5" fontWeight="700">12:00 · 5 STATIONS</text>
         <rect x="196" y="20" width="140" height="72" rx="12" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" strokeWidth="1.6" />
         <text x="266" y="50" textAnchor="middle" fill="#fef3c7" fontSize="10.5" fontWeight="900">KHANDAHAR</text>
         <text x="266" y="68" textAnchor="middle" fill="#f87171" fontSize="8.5" fontWeight="800">C4 LOCK · TTS VOICE</text>
@@ -296,7 +325,11 @@ export default function ArenaPage() {
     (progression.trifecta.arenaOrMistakesDone ? 1 : 0);
 
   return (
-    <PageLayout hideFooter={Boolean(activeGame)} hideMobileNav={Boolean(activeGame)}>
+    <PageLayout
+      hideFooter={Boolean(activeGame)}
+      hideMobileNav={Boolean(activeGame)}
+      hideSidebar={Boolean(activeGame)}
+    >
       <SeoHead
         title="Apex Arena — 3D Empire Builder, Chemistry Lab Escape Room & Study Games | prepskm.in"
         description="Play 3D Open-World Empire Builder, Chemistry Lab Escape Room (Cyber-Lab & Khandahar), Formula Runner, Concept Tower Defense, and more in PrepsKM Apex Arena."
@@ -351,6 +384,8 @@ export default function ArenaPage() {
           {/* Active Game Stage OR Lobby Showcase */}
           {activeGame === 'empire-builder' ? (
             <EmpireBuilderGame onBack={() => setActiveGame(null)} />
+          ) : activeGame === 'bubble-formula' ? (
+            <BubbleFormulaGame onBack={() => setActiveGame(null)} />
           ) : activeGame === 'chemistry-escape' ? (
             <ChemistryEscapeRoomGame onBack={() => setActiveGame(null)} />
           ) : activeGame === 'formula-runner' ? (
