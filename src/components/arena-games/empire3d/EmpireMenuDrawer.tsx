@@ -539,7 +539,8 @@ export function EmpireMenuDrawer({
                         <img
                           src={av.avatarImage}
                           alt={av.name}
-                          className="w-10 h-10 rounded-lg object-contain bg-[#060C18] p-0.5 shrink-0"
+                          draggable={false}
+                          className="w-11 h-11 object-contain bg-transparent shrink-0 bot-motion-prepsbot"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-bold text-white truncate">{av.name}</div>

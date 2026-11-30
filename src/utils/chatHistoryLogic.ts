@@ -69,7 +69,7 @@ export interface BlueprintQuestionItem {
   correctOptionIndices: number[];
   numericalAnswer?: string;
   solutionText: string;
-  publishedTargets: Array<'dpp' | 'cbt-mock' | 'apex-arena'>;
+  publishedTargets: Array<'dpp' | 'cbt-mock' | 'apex-arena' | 'ai-generated'>;
   createdAtIso: string;
 }
 

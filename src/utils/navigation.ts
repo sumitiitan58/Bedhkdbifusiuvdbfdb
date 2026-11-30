@@ -66,9 +66,27 @@ export const SECONDARY_SIDEBAR_ROUTES: NavRouteItem[] = [
     showInPublicNav: false,
   },
   {
+    path: '/tukka-lab',
+    label: 'Tukka & Exam-IQ Lab',
+    shortDescription: '50-50 elimination trainer, Skip-Skill game, Reverse-Feynman & Syllabus ROI Radar',
+    showInPublicNav: false,
+  },
+  {
+    path: '/social',
+    label: 'Study Squads & Duels',
+    shortDescription: '1v1 Formula Duels, 6-Digit Silent Squads, Friend Streaks & Sunday Global Mocks',
+    showInPublicNav: false,
+  },
+  {
+    path: '/contribute',
+    label: 'Topper UGC Portal',
+    shortDescription: 'GitHub for Exams — submit KaTeX PYQ PRs with live automated LaTeX linting',
+    showInPublicNav: false,
+  },
+  {
     path: '/profile',
     label: 'Profile & Streaks',
-    shortDescription: 'Student profile, active exam track, Season XP & daily streak calendar',
+    shortDescription: 'Student profile, active exam track, Season XP & 365-day streak heatmap',
     showInPublicNav: false,
   },
 ];

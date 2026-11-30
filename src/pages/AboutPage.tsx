@@ -136,7 +136,7 @@ export default function AboutPage() {
               <ReusableButton variant="secondary" size="sm" to="/cbt-mocks">
                 Try NTA CBT Mock
               </ReusableButton>
-              <ReusableButton variant="ghost" size="sm" to="/mistakes">
+              <ReusableButton variant="secondary" size="sm" to="/mistakes">
                 AI Mistake Lab
               </ReusableButton>
             </div>

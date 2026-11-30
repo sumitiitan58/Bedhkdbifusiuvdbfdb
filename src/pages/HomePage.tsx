@@ -355,7 +355,7 @@ const MASTERY_STAGES: ReadonlyArray<{ key: MasteryStageKey; label: string }> = [
 const HERO_QUICK_SHORTCUTS = [
   { id: 'qs-pyqs', label: 'PYQs', to: '/learn?tab=pyqs', icon: BookOpen, accent: 'text-[#22D3EE]' },
   { id: 'qs-mock', label: 'Mock Test', to: '/cbt-mocks', icon: ClipboardCheck, accent: 'text-[#F97316]' },
-  { id: 'qs-ai', label: 'AI Chat', to: '/preps-ai', icon: Sparkles, accent: 'text-[#38BDF8]' },
+  { id: 'qs-tukka', label: 'Tukka Lab', to: '/tukka-lab', icon: Zap, accent: 'text-[#C6FF00]' },
   { id: 'qs-arena', label: 'Apex Arena', to: '/arena', icon: Gamepad2, accent: 'text-[#FF9E3D]' },
 ];
 
@@ -821,7 +821,8 @@ export function HomePage() {
                     <img
                       src={HOME_SCHOLAR_ROBOT_IMAGE}
                       alt="PrepsKM Scholar Robot Avatar"
-                      className="w-8 h-8 rounded-full object-cover shrink-0 bg-[#0B1426] border border-[#22D3EE]/40 p-0.5"
+                      draggable={false}
+                      className="w-9 h-9 object-contain shrink-0 bg-transparent bot-motion-prepsbot"
                     />
                     <motion.p
                       key={activeBubbleText}
@@ -836,18 +837,18 @@ export function HomePage() {
 
                   <div className="flex items-center gap-1.5">
                     <label className="sr-only" htmlFor="home-gemini-voice-select">
-                      Select Gemini Voice
+                      Select Voice
                     </label>
                     <select
                       id="home-gemini-voice-select"
-                      aria-label="Gemini Voice"
+                      aria-label="Tutor Voice"
                       value={selectedVoice}
                       onChange={(e) => handleSelectGeminiVoice(e.target.value as GeminiVoiceName)}
-                      className="h-8 px-2 rounded-xl bg-[#060A14]/90 border border-[#00D4FF]/35 text-[#E2E8F0] text-[11px] font-mono font-semibold focus:border-[#00D4FF] focus:outline-none"
+                      className="h-8 px-2.5 rounded-xl bg-[#060A14]/90 border border-[#00D4FF]/35 text-[#E2E8F0] text-[11px] font-mono font-semibold focus:border-[#00D4FF] focus:outline-none"
                     >
                       {GEMINI_VOICES.map((voice) => (
                         <option key={voice.id} value={voice.id} className="bg-[#0B1120] text-[#F8FAFC]">
-                          Gemini: {voice.label}
+                          Voice: {voice.label}
                         </option>
                       ))}
                     </select>
@@ -916,29 +917,52 @@ export function HomePage() {
                     })}
                   </div>
 
-                  {/* Center Redesigned Education-Themed Scholar Robot Avatar */}
+                  {/* Center Transparent Floating Education Scholar Robot (Zero Circle / Zero BG) */}
                   <div className="sm:col-span-4 flex flex-col items-center justify-center gap-2 order-1 sm:order-2">
                     <motion.button
                       type="button"
                       data-testid="home-scholar-robot"
                       onClick={handleHearBuddy}
                       aria-label="Tap PrepsKM Scholar Robot to hear study motivation"
-                      whileHover={{ y: -4, scale: 1.04 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="group relative w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-gradient-to-b from-white via-[#F8FAFC] to-[#E2E8F0] ring-4 ring-[#22D3EE]/55 hover:ring-[#22D3EE] p-2.5 shadow-[0_18px_40px_rgba(0,0,0,0.55),0_0_36px_rgba(34,211,238,0.28)] flex items-center justify-center overflow-hidden cursor-pointer transition-all"
+                      whileHover={{ y: -6, scale: 1.07, rotate: 2 }}
+                      whileTap={{ scale: 0.95 }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+                      className="group relative w-44 h-44 sm:w-52 sm:h-52 bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer focus:outline-none"
                     >
+                      {/* Subtle ambient cyan/orange aura glow behind transparent robot */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-4 rounded-full blur-2xl opacity-45 group-hover:opacity-70 transition-opacity"
+                        style={{
+                          background:
+                            'radial-gradient(circle, rgba(0,212,255,0.45) 0%, rgba(255,122,0,0.22) 60%, transparent 80%)',
+                        }}
+                      />
                       <motion.img
                         src={HOME_SCHOLAR_ROBOT_IMAGE}
                         alt="PrepsKM Education Scholar Robot"
-                        animate={{ y: [0, -4, 0] }}
-                        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-                        className="relative z-10 w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(15,23,42,0.18)]"
+                        draggable={false}
+                        animate={{
+                          y: [0, -10, 0],
+                          rotate: [-2.5, 2.5, -2.5],
+                          scale: isSpeaking ? [1, 1.04, 1] : [1, 1.015, 1],
+                        }}
+                        transition={{
+                          duration: isSpeaking ? 1.4 : 3.6,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="relative z-10 w-full h-full object-contain select-none drop-shadow-[0_18px_28px_rgba(0,212,255,0.32)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-24 h-2.5 rounded-full bg-cyan-400/25 blur-md prepsbot-shadow"
                       />
                     </motion.button>
                     <button
                       type="button"
                       onClick={handleHearBuddy}
-                      className="px-3 py-1 rounded-full bg-[#070B14]/90 border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[10px] font-mono font-bold text-[#22D3EE] whitespace-nowrap cursor-pointer transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-[#070B14]/90 border border-[#22D3EE]/35 hover:border-[#22D3EE] text-[11px] font-mono font-bold text-[#22D3EE] whitespace-nowrap cursor-pointer transition-colors"
                     >
                       PrepsBot Scholar · Tap to Talk
                     </button>

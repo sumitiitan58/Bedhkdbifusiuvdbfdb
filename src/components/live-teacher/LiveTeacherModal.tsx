@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Hand,
   Loader2,
   LogOut,
@@ -127,10 +129,50 @@ export function LiveTeacherModal() {
   const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
 
-  // Board surface & compact 3-dot settings menu
+  // Board surface, collapsible Hand-triggered dock & compact 3-dot settings menu
   const [boardSurface, setBoardSurface] = useState<BoardSurfaceTheme>('blackboard');
+  const [dockOpen, setDockOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [speechProgress, setSpeechProgress] = useState(0);
+  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [allowPortraitOverride, setAllowPortraitOverride] = useState(false);
+
+  // Auto-rotate mobile into full-screen landscape whenever Live AI Tutor opens (Screen Orientation API + CSS fallback)
+  useEffect(() => {
+    if (!liveTeacherRequest) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const orientationApi = window.screen?.orientation as
+      | (ScreenOrientation & { lock?: (orientation: string) => Promise<void>; unlock?: () => void })
+      | undefined;
+
+    if (orientationApi && typeof orientationApi.lock === 'function') {
+      void orientationApi.lock('landscape').catch(() => {
+        // Fallback handled automatically via CSS rotate(90deg) on portrait mobile
+      });
+    }
+
+    const checkOrientation = () => {
+      setIsPortraitMobile(window.innerHeight > window.innerWidth && window.innerWidth < 768);
+    };
+    checkOrientation();
+    window.addEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+      if (orientationApi && typeof orientationApi.unlock === 'function') {
+        try {
+          orientationApi.unlock();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [liveTeacherRequest]);
 
   // Raise Hand & Live Doubt Resolution (preserving original steps + active avatar + animated pencil)
   const [handRaised, setHandRaised] = useState(false);
@@ -893,6 +935,17 @@ export function LiveTeacherModal() {
 
   const isLightBoard = boardSurface === 'whiteboard';
   const showConceptDiagram = Boolean(activeStep?.svgType && activeStep.svgType !== 'generic');
+  const applyCssLandscape = isPortraitMobile && !allowPortraitOverride;
+  const landscapeContainerStyle = applyCssLandscape
+    ? ({
+        width: '100dvh',
+        height: '100vw',
+        transform: 'rotate(90deg)',
+        transformOrigin: 'top left',
+        left: '100vw',
+        top: 0,
+      } as const)
+    : undefined;
 
   return (
     <AnimatePresence>
@@ -903,21 +956,23 @@ export function LiveTeacherModal() {
           aria-modal="true"
           aria-label="Preps AI Live Teacher Classroom"
           data-testid="live-teacher-modal-status"
+          data-landscape-fallback={applyCssLandscape ? 'rotated' : 'native'}
+          style={landscapeContainerStyle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] w-screen h-screen bg-[#0b1120] flex items-center justify-center p-6"
+          className="fixed inset-0 z-[90] w-screen h-[100dvh] bg-[#0b1120] flex items-center justify-center p-4 sm:p-6"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            className="w-full max-w-xl rounded-2xl bg-[rgba(30,41,59,0.65)] backdrop-blur-xl border border-sky-400/25 shadow-[0_24px_70px_rgba(0,0,0,0.85)] p-6 space-y-4 text-slate-100"
+            className="w-full max-w-xl rounded-2xl bg-[rgba(30,41,59,0.72)] backdrop-blur-xl border border-sky-400/25 shadow-[0_24px_70px_rgba(0,0,0,0.85)] p-5 sm:p-6 space-y-4 text-slate-100"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-400">
-                  Preps AI Live Classroom
+                  Preps AI Live Tutor · Full-Screen Landscape
                 </p>
                 <h2 className="font-handwritten text-2xl font-bold text-white mt-0.5 truncate">
                   {liveTeacherRequest.subjectName || liveTeacherRequest.chapterName
@@ -936,7 +991,7 @@ export function LiveTeacherModal() {
                   closeLiveTeacher();
                 }}
                 aria-label="Close Live Teacher Classroom"
-                className="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-300 hover:text-rose-300 transition-colors shrink-0"
+                className="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-slate-300 hover:text-rose-300 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -949,7 +1004,7 @@ export function LiveTeacherModal() {
             {lessonLoading ? (
               <div className="flex items-center gap-3 py-2 text-sm text-sky-400">
                 <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-                <span>Setting up full-screen AI tutor video and live handwritten board…</span>
+                <span>Rotating to full-screen classroom · Loading AI tutor &amp; slides…</span>
               </div>
             ) : (
               <div className="space-y-3">
@@ -963,7 +1018,7 @@ export function LiveTeacherModal() {
                       playClick();
                       closeLiveTeacher();
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 hover:text-white transition-colors"
+                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 hover:text-white transition-colors cursor-pointer"
                   >
                     Close
                   </button>
@@ -973,7 +1028,7 @@ export function LiveTeacherModal() {
                       playClick();
                       setLessonRetryNonce((n) => n + 1);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070B14] text-xs font-extrabold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070B14] text-xs font-extrabold transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Retry
@@ -985,25 +1040,28 @@ export function LiveTeacherModal() {
         </motion.div>
       )}
 
-      {/* CLEAN FULL-SCREEN VIDEO MODE (ZERO TOP HEADER BAR, ZERO BOTTOM STEP PILLS, ZERO GENERIC DIAGRAM) */}
+      {/* FULL-SCREEN LANDSCAPE SPLIT STAGE: LEFT = AI TUTOR | RIGHT = SLIDES / WHITEBOARD */}
       {lesson && activeStep && (
         <motion.div
           role="dialog"
           aria-modal="true"
           aria-label="Preps AI Live Teacher Full-Screen Classroom"
           data-testid="live-teacher-modal"
+          data-landscape-fallback={applyCssLandscape ? 'rotated' : 'native'}
+          style={landscapeContainerStyle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] w-screen h-screen bg-[#0b1120] flex flex-col overflow-hidden text-slate-100"
+          className="fixed inset-0 z-[90] w-screen h-[100dvh] bg-[#070B14] flex flex-col overflow-hidden text-slate-100"
         >
-          {/* 100% FULL-SCREEN STAGE: AI Tutor Video (Left) + Handwritten Whiteboard (Right) */}
-          <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-            {/* LEFT FULL-HEIGHT AI TUTOR VIDEO STAGE */}
+          {/* ALWAYS HORIZONTAL SPLIT-SCREEN STAGE (Desktop + Mobile Auto-Landscape) */}
+          <div className="relative flex-1 min-h-0 flex flex-row overflow-hidden">
+            {/* LEFT PANEL: FULL-HEIGHT AI TUTOR VIDEO STAGE */}
             <aside
               aria-label="AI Tutor Video Stage"
+              data-testid="live-tutor-left-stage"
               data-video-active={shouldAnimateVideo ? 'true' : 'false'}
-              className="hidden lg:flex lg:w-[320px] xl:w-[370px] shrink-0 relative bg-[#06070A] border-r border-white/[0.08] overflow-hidden select-none"
+              className="flex w-[32%] min-w-[190px] max-w-[360px] shrink-0 relative bg-[#06070A] border-r border-[#22D3EE]/20 overflow-hidden select-none"
             >
               <video
                 ref={desktopVideoRef}
@@ -1017,14 +1075,25 @@ export function LiveTeacherModal() {
                 onCanPlay={syncTutorVideoPlayback}
                 className="w-full h-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#06070A]/90 via-[#06070A]/35 to-transparent" />
-              <div className="pointer-events-none absolute bottom-20 left-4 right-4 flex items-center justify-between gap-2">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#06070A]/80 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#06070A]/92 via-[#06070A]/45 to-transparent" />
+
+              {/* Compact Top-Left Topic Tag over Tutor Video */}
+              <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#070B14]/85 border border-[#22D3EE]/35 text-[10px] font-mono font-bold text-[#22D3EE] truncate">
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span className="truncate">Slide {currentStepIdx + 1}/{lesson.steps.length}</span>
+                </span>
+              </div>
+
+              {/* Live Tutor Status Badge at bottom of Tutor Stage */}
+              <div className="pointer-events-none absolute bottom-4 left-3 right-3 flex items-center justify-between gap-2">
                 <span
                   data-testid="teacher-pose-badge"
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#06070A]/80 backdrop-blur-md border border-white/10 text-[11px] font-bold text-white"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#06070A]/85 border border-white/15 text-[11px] font-bold text-white truncate"
                 >
                   <span
-                    className={`h-2 w-2 rounded-full ${
+                    className={`h-2 w-2 rounded-full shrink-0 ${
                       isExplainingDoubt || isWritingDoubtNow
                         ? 'bg-[#C6FF00] animate-pulse'
                         : handRaised
@@ -1034,54 +1103,29 @@ export function LiveTeacherModal() {
                             : 'bg-slate-500'
                     }`}
                   />
-                  {isExplainingDoubt || isWritingDoubtNow
-                    ? 'Writing & Explaining Doubt'
-                    : handRaised && !doubtLoading
-                      ? 'Listening…'
-                      : shouldAnimateVideo
-                        ? 'Teaching Live · Real Voice'
-                        : 'Paused'}
+                  <span className="truncate">
+                    {isExplainingDoubt || isWritingDoubtNow
+                      ? 'Explaining Doubt'
+                      : handRaised && !doubtLoading
+                        ? 'Listening…'
+                        : shouldAnimateVideo
+                          ? 'AI Tutor Live'
+                          : 'Paused'}
+                  </span>
                 </span>
               </div>
             </aside>
 
-            {/* RIGHT FULL-HEIGHT HANDWRITTEN WHITEBOARD CANVAS */}
+            {/* RIGHT PANEL: FULL-HEIGHT INTERACTIVE WHITEBOARD SLIDES */}
             <div
               ref={boardScrollRef}
               data-testid="dynamic-whiteboard-stage"
               data-surface={boardSurface}
-              className={`relative flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-6 pb-36 space-y-5 transition-colors duration-200 ${
+              className={`relative flex-1 min-w-0 min-h-0 overflow-y-auto px-4 sm:px-7 lg:px-10 pt-4 sm:pt-6 pb-24 space-y-4 sm:space-y-5 transition-colors duration-200 ${
                 isLightBoard ? 'live-whiteboard-grid text-slate-900' : 'live-blackboard-grid text-slate-100'
               }`}
             >
-              {/* Mobile Compact Tutor Video Strip */}
-              <div className="lg:hidden flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0D0F15]/90 p-2.5">
-                <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#C6FF00]/35 bg-black shrink-0">
-                  <video
-                    ref={mobileVideoRef}
-                    src={TUTOR_VIDEO_SRC}
-                    muted
-                    loop
-                    playsInline
-                    autoPlay
-                    onLoadedData={syncTutorVideoPlayback}
-                    onCanPlay={syncTutorVideoPlayback}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-handwritten text-lg font-bold text-white truncate">
-                    {lesson.topicTitle}
-                  </p>
-                  <p className="text-xs text-slate-400 truncate">
-                    {isExplainingDoubt
-                      ? 'Explaining your doubt on board…'
-                      : `Step ${currentStepIdx + 1} of ${lesson.steps.length}`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="max-w-4xl mx-auto space-y-5">
+              <div className="max-w-4xl mx-auto space-y-4 sm:space-y-5">
                 {/* Original Problem Card (Preserved Untouched) */}
                 <HandwrittenQuestionCard
                   questionPrompt={lesson.questionPrompt}
@@ -1210,7 +1254,7 @@ export function LiveTeacherModal() {
             </div>
           </div>
 
-          {/* COMPACT FLOATING RAISE HAND INPUT BAR (ONLY VISIBLE WHEN HAND RAISED) */}
+          {/* COMPACT FLOATING RAISE HAND INPUT BAR (ANCHORED INSIDE LANDSCAPE STAGE) */}
           <AnimatePresence>
             {handRaised && (
               <motion.div
@@ -1218,17 +1262,17 @@ export function LiveTeacherModal() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 14 }}
-                className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[95] w-[calc(100vw-2rem)] max-w-2xl rounded-2xl bg-[#0b1120]/95 backdrop-blur-xl border border-sky-400/35 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 space-y-3"
+                className="absolute bottom-20 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-2rem)] max-w-2xl rounded-2xl bg-[#0b1120]/95 backdrop-blur-xl border border-sky-400/35 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-3.5 sm:p-4 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300">
                     <Hand className="w-4 h-4 text-amber-300" />
-                    Ask your doubt — original steps stay right on the board
+                    Ask your doubt — original slides stay on the board
                   </span>
                   <button
                     type="button"
                     onClick={handleResumeAfterDoubt}
-                    className="text-xs font-semibold text-slate-400 hover:text-white"
+                    className="text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
                   >
                     Resume
                   </button>
@@ -1245,7 +1289,7 @@ export function LiveTeacherModal() {
                       <button
                         type="button"
                         onClick={() => void handleSubmitDoubt(lastAttemptedDoubt)}
-                        className="px-2.5 py-1 rounded-lg bg-rose-500/30 text-white font-bold text-[11px]"
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/30 text-white font-bold text-[11px] cursor-pointer"
                       >
                         Retry
                       </button>
@@ -1262,7 +1306,7 @@ export function LiveTeacherModal() {
                         data-testid="doubt-chip"
                         disabled={doubtLoading}
                         onClick={() => void handleSubmitDoubt(chip)}
-                        className="px-2.5 py-1 rounded-lg bg-slate-800/80 border border-sky-400/25 hover:border-sky-400 text-[11px] font-semibold text-slate-200 hover:text-sky-300 transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-slate-800/80 border border-sky-400/25 hover:border-sky-400 text-[11px] font-semibold text-slate-200 hover:text-sky-300 transition-colors cursor-pointer"
                       >
                         {chip}
                       </button>
@@ -1281,7 +1325,7 @@ export function LiveTeacherModal() {
                     type="button"
                     onClick={handleVoiceDoubtTrigger}
                     aria-label={micListening ? 'Stop voice doubt input' : 'Speak your doubt'}
-                    className={`h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold border transition-colors shrink-0 ${
+                    className={`h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
                       micListening
                         ? 'bg-rose-600 border-rose-500 text-white'
                         : 'bg-slate-800/80 border-slate-400/20 text-slate-200 hover:border-sky-400'
@@ -1295,7 +1339,7 @@ export function LiveTeacherModal() {
                     type="text"
                     value={doubtInput}
                     onChange={(e) => setDoubtInput(e.target.value)}
-                    placeholder={`Ask about Step ${activeStep.stepNumber}…`}
+                    placeholder={`Ask about Slide ${activeStep.stepNumber}…`}
                     aria-label="Type your doubt for Preps AI Live Teacher"
                     className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-400/20 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
                   />
@@ -1303,7 +1347,7 @@ export function LiveTeacherModal() {
                   <button
                     type="submit"
                     disabled={doubtLoading || !doubtInput.trim()}
-                    className="h-10 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-40 text-[#070B14] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                    className="h-10 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-40 text-[#070B14] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
                   >
                     {doubtLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     Ask
@@ -1313,231 +1357,300 @@ export function LiveTeacherModal() {
             )}
           </AnimatePresence>
 
-          {/* MINIMAL FLOATING BOTTOM CONTROL STRIP — EXACTLY 4 CONTROLS */}
-          <div
-            data-testid="live-teacher-minimal-controls"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[96] flex items-center gap-2 px-3 py-2 rounded-full bg-[#0b1120]/90 backdrop-blur-xl border border-slate-400/20 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
-          >
-            {/* 1. Play / Pause */}
-            <button
-              type="button"
-              data-testid="live-teacher-play-pause"
-              onClick={handleTogglePlay}
-              aria-label={isPlaying ? 'Pause lesson' : 'Play lesson'}
-              className="h-10 px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-[#070B14] font-display text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              <span>{isPlaying ? 'Pause' : 'Play'}</span>
-            </button>
+          {/* BOTTOM HAND-ONLY TRIGGER & EXPANDABLE FLOATING CONTROLS DOCK */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[96] flex items-center gap-2 max-w-[96%]">
+            <AnimatePresence>
+              {dockOpen && (
+                <motion.div
+                  key="live-teacher-controls-dock"
+                  data-testid="live-teacher-minimal-controls"
+                  initial={{ opacity: 0, scale: 0.9, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9, y: 8 }}
+                  transition={{ duration: 0.16 }}
+                  className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#0b1120]/95 backdrop-blur-xl border border-[#22D3EE]/35 shadow-[0_14px_40px_rgba(0,0,0,0.82)]"
+                >
+                  {/* 1. Play / Pause */}
+                  <button
+                    type="button"
+                    data-testid="live-teacher-play-pause"
+                    onClick={handleTogglePlay}
+                    aria-label={isPlaying ? 'Pause lesson' : 'Play lesson'}
+                    className="h-9 px-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-[#070B14] font-display text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                  </button>
 
-            {/* 2. Replay */}
-            <button
-              type="button"
-              data-testid="live-teacher-replay"
-              onClick={handleReplayFromStart}
-              aria-label="Replay lesson from Step 1"
-              title="Replay from Step 1"
-              className="h-10 px-3.5 rounded-full bg-slate-800/85 hover:bg-slate-700/85 border border-slate-400/15 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span className="hidden sm:inline">Replay</span>
-            </button>
+                  {/* Prev / Next Slide */}
+                  <button
+                    type="button"
+                    aria-label="Previous slide"
+                    disabled={currentStepIdx <= 0}
+                    onClick={() => handleJumpStep(Math.max(0, currentStepIdx - 1))}
+                    className="h-9 w-9 rounded-full bg-slate-800/85 hover:bg-slate-700 disabled:opacity-35 border border-slate-400/15 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    disabled={currentStepIdx >= lesson.steps.length - 1}
+                    onClick={() => handleJumpStep(Math.min(lesson.steps.length - 1, currentStepIdx + 1))}
+                    className="h-9 w-9 rounded-full bg-slate-800/85 hover:bg-slate-700 disabled:opacity-35 border border-slate-400/15 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
 
-            {/* 3. Raise Hand */}
+                  {/* 2. Replay */}
+                  <button
+                    type="button"
+                    data-testid="live-teacher-replay"
+                    onClick={handleReplayFromStart}
+                    aria-label="Replay lesson from Step 1"
+                    title="Replay from Slide 1"
+                    className="h-9 px-3 rounded-full bg-slate-800/85 hover:bg-slate-700/85 border border-slate-400/15 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">Replay</span>
+                  </button>
+
+                  {/* 3. Raise Hand (Ask Doubt) */}
+                  <button
+                    type="button"
+                    data-testid="live-teacher-raise-hand"
+                    onClick={handleToggleRaiseHand}
+                    aria-pressed={handRaised}
+                    className={`h-9 px-3.5 rounded-full font-display text-xs font-extrabold inline-flex items-center gap-1.5 border transition-all whitespace-nowrap cursor-pointer ${
+                      handRaised
+                        ? 'bg-amber-400 border-amber-300 text-[#070B14] shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                        : 'bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25'
+                    }`}
+                  >
+                    <Hand className="w-3.5 h-3.5" />
+                    <span>{handRaised ? 'Hand Raised' : 'Raise Hand'}</span>
+                  </button>
+
+                  {/* 4. Three-Dot Settings Menu (⋮) */}
+                  <div ref={settingsPopoverRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="live-teacher-settings-btn"
+                      aria-haspopup="menu"
+                      aria-expanded={settingsMenuOpen}
+                      aria-label="Classroom settings"
+                      onClick={() => {
+                        playClick();
+                        setSettingsMenuOpen((open) => !open);
+                      }}
+                      className={`h-9 w-9 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                        settingsMenuOpen
+                          ? 'bg-sky-400/20 border-sky-400 text-sky-300'
+                          : 'bg-slate-800/85 border-slate-400/15 text-slate-200 hover:text-white hover:border-sky-400/50'
+                      }`}
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    <AnimatePresence>
+                      {settingsMenuOpen && (
+                        <motion.div
+                          role="menu"
+                          data-testid="live-teacher-settings-popover"
+                          initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                          transition={{ duration: 0.16 }}
+                          className="absolute bottom-12 right-0 w-72 max-h-[70vh] overflow-y-auto rounded-2xl bg-[#0f172a]/98 backdrop-blur-xl border border-slate-400/20 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 space-y-3.5 text-xs text-slate-200"
+                        >
+                          {/* Playback Speed */}
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Playback Speed
+                            </p>
+                            <div className="grid grid-cols-4 gap-1">
+                              {SPEED_OPTIONS.map((sp) => (
+                                <button
+                                  key={sp}
+                                  type="button"
+                                  onClick={() => {
+                                    playClick();
+                                    setSpeed(sp);
+                                    setReplayNonce((n) => n + 1);
+                                  }}
+                                  className={`py-1.5 rounded-lg font-mono font-bold transition-colors cursor-pointer ${
+                                    speed === sp
+                                      ? 'bg-sky-400 text-[#070B14]'
+                                      : 'bg-slate-800/80 text-slate-300 hover:text-white'
+                                  }`}
+                                >
+                                  {sp}x
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Voice Language */}
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Voice Language
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(['hinglish', 'english'] as const).map((opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => {
+                                    playClick();
+                                    setLanguage(opt);
+                                    setReplayNonce((n) => n + 1);
+                                  }}
+                                  className={`py-1.5 rounded-lg font-semibold capitalize transition-colors cursor-pointer ${
+                                    language === opt
+                                      ? 'bg-sky-400 text-[#070B14] font-bold'
+                                      : 'bg-slate-800/80 text-slate-300 hover:text-white'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Board Surface */}
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Board Surface
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(['blackboard', 'whiteboard'] as const).map((surf) => (
+                                <button
+                                  key={surf}
+                                  type="button"
+                                  onClick={() => {
+                                    playClick();
+                                    setBoardSurface(surf);
+                                  }}
+                                  className={`py-1.5 rounded-lg font-semibold capitalize transition-colors cursor-pointer ${
+                                    boardSurface === surf
+                                      ? 'bg-sky-400 text-[#070B14] font-bold'
+                                      : 'bg-slate-800/80 text-slate-300 hover:text-white'
+                                  }`}
+                                >
+                                  {surf}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Optional Portrait Override on Mobile */}
+                          {isPortraitMobile && (
+                            <button
+                              type="button"
+                              onClick={() => setAllowPortraitOverride((prev) => !prev)}
+                              className="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 border border-[#22D3EE]/35 text-[11px] font-bold text-[#22D3EE] cursor-pointer"
+                            >
+                              {allowPortraitOverride ? 'Switch to Full Landscape' : 'Unlock Portrait View'}
+                            </button>
+                          )}
+
+                          {/* Jump to Step Dropdown */}
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="live-teacher-step-select"
+                              className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                            >
+                              Jump to Slide
+                            </label>
+                            <select
+                              id="live-teacher-step-select"
+                              value={currentStepIdx}
+                              onChange={(e) => {
+                                handleJumpStep(Number(e.target.value));
+                                setSettingsMenuOpen(false);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-400/20 text-xs font-semibold text-white focus:outline-none focus:border-sky-400"
+                            >
+                              {lesson.steps.map((s, idx) => (
+                                <option key={s.stepNumber} value={idx}>
+                                  Slide {s.stepNumber}: {s.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {/* Audio Mute */}
+                          <div className="pt-2 border-t border-slate-400/15 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                setVoiceMuted((m) => !m);
+                              }}
+                              className="flex-1 py-2 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              {voiceMuted ? (
+                                <>
+                                  <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                                  Unmute
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 className="w-3.5 h-3.5 text-sky-400" />
+                                  Mute
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* 5. Quick Exit */}
+                  <button
+                    type="button"
+                    data-testid="live-teacher-exit-btn"
+                    aria-label="Exit Live AI Tutor"
+                    onClick={() => {
+                      playClick();
+                      stopSpeech();
+                      stopMic();
+                      setDockOpen(false);
+                      closeLiveTeacher();
+                    }}
+                    className="h-9 px-3 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Exit</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* SINGLE FLOATING HAND LOGO BUTTON (COLLAPSED BY DEFAULT — CLICK TO REVEAL ALL CONTROLS) */}
             <button
               type="button"
-              data-testid="live-teacher-raise-hand"
-              onClick={handleToggleRaiseHand}
-              aria-pressed={handRaised}
-              className={`h-10 px-4 rounded-full font-display text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 border transition-all whitespace-nowrap ${
-                handRaised
-                  ? 'bg-amber-400 border-amber-300 text-[#070B14] shadow-[0_0_20px_rgba(251,191,36,0.45)]'
-                  : 'bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25'
+              data-testid="tutor-hand-dock-toggle"
+              aria-expanded={dockOpen}
+              aria-label={dockOpen ? 'Hide tutor classroom controls' : 'Open tutor controls (Play, Pause, Raise Hand)'}
+              title={dockOpen ? 'Hide controls' : 'Classroom Controls'}
+              onClick={() => {
+                playClick();
+                setDockOpen((open) => {
+                  const next = !open;
+                  if (!next) setSettingsMenuOpen(false);
+                  return next;
+                });
+              }}
+              className={`h-12 w-12 rounded-full border-2 inline-flex items-center justify-center shadow-[0_10px_30px_rgba(0,0,0,0.75)] transition-all cursor-pointer shrink-0 ${
+                dockOpen || handRaised
+                  ? 'bg-amber-400 border-amber-200 text-[#070B14] shadow-[0_0_24px_rgba(251,191,36,0.55)]'
+                  : 'bg-[#0b1120]/95 border-[#22D3EE]/70 text-amber-300 hover:bg-[#13203A] hover:border-amber-300'
               }`}
             >
-              <Hand className="w-4 h-4" />
-              <span>{handRaised ? 'Hand Raised' : 'Raise Hand'}</span>
+              <Hand className="w-5 h-5" />
             </button>
-
-            {/* 4. Three-Dot Settings Menu (⋮) */}
-            <div ref={settingsPopoverRef} className="relative">
-              <button
-                type="button"
-                data-testid="live-teacher-settings-btn"
-                aria-haspopup="menu"
-                aria-expanded={settingsMenuOpen}
-                aria-label="Classroom settings"
-                onClick={() => {
-                  playClick();
-                  setSettingsMenuOpen((open) => !open);
-                }}
-                className={`h-10 w-10 rounded-full border inline-flex items-center justify-center transition-colors ${
-                  settingsMenuOpen
-                    ? 'bg-sky-400/20 border-sky-400 text-sky-300'
-                    : 'bg-slate-800/85 border-slate-400/15 text-slate-200 hover:text-white hover:border-sky-400/50'
-                }`}
-              >
-                <MoreVertical className="w-4 h-4" />
-              </button>
-
-              <AnimatePresence>
-                {settingsMenuOpen && (
-                  <motion.div
-                    role="menu"
-                    data-testid="live-teacher-settings-popover"
-                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                    transition={{ duration: 0.16 }}
-                    className="absolute bottom-13 right-0 w-72 rounded-2xl bg-[#0f172a]/98 backdrop-blur-xl border border-slate-400/20 shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 space-y-4 text-xs text-slate-200"
-                  >
-                    {/* Playback Speed */}
-                    <div className="space-y-1.5">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Playback Speed
-                      </p>
-                      <div className="grid grid-cols-4 gap-1">
-                        {SPEED_OPTIONS.map((sp) => (
-                          <button
-                            key={sp}
-                            type="button"
-                            onClick={() => {
-                              playClick();
-                              setSpeed(sp);
-                              setReplayNonce((n) => n + 1);
-                            }}
-                            className={`py-1.5 rounded-lg font-mono font-bold transition-colors ${
-                              speed === sp
-                                ? 'bg-sky-400 text-[#070B14]'
-                                : 'bg-slate-800/80 text-slate-300 hover:text-white'
-                            }`}
-                          >
-                            {sp}x
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Voice Language */}
-                    <div className="space-y-1.5">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Voice Language
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(['hinglish', 'english'] as const).map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => {
-                              playClick();
-                              setLanguage(opt);
-                              setReplayNonce((n) => n + 1);
-                            }}
-                            className={`py-1.5 rounded-lg font-semibold capitalize transition-colors ${
-                              language === opt
-                                ? 'bg-sky-400 text-[#070B14] font-bold'
-                                : 'bg-slate-800/80 text-slate-300 hover:text-white'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Board Surface */}
-                    <div className="space-y-1.5">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Board Surface
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(['blackboard', 'whiteboard'] as const).map((surf) => (
-                          <button
-                            key={surf}
-                            type="button"
-                            onClick={() => {
-                              playClick();
-                              setBoardSurface(surf);
-                            }}
-                            className={`py-1.5 rounded-lg font-semibold capitalize transition-colors ${
-                              boardSurface === surf
-                                ? 'bg-sky-400 text-[#070B14] font-bold'
-                                : 'bg-slate-800/80 text-slate-300 hover:text-white'
-                            }`}
-                          >
-                            {surf}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Jump to Step Dropdown */}
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="live-teacher-step-select"
-                        className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                      >
-                        Jump to Step
-                      </label>
-                      <select
-                        id="live-teacher-step-select"
-                        value={currentStepIdx}
-                        onChange={(e) => {
-                          handleJumpStep(Number(e.target.value));
-                          setSettingsMenuOpen(false);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-400/20 text-xs font-semibold text-white focus:outline-none focus:border-sky-400"
-                      >
-                        {lesson.steps.map((s, idx) => (
-                          <option key={s.stepNumber} value={idx}>
-                            Step {s.stepNumber}: {s.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Audio Mute & Exit Full Screen */}
-                    <div className="pt-2 border-t border-slate-400/15 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playClick();
-                          setVoiceMuted((m) => !m);
-                        }}
-                        className="flex-1 py-2 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        {voiceMuted ? (
-                          <>
-                            <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-                            Unmute
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-3.5 h-3.5 text-sky-400" />
-                            Mute
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="live-teacher-exit-btn"
-                        onClick={() => {
-                          playClick();
-                          stopSpeech();
-                          stopMic();
-                          closeLiveTeacher();
-                        }}
-                        className="flex-1 py-2 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        Exit
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
           </div>
         </motion.div>
       )}

@@ -513,63 +513,103 @@ export function SolutionCardDeck({
                     })()}
 
                     {currentItem.question.questionType !== 'integer' &&
-                      (!currentItem.question.questionImageUrl?.startsWith('/assets/mocks/') ||
-                        (currentItem.question.optionTexts ?? []).some(Boolean) ||
-                        (currentItem.question.optionImageUrls ?? []).some(Boolean)) && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                          {OPTION_LETTERS.map((letter, idx) => {
-                            const isOfficial = (
-                              currentItem.question.correctOptionIndices ?? []
-                            ).includes(idx);
-                            const ans = currentItem.studentAnswer;
-                            const isPicked =
-                              (ans?.type === 'single-mcq' && ans.selectedIndex === idx) ||
-                              (ans?.type === 'multi-mcq' && ans.selectedIndices.includes(idx));
-                            const visualState = isOfficial
-                              ? 'correct'
-                              : isPicked
-                                ? 'wrong'
-                                : 'default';
-                            const resolvedOpt = resolveOptionImageSrc(currentItem.question, idx, {
-                              theme: imageTheme,
-                              state: visualState,
-                            });
+                      (() => {
+                        const hasQuestionImage = Boolean(currentItem.question.questionImageUrl?.trim());
+                        const hasRealOptionTexts = (currentItem.question.optionTexts ?? []).some(
+                          (t) => Boolean(t?.trim()) && !/^option\s*[a-d]$/i.test(t.trim())
+                        );
+                        const hasCustomOptionImages = (currentItem.question.optionImageUrls ?? []).some((u) =>
+                          Boolean(u?.trim())
+                        );
+                        const usePureLetterTiles =
+                          hasQuestionImage || (!hasRealOptionTexts && !hasCustomOptionImages);
 
-                            return (
-                              <div
-                                key={letter}
-                                className={
-                                  resolvedOpt.isCustomImage
-                                    ? `p-2 rounded-xl border flex items-center gap-2.5 ${
-                                        isOfficial
-                                          ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
-                                          : isPicked
-                                            ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40'
-                                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50'
-                                      }`
-                                    : 'rounded-xl overflow-hidden'
-                                }
-                              >
-                                {resolvedOpt.isCustomImage && (
-                                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        if (usePureLetterTiles) {
+                          return (
+                            <div className="grid grid-cols-4 gap-2 pt-1">
+                              {OPTION_LETTERS.map((letter, idx) => {
+                                const isOfficial = (
+                                  currentItem.question.correctOptionIndices ?? []
+                                ).includes(idx);
+                                const ans = currentItem.studentAnswer;
+                                const isPicked =
+                                  (ans?.type === 'single-mcq' && ans.selectedIndex === idx) ||
+                                  (ans?.type === 'multi-mcq' && ans.selectedIndices.includes(idx));
+                                return (
+                                  <div
+                                    key={letter}
+                                    className={`h-11 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center ${
+                                      isOfficial
+                                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : isPicked
+                                          ? 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400'
+                                    }`}
+                                  >
                                     {letter}
-                                  </span>
-                                )}
-                                <img
-                                  src={resolvedOpt.src}
-                                  alt={resolvedOpt.alt}
-                                  draggable={false}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                            {OPTION_LETTERS.map((letter, idx) => {
+                              const isOfficial = (
+                                currentItem.question.correctOptionIndices ?? []
+                              ).includes(idx);
+                              const ans = currentItem.studentAnswer;
+                              const isPicked =
+                                (ans?.type === 'single-mcq' && ans.selectedIndex === idx) ||
+                                (ans?.type === 'multi-mcq' && ans.selectedIndices.includes(idx));
+                              const visualState = isOfficial
+                                ? 'correct'
+                                : isPicked
+                                  ? 'wrong'
+                                  : 'default';
+                              const resolvedOpt = resolveOptionImageSrc(currentItem.question, idx, {
+                                theme: imageTheme,
+                                state: visualState,
+                              });
+
+                              return (
+                                <div
+                                  key={letter}
                                   className={
                                     resolvedOpt.isCustomImage
-                                      ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
-                                      : 'w-full h-auto object-contain rounded-xl block'
+                                      ? `p-2 rounded-xl border flex items-center gap-2.5 ${
+                                          isOfficial
+                                            ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
+                                            : isPicked
+                                              ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40'
+                                              : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50'
+                                        }`
+                                      : 'rounded-xl overflow-hidden'
                                   }
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                                >
+                                  {resolvedOpt.isCustomImage && (
+                                    <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                                      {letter}
+                                    </span>
+                                  )}
+                                  <img
+                                    src={resolvedOpt.src}
+                                    alt={resolvedOpt.alt}
+                                    draggable={false}
+                                    className={
+                                      resolvedOpt.isCustomImage
+                                        ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
+                                        : 'w-full h-auto object-contain rounded-xl block'
+                                    }
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                   </div>
 
                   {/* MIDDLE SECTION: COMPACT ANSWER COMPARISON */}

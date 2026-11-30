@@ -1240,8 +1240,15 @@ export function EmpireBuilderGame({ onBack }: EmpireBuilderGameProps) {
 
           {/* 5 Custom High-Res Robot Character Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {ROBOT_AVATARS.map((av) => {
+            {ROBOT_AVATARS.map((av, idx) => {
               const selected = empire.avatarId === av.id;
+              const motionClasses = [
+                'bot-motion-prepsbot',
+                'bot-motion-mentor',
+                'bot-motion-tutor',
+                'bot-motion-analytics',
+                'prepsbot-float',
+              ];
               return (
                 <button
                   key={av.id}
@@ -1255,21 +1262,18 @@ export function EmpireBuilderGame({ onBack }: EmpireBuilderGameProps) {
                   }`}
                 >
                   <div>
-                    <div className="flex justify-center mb-3.5 pt-1">
-                      <div
-                        className="relative w-32 h-32 rounded-full bg-gradient-to-b from-white via-slate-50 to-slate-200 p-2 flex items-center justify-center overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition-transform duration-200 group-hover:scale-105"
+                    <div className="relative flex justify-center mb-3.5 pt-1 h-32 items-center">
+                      <img
+                        src={av.avatarImage}
+                        alt={av.name}
+                        draggable={false}
+                        className={`w-32 h-32 object-contain select-none transition-transform duration-300 group-hover:scale-110 ${motionClasses[idx % motionClasses.length]}`}
                         style={{
-                          boxShadow: selected
-                            ? `0 0 0 3px ${av.accentColor}, 0 12px 28px rgba(0,0,0,0.5)`
-                            : '0 0 0 2px rgba(255,255,255,0.22), 0 10px 22px rgba(0,0,0,0.45)',
+                          filter: selected
+                            ? `drop-shadow(0 12px 22px ${av.accentColor}66)`
+                            : 'drop-shadow(0 10px 18px rgba(0, 212, 255, 0.25))',
                         }}
-                      >
-                        <img
-                          src={av.avatarImage}
-                          alt={av.name}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
+                      />
                     </div>
                     <div className="font-display font-bold text-sm text-white text-center">{av.name}</div>
                     <div className="text-[11px] font-mono text-[#22D3EE] text-center">{av.roleTitle}</div>

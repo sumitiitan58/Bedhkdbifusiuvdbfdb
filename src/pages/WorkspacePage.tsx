@@ -14,11 +14,13 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Sparkles,
   Zap,
 } from 'lucide-react';
 import { PageLayout } from '../layouts/PageLayout';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { SeoHead } from '../components/SeoHead';
+import { WorkspaceBoostersPanel } from '../components/workspace/WorkspaceBoostersPanel';
 import { DAILY_FORMULA_CHECKS, MASTERY_CHAPTERS_48, type MasteryStageKey } from '../data/prepskm2Data';
 import { predictExamPercentile } from '../utils/percentilePredictor';
 import { useExam } from '../context/ExamContext';
@@ -29,9 +31,9 @@ import { PENDING_TIMER_CMD_KEY } from '../utils/helloBuddyEngine';
 
 export { PENDING_TIMER_CMD_KEY };
 
-export type WorkspaceTab = 'practice' | 'focus' | 'mastery' | 'predictor';
+export type WorkspaceTab = 'practice' | 'focus' | 'mastery' | 'predictor' | 'boosters';
 
-const VALID_TABS: WorkspaceTab[] = ['practice', 'focus', 'mastery', 'predictor'];
+const VALID_TABS: WorkspaceTab[] = ['practice', 'focus', 'mastery', 'predictor', 'boosters'];
 
 const MASTERY_STAGES: Array<{ key: MasteryStageKey; label: string }> = [
   { key: 'theory', label: 'Theory' },
@@ -313,6 +315,7 @@ export default function WorkspacePage() {
                 { id: 'focus', label: 'Focus & Planner', icon: Clock },
                 { id: 'mastery', label: 'Mastery Tracker', icon: Layers },
                 { id: 'predictor', label: 'Percentile Predictor', icon: Gauge },
+                { id: 'boosters', label: 'Daily Boosters', icon: Sparkles },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -793,6 +796,8 @@ export default function WorkspacePage() {
               </div>
             </div>
           )}
+
+          {activeTab === 'boosters' && <WorkspaceBoostersPanel />}
         </section>
       </ResponsiveContainer>
     </PageLayout>

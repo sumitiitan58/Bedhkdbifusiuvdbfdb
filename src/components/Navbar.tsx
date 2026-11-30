@@ -1,17 +1,21 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
+  BookOpenText,
   Command,
+  Globe,
   Maximize2,
   Menu,
   Search,
   UserCircle2,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { NotificationBellDrawer } from './NotificationBellDrawer';
 import { PUBLIC_NAV_ROUTES, isRouteActive } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import { usePrepskm2 } from '../context/Prepskm2Context';
-import { useLanguage } from '../context/LanguageContext';
+import { SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
 import { playClick, playNav } from '../utils/soundEffects';
 
 interface NavbarProps {
@@ -31,7 +35,20 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
   const location = useLocation();
   const { firebaseUser, profile, isGuest, openOnboardingModal } = useAuth();
   const { progression, setCommandPaletteOpen, setZenMode } = usePrepskm2();
-  const { t } = useLanguage();
+  const { lang, setLang, paperEyeCare, togglePaperEyeCare, t } = useLanguage();
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [langMenuOpen]);
 
   const avatarSrc = profile?.photoURL || firebaseUser?.photoURL || '';
   const rawDisplayName = profile?.displayName?.trim() || firebaseUser?.displayName?.trim() || '';
@@ -42,7 +59,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
   return (
     <header
       data-testid="top-navbar"
-      className="sticky top-0 z-30 h-16 bg-[#060A14]/82 backdrop-blur-xl border-b border-slate-400/[0.14]"
+      className="sticky top-0 z-30 h-16 bg-[#060A14]/88 backdrop-blur-xl border-b border-slate-400/[0.14]"
     >
       <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-6 h-full flex items-center justify-between gap-3">
         {/* Left: Mobile Drawer Trigger + Brand Logo */}
@@ -104,8 +121,8 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
           })}
         </nav>
 
-        {/* Right: Search + Zen + Vibrant Prep Orange Start Free CTA */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Search + 8-Language Switcher + Eye-Care + Notifications + Zen + Primary CTA */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -114,13 +131,75 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             }}
             aria-label="Open global search command palette"
             title="Search chapters, PYQs, mocks (⌘K)"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-400/[0.14] bg-[#0B1120]/85 text-xs font-semibold text-[#94A3B8] hover:border-[#00D4FF]/50 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-slate-400/[0.14] bg-[#0B1120]/85 text-xs font-semibold text-[#94A3B8] hover:border-[#00D4FF]/50 hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
             <Search className="w-3.5 h-3.5 text-[#00D4FF] shrink-0" />
             <kbd className="hidden md:inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-[#94A3B8]">
               <Command className="w-2.5 h-2.5" />K
             </kbd>
           </button>
+
+          {/* Global 8-Language Switcher */}
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setLangMenuOpen((v) => !v);
+              }}
+              aria-label="Switch interface language"
+              title="Global Languages (8)"
+              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border border-slate-400/[0.14] bg-[#0B1120]/85 text-xs font-mono font-bold uppercase text-slate-300 hover:border-[#00D4FF]/50 hover:text-white transition-colors shrink-0"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#00D4FF]" />
+              <span className="hidden sm:inline">{lang}</span>
+            </button>
+            {langMenuOpen && (
+              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-[#0B1120] border border-slate-700/80 shadow-2xl p-1.5 z-50">
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setLang(opt.code);
+                      setLangMenuOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl text-left text-xs flex items-center justify-between transition-colors ${
+                      lang === opt.code
+                        ? 'bg-[#00D4FF]/15 text-[#00D4FF] font-bold'
+                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    }`}
+                  >
+                    <span>{opt.nativeLabel}</span>
+                    <span className="font-mono text-[10px] uppercase opacity-75">{opt.code}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Paper / E-Ink Eye-Care Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              togglePaperEyeCare();
+            }}
+            aria-pressed={paperEyeCare}
+            aria-label="Toggle Paper E-Ink Eye-Care reading mode"
+            title={paperEyeCare ? 'Eye-Care Paper Mode On' : 'Switch to Warm Paper Eye-Care Mode'}
+            className={`hidden md:inline-flex items-center justify-center h-9 w-9 rounded-xl border transition-colors shrink-0 ${
+              paperEyeCare
+                ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+                : 'border-slate-400/[0.14] bg-[#0B1120]/85 text-slate-400 hover:border-amber-400/40 hover:text-amber-300'
+            }`}
+          >
+            <BookOpenText className="w-4 h-4" />
+          </button>
+
+          {/* Study Alerts & Streak Notification Bell */}
+          <NotificationBellDrawer />
 
           <button
             type="button"
@@ -130,7 +209,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             }}
             aria-label="Toggle Zen Focus Mode"
             title="Zen Focus Mode"
-            className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#00D4FF]/25 bg-[#00D4FF]/10 text-[#00D4FF] text-xs font-bold hover:bg-[#00D4FF]/20 transition-colors whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#00D4FF]/25 bg-[#00D4FF]/10 text-[#00D4FF] text-xs font-bold hover:bg-[#00D4FF]/20 transition-colors whitespace-nowrap shrink-0"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>{t('top.zen', 'Zen')}</span>

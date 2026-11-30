@@ -57,12 +57,14 @@ export default function LecturesPage() {
   );
   const [fullPageTheaterOpen, setFullPageTheaterOpen] = useState(false);
   const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string>('');
+  const [videoFailed, setVideoFailed] = useState(false);
   const [libSubjectId, setLibSubjectId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     let active = true;
+    setVideoFailed(false);
     if (!selectedLecture) {
       setResolvedVideoUrl('');
       return;
@@ -283,6 +285,29 @@ export default function LecturesPage() {
                         allowFullScreen
                         className="w-full h-full"
                       />
+                    ) : !(resolvedVideoUrl || selectedLecture.videoUrl)?.trim() ||
+                      (resolvedVideoUrl || selectedLecture.videoUrl).includes(
+                        'commondatastorage.googleapis.com/gtv-videos-bucket/sample/'
+                      ) ||
+                      videoFailed ? (
+                      <div
+                        data-testid="lecture-video-coming-soon"
+                        className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#0B1426] via-[#070D1B] to-[#0D1A33]"
+                      >
+                        <div className="w-12 h-12 rounded-2xl bg-[#2563EB]/15 border border-[#00D4FF]/30 flex items-center justify-center text-[#00D4FF] mb-3">
+                          <Film className="w-6 h-6" />
+                        </div>
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FF9E3D] mb-1.5">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Roadmap in Progress</span>
+                        </p>
+                        <h3 className="font-display text-base sm:text-xl font-bold text-white max-w-md">
+                          Video Lectures Coming Soon — Roadmap in Progress
+                        </h3>
+                        <p className="mt-2 text-xs sm:text-sm text-slate-300 max-w-md leading-relaxed">
+                          This studio lecture is queued in our recording schedule. You can still download the attached class PDF notes below anytime for free.
+                        </p>
+                      </div>
                     ) : (
                       <video
                         ref={videoRef}
@@ -290,6 +315,7 @@ export default function LecturesPage() {
                         poster={selectedLecture.thumbnailUrl}
                         controls
                         className="w-full h-full"
+                        onError={() => setVideoFailed(true)}
                         onLoadedMetadata={(e) => {
                           const resumePos = activePlayerWatch?.lastPositionSeconds ?? 0;
                           if (resumePos > 2 && e.currentTarget.duration > resumePos) {

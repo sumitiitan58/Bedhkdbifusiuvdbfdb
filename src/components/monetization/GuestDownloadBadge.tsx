@@ -16,7 +16,7 @@ export function GuestDownloadBadge({
   darkSurface = false,
   className = '',
 }: GuestDownloadBadgeProps) {
-  const { guestCredits, isUnlimited } = useDownloadGate();
+  const { isUnlimited } = useDownloadGate();
 
   if (isUnlimited) {
     return (
@@ -37,21 +37,17 @@ export function GuestDownloadBadge({
   return (
     <span
       data-testid="guest-download-badge"
-      className={`inline-flex items-center gap-1.5 text-xs font-medium tabular-nums whitespace-nowrap ${
-        guestCredits === 0
-          ? darkSurface
-            ? 'text-amber-300'
-            : 'text-amber-700 dark:text-amber-400'
-          : darkSurface
-            ? 'text-cyan-300'
-            : 'text-[#0B1B3B] dark:text-cyan-300'
+      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${
+        darkSurface
+          ? 'text-cyan-300'
+          : 'text-[#0B1B3B] dark:text-cyan-300'
       } ${className}`}
     >
       <Download className="w-3.5 h-3.5 shrink-0 opacity-80" />
       <span>
         {compact
-          ? `Free Downloads Left: ${guestCredits}`
-          : `Free Guest Downloads Left: ${guestCredits}`}
+          ? '100% Free PDFs'
+          : '100% Free — Sign in for unlimited downloads'}
       </span>
     </span>
   );

@@ -701,11 +701,17 @@ export default function MaterialsPage() {
                         }`}
                       />
                       <span
-                        className={`font-mono text-sm font-bold tabular-nums ${
-                          active ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
+                        className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                          count === 0
+                            ? active
+                              ? 'text-amber-200'
+                              : 'text-amber-600 dark:text-amber-400'
+                            : active
+                              ? 'text-white/90'
+                              : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {count}
+                        {count === 0 ? 'Soon' : count}
                       </span>
                     </div>
                     <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">

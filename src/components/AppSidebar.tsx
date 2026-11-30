@@ -9,14 +9,16 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  CreditCard,
   FileSpreadsheet,
   Gamepad2,
+  GitPullRequest,
   Home,
   Layers,
   ShieldCheck,
   Sparkles,
+  Target,
   UserCircle2,
+  Users,
   X,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -109,6 +111,33 @@ const DEEP_TOOL_LINKS: DeepToolLink[] = [
     labelKey: 'sidebar.mistakes',
     fallbackLabel: 'Mistake Notebook',
     icon: BookMarked,
+  },
+  {
+    id: 'tukka-lab',
+    to: '/tukka-lab',
+    matchPath: '/tukka-lab',
+    labelKey: 'sidebar.tukka',
+    fallbackLabel: 'Tukka Lab & Strategy',
+    icon: Target,
+    accent: 'text-[#C6FF00]',
+  },
+  {
+    id: 'social',
+    to: '/social',
+    matchPath: '/social',
+    labelKey: 'sidebar.social',
+    fallbackLabel: 'Study Squads & Duels',
+    icon: Users,
+    accent: 'text-[#38BDF8]',
+  },
+  {
+    id: 'contribute',
+    to: '/contribute',
+    matchPath: '/contribute',
+    labelKey: 'sidebar.contribute',
+    fallbackLabel: 'Topper UGC Notes',
+    icon: GitPullRequest,
+    accent: 'text-emerald-400',
   },
   {
     id: 'arena',
@@ -258,21 +287,6 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   </Link>
                 );
               })}
-              <Link
-                to="/pricing"
-                onClick={() => {
-                  playNav();
-                  onCloseMobile();
-                }}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                  isRouteActive(location.pathname, '/pricing')
-                    ? 'bg-[#F97316] text-white'
-                    : 'text-[#EA580C] dark:text-[#FB923C] hover:bg-[#F97316]/10'
-                }`}
-              >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t('nav.pricing', 'Pricing')}</span>
-              </Link>
             </nav>
           )}
 

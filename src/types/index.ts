@@ -15,6 +15,9 @@ export type RoutePath =
   | '/mistakes'
   | '/preps-ai'
   | '/mentors'
+  | '/tukka-lab'
+  | '/social'
+  | '/contribute'
   | '/profile'
   | '/about'
   | '/admin';

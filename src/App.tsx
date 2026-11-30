@@ -36,6 +36,9 @@ const PrepsAiPage = lazy(() => import('./pages/PrepsAiPage'));
 const MentorsPage = lazy(() => import('./pages/MentorsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const TukkaLabPage = lazy(() => import('./pages/TukkaLabPage'));
+const SocialSquadsPage = lazy(() => import('./pages/SocialSquadsPage'));
+const ContributePage = lazy(() => import('./pages/ContributePage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
@@ -84,6 +87,9 @@ export default function App() {
                           <Route path="/mentors" element={<MentorsPage />} />
                           <Route path="/profile" element={<ProfilePage />} />
                           <Route path="/about" element={<AboutPage />} />
+                          <Route path="/tukka-lab" element={<TukkaLabPage />} />
+                          <Route path="/social" element={<SocialSquadsPage />} />
+                          <Route path="/contribute" element={<ContributePage />} />
                           <Route path="/admin" element={<AdminPage />} />
                           <Route path="*" element={<NotFoundPage />} />
                         </Routes>

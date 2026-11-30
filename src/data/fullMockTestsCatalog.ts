@@ -135,20 +135,20 @@ export const FULL_MOCK_TEST_2_RECORD: MockTestRecord = {
 
 const FULL_MOCK_TEST_2_SPECS: CompactQuestionSpec[] = [
   { q: 1, subject: 'Physics', chapter: 'Rotational Mechanics & Work-Energy', page: 1, ans: 1, options: ['1 : 1', '2 : 1', '3 : 2', '5 : 2'] },
-  { q: 2, subject: 'Physics', chapter: 'Electrostatics & Capacitors', page: 1, ans: 1, options: ['4ε₀A / 3d', '8ε₀A / 3d', '2ε₀A / d', '5ε₀A / 2d'] },
-  { q: 3, subject: 'Physics', chapter: 'Modern Physics — Photoelectric Effect', page: 2, ans: 0, options: ['3λ', '4λ', '2λ', '5λ'] },
-  { q: 4, subject: 'Physics', chapter: 'Thermodynamics', page: 2, ans: 1, options: ['(3/2) P₀V₀', '(5/2) P₀V₀', '(7/2) P₀V₀', '2 P₀V₀'] },
+  { q: 2, subject: 'Physics', chapter: 'Electrostatics & Capacitors', page: 1, ans: 1, options: ['3ε₀A / d', '8ε₀A / 3d', '4ε₀A / 3d', '6ε₀A / d'] },
+  { q: 3, subject: 'Physics', chapter: 'Modern Physics — Photoelectric Effect', page: 2, ans: 0, options: ['3λ', '4λ', '5λ', '2.5λ'] },
+  { q: 4, subject: 'Physics', chapter: 'Thermodynamics', page: 2, ans: 1, options: ['(3/2) P₀V₀', '(5/2) P₀V₀', '(7/2) P₀V₀', 'P₀V₀ ln 2'] },
   { q: 5, subject: 'Physics', chapter: 'Current Electricity', page: 2, ans: 1, options: ['240', '300', '320', '180'] },
-  { q: 6, subject: 'Chemistry', chapter: 'Chemical Bonding & MOT', page: 3, ans: 2, options: ['O₂⁻', 'N₂⁻', 'NO⁺', 'C₂²⁻'] },
-  { q: 7, subject: 'Chemistry', chapter: 'Aldol & Cannizzaro Reactions', page: 3, ans: 1, options: ['Crossed Cannizzaro reaction', 'Claisen-Schmidt condensation', 'Perkin reaction', 'Benzoin condensation'] },
-  { q: 8, subject: 'Chemistry', chapter: 'Chemical Kinetics', page: 4, ans: 1, options: ['45 min', '60 min', '80 min', '90 min'] },
-  { q: 9, subject: 'Chemistry', chapter: 'Coordination Compounds', page: 4, ans: 2, options: ['2 and 0', '4 and 1', '2 and 1', '4 and 0'] },
+  { q: 6, subject: 'Chemistry', chapter: 'Chemical Bonding & MOT', page: 3, ans: 2, options: ['O₂⁺', 'N₂⁺', 'NO⁺', 'O₂²⁻'] },
+  { q: 7, subject: 'Chemistry', chapter: 'Aldol & Cannizzaro Reactions', page: 3, ans: 1, options: ['Cross-Cannizzaro reaction', 'Claisen-Schmidt condensation', 'Perkin reaction', 'Benzoin condensation'] },
+  { q: 8, subject: 'Chemistry', chapter: 'Chemical Kinetics', page: 4, ans: 1, options: ['50 min', '60 min', '80 min', '75 min'] },
+  { q: 9, subject: 'Chemistry', chapter: 'Coordination Compounds', page: 4, ans: 2, options: ['2 and 2', '3 and 2', '2 and 1', '3 and 1'] },
   { q: 10, subject: 'Chemistry', chapter: 'Electrochemistry', page: 4, ans: 2, options: ['1', '3', '4', '5'] },
-  { q: 11, subject: 'Mathematics', chapter: "Definite Integration — King's Property", page: 5, ans: 1, options: ['π / 2', 'π / 4', 'π / 6', 'π / 8'] },
-  { q: 12, subject: 'Mathematics', chapter: 'Matrices & Determinants', page: 5, ans: 1, options: ['2⁹', '2¹⁰', '2¹¹', '2¹²'] },
-  { q: 13, subject: 'Mathematics', chapter: '3D Geometry — Shortest Distance', page: 5, ans: 0, options: ['3 / √19', '6 / √19', '2 / √19', '4 / √19'] },
-  { q: 14, subject: 'Mathematics', chapter: 'Complex Numbers', page: 6, ans: 0, options: ['10', '12', '8', '14'] },
-  { q: 15, subject: 'Mathematics', chapter: 'Sequences & Series', page: 6, ans: 0, options: ['35 / 16', '33 / 16', '31 / 16', '37 / 16'] },
+  { q: 11, subject: 'Mathematics', chapter: "Definite Integration — King's Property", page: 5, ans: 1, options: ['π / 2', 'π / 4', 'π / 6', '1'] },
+  { q: 12, subject: 'Mathematics', chapter: 'Matrices & Determinants', page: 5, ans: 1, options: ['2¹²', '2¹⁰', '2⁸', '2⁶'] },
+  { q: 13, subject: 'Mathematics', chapter: '3D Geometry — Shortest Distance', page: 5, ans: 0, options: ['3 / √19', '9 / √19', '3 / √29', '6 / √19'] },
+  { q: 14, subject: 'Mathematics', chapter: 'Complex Numbers', page: 6, ans: 0, options: ['10', '8', '12', '6'] },
+  { q: 15, subject: 'Mathematics', chapter: 'Sequences & Series', page: 6, ans: 0, options: ['35 / 16', '25 / 16', '15 / 16', '35 / 8'] },
 ];
 
 export const FULL_MOCK_TEST_2_QUESTIONS: TestQuestionRecord[] = buildQuestionsFromSpecs({

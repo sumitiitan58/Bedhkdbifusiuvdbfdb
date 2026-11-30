@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LogOut, ShieldCheck, UserCircle2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +49,12 @@ export function OnboardingModal() {
   const [pickedCohort, setPickedCohort] = useState<StudentCohortId>(cohortId);
   const [signingIn, setSigningIn] = useState(false);
 
+  useEffect(() => {
+    if (onboardingModalOpen) {
+      setPickedCohort(cohortId);
+    }
+  }, [cohortId, onboardingModalOpen]);
+
   if (!onboardingModalOpen) return null;
 
   const avatarSrc = profile?.photoURL || firebaseUser?.photoURL || '';
@@ -72,7 +78,7 @@ export function OnboardingModal() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-xs overflow-y-auto"
     >
       <div className="w-full max-w-lg bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl my-auto">
         <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200 dark:border-slate-800">

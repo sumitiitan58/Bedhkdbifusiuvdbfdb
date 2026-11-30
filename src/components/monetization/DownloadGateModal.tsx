@@ -138,10 +138,7 @@ export function DownloadGateModal() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-cyan-400">
-                    Free Guest Downloads Left:{' '}
-                    <span className="font-mono font-bold tabular-nums text-white">
-                      {guestCredits}
-                    </span>
+                    100% Free — Sign in for unlimited downloads
                   </p>
                   <h2
                     id="download-gate-title"
@@ -150,8 +147,8 @@ export function DownloadGateModal() {
                     {stage === 'unlocked'
                       ? `${AD_UNLOCK_DOWNLOAD_CREDITS} Free Downloads Unlocked!`
                       : stage === 'verifying'
-                        ? 'Verifying Sponsor Ad View'
-                        : 'Unlock Free PDF Downloads'}
+                        ? 'Verifying Sponsor Link'
+                        : 'Unlock Unlimited Free PDF Downloads'}
                   </h2>
                 </div>
               </div>

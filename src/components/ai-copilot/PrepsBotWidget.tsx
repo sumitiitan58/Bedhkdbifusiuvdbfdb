@@ -774,23 +774,17 @@ export function PrepsBotWidget() {
               ? 'PrepsBot • Mock Test Triumphant!'
               : 'Tap or say "Hey buddy", "AI buddy", "Preps buddy", or "Preps"'
           }
-          className={`group relative w-16 h-16 sm:w-[70px] sm:h-[70px] bg-transparent border-0 p-0 select-none flex items-center justify-center focus:outline-none ${
+          className={`group relative w-16 h-16 sm:w-[76px] sm:h-[76px] bg-transparent border-0 p-0 select-none flex items-center justify-center focus:outline-none ${
             isVictoryActive ? 'prepsbot-triumphant' : ''
           }`}
         >
-          {/* Glowing Cyan Wake Aura Rings when Buddy is Listening or Speaking */}
+          {/* Soft Ambient Glow Aura when Buddy is Listening or Speaking (No Circle Frame) */}
           {isBuddyActive && (
-            <>
-              <span
-                aria-hidden="true"
-                data-testid="buddy-wake-aura"
-                className="pointer-events-none absolute inset-0 rounded-full border-2 border-sky-400/70 buddy-wake-aura"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-1 rounded-full bg-sky-400/20 blur-md"
-              />
-            </>
+            <span
+              aria-hidden="true"
+              data-testid="buddy-wake-aura"
+              className="pointer-events-none absolute -inset-1 bg-sky-400/25 blur-xl buddy-wake-aura"
+            />
           )}
 
           <AiRoleAvatar

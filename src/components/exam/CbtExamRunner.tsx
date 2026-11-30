@@ -6,15 +6,21 @@ import {
   BarChart3,
   BookOpen,
   Bookmark,
+  Check,
   Clock,
+  Crosshair,
   Eraser,
   Flag,
+  Ghost,
   Grid,
   Image as ImageIcon,
+  Layers,
   Play,
   RotateCcw,
   Send,
   ShieldAlert,
+  Star,
+  Wind,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -115,24 +121,19 @@ function makeEmptyAnswer(q: TestQuestionRecord): StudentAnswerValue {
 
 export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   const { firebaseUser } = useAuth();
-  const { iqConfig, recordAttempt } = usePlatformData();
+  const { iqConfig, recordAttempt, attempts } = usePlatformData();
   const themeCtx = useContext(ThemeContext);
   // Authentic NTA Exam-Day Light Mode automatically activates during live CBT mocks
   const imageTheme = 'light';
   const [imageViewMode, setImageViewMode] = useState(true);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const wasDark = root.classList.contains('dark');
-    root.classList.remove('dark');
-    root.dataset.ntaExamMode = 'light';
-    return () => {
-      delete root.dataset.ntaExamMode;
-      if (wasDark || themeCtx?.theme === 'dark') {
-        root.classList.add('dark');
-      }
-    };
-  }, [themeCtx?.theme]);
+  // Blueprint Category-First CBT Upgrades: UI Chameleon, Ghost Race, 3-Round Attack, Tukka Tags & Tilt Detector
+  const [uiSkin, setUiSkin] = useState<'nta' | 'bluebook' | 'tcs'>('nta');
+  const [ghostRaceEnabled, setGhostRaceEnabled] = useState(true);
+  const [paperRound, setPaperRound] = useState<1 | 2 | 3>(1);
+  const [tukkaTags, setTukkaTags] = useState<Record<string, '50-50' | 'blind'>>({});
+  const [tiltNudgeReason, setTiltNudgeReason] = useState<string | null>(null);
+  const [tiltDismissedForQ, setTiltDismissedForQ] = useState<Record<string, boolean>>({});
+  const rapidGuessStreakRef = useRef(0);
 
   const sortedQuestions = useMemo(
     () => [...questions].sort((a, b) => a.questionNumber - b.questionNumber),
@@ -154,6 +155,8 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   }, [sortedQuestions]);
 
   const draftKey = `prepskm_exam_draft_${test.id}`;
+  const bookmarkKey = 'prepskm_bookmarked_questions_v1';
+  const reportQueueKey = 'prepskm_question_error_reports_v1';
   const totalDurationSec = Math.max(60, test.durationMinutes * 60);
 
   // Pre-exam instructions gate for all CBT exams (and DPPs can begin immediately or read instructions)
@@ -162,6 +165,20 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   const [showSyllabusDrawer, setShowSyllabusDrawer] = useState(false);
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [currentQuestionElapsedSec, setCurrentQuestionElapsedSec] = useState(0);
+  const [bookmarkedIds, setBookmarkedIds] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = window.localStorage.getItem(bookmarkKey);
+      return saved ? (JSON.parse(saved) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Option / Answer Key Mismatch');
+  const [reportNotes, setReportNotes] = useState('');
+  const [reportedIds, setReportedIds] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, StudentAnswerValue>>(() => {
     try {
       const saved = window.localStorage.getItem(draftKey);
@@ -216,6 +233,76 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   const answeredAtRef = useRef<Record<string, number | null>>({});
   const hasSubmittedRef = useRef(false);
   const currentQ = sortedQuestions[currentIndex];
+
+  // Authentic NTA Exam-Day Light Mode ONLY during active test-taking;
+  // immediately restore dark mode on submit or pre-exam briefing so contrast is always crisp.
+  useEffect(() => {
+    const root = document.documentElement;
+    const isExamActive = hasStartedExam && !submittedAttempt;
+    if (isExamActive) {
+      root.classList.remove('dark');
+      root.dataset.ntaExamMode = 'light';
+    } else {
+      delete root.dataset.ntaExamMode;
+      if (themeCtx?.theme !== 'light') {
+        root.classList.add('dark');
+      }
+    }
+    return () => {
+      delete root.dataset.ntaExamMode;
+      if (themeCtx?.theme !== 'light') {
+        root.classList.add('dark');
+      }
+    };
+  }, [hasStartedExam, submittedAttempt, themeCtx?.theme]);
+
+  // Clear stale image state immediately when switching questions or format
+  useEffect(() => {
+    setImageLoaded(false);
+    setReportModalOpen(false);
+    if (currentQ) {
+      setCurrentQuestionElapsedSec(questionSecondsRef.current[currentQ.id] ?? 0);
+    }
+  }, [currentQ?.id, imageViewMode]);
+
+  const handleToggleBookmark = useCallback((qId: string) => {
+    playClick();
+    setBookmarkedIds((prev) => {
+      const next = { ...prev, [qId]: !prev[qId] };
+      if (!next[qId]) delete next[qId];
+      try {
+        window.localStorage.setItem(bookmarkKey, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSubmitErrorReport = useCallback(() => {
+    if (!currentQ) return;
+    playSuccess();
+    try {
+      const existingRaw = window.localStorage.getItem(reportQueueKey);
+      const queue = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+      queue.unshift({
+        id: `rep_${Date.now()}`,
+        testId: test.id,
+        testTitle: test.title,
+        questionId: currentQ.id,
+        questionNumber: currentQ.questionNumber,
+        reason: reportReason,
+        notes: reportNotes.trim(),
+        reportedAtIso: new Date().toISOString(),
+      });
+      window.localStorage.setItem(reportQueueKey, JSON.stringify(queue.slice(0, 50)));
+    } catch {
+      // ignore storage errors
+    }
+    setReportedIds((prev) => ({ ...prev, [currentQ.id]: true }));
+    setReportNotes('');
+    setReportModalOpen(false);
+  }, [currentQ, reportNotes, reportReason, test.id, test.title]);
 
   const triggerRoomExitWarning = useCallback((reason: string, allowForceExit = false) => {
     const now = Date.now();
@@ -321,6 +408,12 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
       await recordAttempt(attempt);
       try {
         window.localStorage.removeItem(draftKey);
+        if (Object.keys(tukkaTags).length > 0) {
+          window.sessionStorage.setItem(
+            `prepskm_tukka_tags_${attempt.id}`,
+            JSON.stringify(tukkaTags)
+          );
+        }
       } catch {
         // ignore
       }
@@ -342,6 +435,7 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
     sortedQuestions,
     test,
     totalDurationSec,
+    tukkaTags,
   ]);
 
   // Countdown timer + per-question active seconds ticker
@@ -350,8 +444,9 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
 
     const timer = window.setInterval(() => {
       if (currentQ) {
-        questionSecondsRef.current[currentQ.id] =
-          (questionSecondsRef.current[currentQ.id] ?? 0) + 1;
+        const nextSec = (questionSecondsRef.current[currentQ.id] ?? 0) + 1;
+        questionSecondsRef.current[currentQ.id] = nextSec;
+        setCurrentQuestionElapsedSec(nextSec);
       }
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
@@ -368,8 +463,32 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
 
   const updateAnswer = (q: TestQuestionRecord, next: StudentAnswerValue) => {
     setAnswers((prev) => ({ ...prev, [q.id]: next }));
-    answeredAtRef.current[q.id] = isQuestionAnswered(next) ? Date.now() : null;
+    const answered = isQuestionAnswered(next);
+    answeredAtRef.current[q.id] = answered ? Date.now() : null;
+    if (answered) {
+      const spent = questionSecondsRef.current[q.id] ?? 0;
+      if (spent < 8) {
+        rapidGuessStreakRef.current += 1;
+        if (rapidGuessStreakRef.current >= 3 && !tiltDismissedForQ[q.id]) {
+          setTiltNudgeReason(
+            'Rapid-guessing streak detected (3 answers under 8s). Take a 30-second Micro-Reset breath to prevent negative-marking tilt.'
+          );
+        }
+      } else {
+        rapidGuessStreakRef.current = 0;
+      }
+    }
   };
+
+  // Detect freeze (>240s on a single question) for Cognitive Fatigue / Tilt Detector
+  useEffect(() => {
+    if (!hasStartedExam || submittedAttempt || !currentQ) return;
+    if (currentQuestionElapsedSec >= 240 && !tiltDismissedForQ[currentQ.id] && !tiltNudgeReason) {
+      setTiltNudgeReason(
+        `You have spent ${Math.floor(currentQuestionElapsedSec / 60)}m+ on Q${currentQ.questionNumber}. Consider marking for Round 3 & moving on to protect easy marks.`
+      );
+    }
+  }, [currentQ, currentQuestionElapsedSec, hasStartedExam, submittedAttempt, tiltDismissedForQ, tiltNudgeReason]);
 
   const handleSelectSingle = (q: TestQuestionRecord, optionIdx: number) => {
     playClick();
@@ -430,6 +549,11 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
     setRoomExitWarnings(0);
     setAnswers({});
     setMarkedIds({});
+    setTukkaTags({});
+    setTiltNudgeReason(null);
+    setTiltDismissedForQ({});
+    rapidGuessStreakRef.current = 0;
+    setPaperRound(1);
     setVisitedIds(sortedQuestions[0] ? { [sortedQuestions[0].id]: true } : {});
     setCurrentIndex(0);
     setRemainingSeconds(totalDurationSec);
@@ -479,12 +603,12 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   if (!hasStartedExam && !submittedAttempt) {
     const resolvedExamType = test.examType ?? test.examCategory;
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-[#2563EB]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-300 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to {test.destination === 'cbt-mock' ? 'CBT Mocks' : 'Chapter DPPs'}
@@ -494,101 +618,108 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
           </span>
         </div>
 
-        <ReusableCard className="space-y-6">
-          <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-sky-400">
-              Official Exam Briefing & Room Rules
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1B3B] dark:text-white mt-1">
-              {test.title}
-            </h1>
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
-                <p className="text-slate-500 dark:text-slate-400">Questions</p>
-                <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
-                  {sortedQuestions.length}
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
-                <p className="text-slate-500 dark:text-slate-400">Duration</p>
-                <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
-                  {test.durationMinutes} min
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
-                <p className="text-slate-500 dark:text-slate-400">Total Marks</p>
-                <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
-                  {test.totalMarks}
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
-                <p className="text-slate-500 dark:text-slate-400">Marking Scheme</p>
-                <p className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                  +{test.positiveMarks} / {test.negativeMarkingEnabled ? `−${test.negativeMarks}` : '0'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Exam-Specific Instructions */}
-          <div className="space-y-3">
-            <h2 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-[#F97316]" />
-              {resolvedExamType} Instructions
-            </h2>
-            <ol className="space-y-2.5 text-sm text-slate-700 dark:text-slate-300 list-decimal pl-5 leading-relaxed">
-              {effectiveInstructions.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ol>
-          </div>
-
-          {/* Test Syllabus Breakdown */}
-          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <h2 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-[#2563EB] dark:text-sky-400" />
-              Test Syllabus Covered
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {effectiveSyllabus.map((item) => (
-                <div
-                  key={item.subject}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60"
-                >
-                  <p className="text-xs font-bold uppercase tracking-wide text-[#2563EB] dark:text-sky-400">
-                    {item.subject}
-                  </p>
-                  <ul className="mt-2 space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                    {item.chapters.map((ch) => (
-                      <li key={ch} className="flex items-start gap-1.5">
-                        <span className="text-[#10B981] font-bold">•</span>
-                        <span>{ch}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Room-Exit Warning Notice */}
-          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
-            <AlertTriangle className="w-5 h-5 text-[#F97316] shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Exam Room Integrity Guard Active</p>
-              <p className="mt-0.5">
-                Once you enter the CBT room, switching tabs, minimizing the browser, or attempting to exit early triggers an immediate audible Room-Exit Warning and records the count on your official report.
+        <ReusableCard
+          padding="none"
+          className="max-h-[82vh] flex flex-col overflow-hidden border-slate-200 dark:border-slate-800"
+        >
+          {/* Scrollable Briefing Content */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+            <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-sky-400">
+                Official Exam Briefing &amp; Room Rules
               </p>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1B3B] dark:text-white mt-1">
+                {test.title}
+              </h1>
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
+                  <p className="text-slate-500 dark:text-slate-400">Questions</p>
+                  <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
+                    {sortedQuestions.length}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
+                  <p className="text-slate-500 dark:text-slate-400">Duration</p>
+                  <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
+                    {test.durationMinutes} min
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
+                  <p className="text-slate-500 dark:text-slate-400">Total Marks</p>
+                  <p className="font-mono text-base font-bold text-[#0B1B3B] dark:text-white mt-0.5">
+                    {test.totalMarks}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70">
+                  <p className="text-slate-500 dark:text-slate-400">Marking Scheme</p>
+                  <p className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                    +{test.positiveMarks} / {test.negativeMarkingEnabled ? `−${test.negativeMarks}` : '0'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Exam-Specific Instructions */}
+            <div className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-[#F97316]" />
+                {resolvedExamType} Instructions
+              </h2>
+              <ol className="space-y-2 text-sm text-slate-700 dark:text-slate-300 list-decimal pl-5 leading-relaxed">
+                {effectiveInstructions.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ol>
+            </div>
+
+            {/* Test Syllabus Breakdown */}
+            <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <h2 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[#2563EB] dark:text-sky-400" />
+                Test Syllabus Covered
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {effectiveSyllabus.map((item) => (
+                  <div
+                    key={item.subject}
+                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#2563EB] dark:text-sky-400">
+                      {item.subject}
+                    </p>
+                    <ul className="mt-2 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                      {item.chapters.map((ch) => (
+                        <li key={ch} className="flex items-start gap-1.5">
+                          <span className="text-[#10B981] font-bold">•</span>
+                          <span>{ch}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Room-Exit Warning Notice */}
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="w-5 h-5 text-[#F97316] shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Exam Room Integrity Guard Active</p>
+                <p className="mt-0.5">
+                  Once you enter the CBT room, switching tabs, minimizing the browser, or attempting to exit early triggers an immediate audible Room-Exit Warning and records the count on your official report.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <label className="inline-flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+          {/* Sticky Footer Action Bar — always cleanly visible inside viewport */}
+          <div className="shrink-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md px-5 sm:px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={agreedInstructions}
                 onChange={(e) => setAgreedInstructions(e.target.checked)}
-                className="mt-1 rounded border-slate-300 accent-[#2563EB]"
+                className="mt-0.5 rounded border-slate-300 accent-[#2563EB]"
               />
               <span>
                 I have read the {resolvedExamType} instructions and agree to remain inside the exam room until submission.
@@ -634,7 +765,12 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                 <BarChart3 className="w-4 h-4" />
                 All Analytics
               </ReusableButton>
-              <ReusableButton variant="ghost" size="sm" onClick={onExit}>
+              <ReusableButton
+                variant="secondary"
+                size="sm"
+                onClick={onExit}
+                className="!bg-slate-800/90 !text-white !border-slate-600 hover:!bg-slate-700 hover:!text-white"
+              >
                 <ArrowLeft className="w-4 h-4" />
                 Back
               </ReusableButton>
@@ -652,6 +788,30 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   const lowTime = remainingSeconds <= 300;
   const activeSubject = currentQ.subjectName;
   const resolvedQuestionImg = resolveQuestionImageSrc(currentQ, imageTheme);
+
+  // Ghost Race Mode calculation (uses best previous attempt on this test or benchmark pace)
+  const previousTestAttempt = useMemo(
+    () => attempts.find((a) => a.testId === test.id),
+    [attempts, test.id]
+  );
+  const elapsedExamSec = Math.max(1, totalDurationSec - remainingSeconds);
+  const ghostTargetSecPerQ = previousTestAttempt
+    ? Math.max(20, Math.round(previousTestAttempt.totalTimeSeconds / Math.max(1, sortedQuestions.length)))
+    : Math.max(25, Math.round((totalDurationSec * 0.85) / Math.max(1, sortedQuestions.length)));
+  const answeredCountNow = sortedQuestions.filter((q) => isQuestionAnswered(answers[q.id])).length;
+  const ghostExpectedAnswered = Math.min(
+    sortedQuestions.length,
+    Math.floor(elapsedExamSec / ghostTargetSecPerQ)
+  );
+  const ghostDeltaSec = answeredCountNow * ghostTargetSecPerQ - elapsedExamSec;
+  const ghostProgressPct = Math.min(
+    100,
+    Math.round((ghostExpectedAnswered / Math.max(1, sortedQuestions.length)) * 100)
+  );
+  const userProgressPct = Math.min(
+    100,
+    Math.round((answeredCountNow / Math.max(1, sortedQuestions.length)) * 100)
+  );
 
   const renderPaletteContent = () => (
     <div className="space-y-4">
@@ -790,6 +950,54 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
             Palette
           </button>
 
+          {/* Exam-Hall UI Chameleon Skin Switcher */}
+          <div
+            role="group"
+            aria-label="Exam UI Chameleon skin"
+            className="hidden md:inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-bold"
+          >
+            {(
+              [
+                { id: 'nta', label: 'NTA' },
+                { id: 'bluebook', label: 'Bluebook Split' },
+                { id: 'tcs', label: 'TCS iON' },
+              ] as const
+            ).map((skin) => (
+              <button
+                key={skin.id}
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setUiSkin(skin.id);
+                }}
+                className={`px-2 py-1 rounded-lg transition-colors ${
+                  uiSkin === skin.id
+                    ? 'bg-[#0B1B3B] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {skin.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              setGhostRaceEnabled((v) => !v);
+            }}
+            title="Toggle Ghost Race live pacing bar"
+            className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+              ghostRaceEnabled
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Ghost className="w-3.5 h-3.5" />
+            <span>Ghost</span>
+          </button>
+
           <ReusableButton
             variant="accent"
             size="sm"
@@ -802,6 +1010,101 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
           </ReusableButton>
         </div>
       </div>
+
+      {/* Ghost Race Live Pacing + 3-Round Paper Attack Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 font-bold text-slate-700">
+            <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
+            Paper Attack:
+          </span>
+          {(
+            [
+              { r: 1 as const, label: 'R1 · <45s Sureshots' },
+              { r: 2 as const, label: 'R2 · 1-2m Medium' },
+              { r: 3 as const, label: 'R3 · Tough / 50-50' },
+            ]
+          ).map((item) => (
+            <button
+              key={item.r}
+              type="button"
+              onClick={() => {
+                playClick();
+                setPaperRound(item.r);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors ${
+                paperRound === item.r
+                  ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-[#2563EB]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {ghostRaceEnabled && (
+          <div className="flex items-center gap-3 min-w-[220px] flex-1 max-w-md justify-end">
+            <div className="flex-1 space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 text-indigo-700">
+                  <Ghost className="w-3 h-3" />
+                  {previousTestAttempt ? 'Prev Best Ghost' : 'Topper Ghost Pace'}
+                </span>
+                <span
+                  className={`font-mono tabular-nums font-bold ${
+                    ghostDeltaSec >= 0 ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {ghostDeltaSec >= 0
+                    ? `Ahead +${Math.abs(Math.round(ghostDeltaSec))}s`
+                    : `Behind -${Math.abs(Math.round(ghostDeltaSec))}s`}
+                </span>
+              </div>
+              <div className="relative h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="absolute inset-y-0 left-0 bg-indigo-300/70 rounded-full transition-all"
+                  style={{ width: `${ghostProgressPct}%` }}
+                />
+                <div
+                  className="absolute inset-y-0 left-0 bg-emerald-500 rounded-full transition-all"
+                  style={{ width: `${userProgressPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Cognitive Fatigue & Tilt Detector Calm Micro-Reset Banner */}
+      {tiltNudgeReason && (
+        <div
+          role="status"
+          className="p-3.5 rounded-2xl bg-sky-50 border border-sky-300 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-sky-950"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <Wind className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-sky-900">
+                30-Second Micro-Reset Nudge (Tilt Guard)
+              </p>
+              <p className="text-xs text-sky-800 mt-0.5">{tiltNudgeReason}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              rapidGuessStreakRef.current = 0;
+              setTiltDismissedForQ((prev) => ({ ...prev, [currentQ.id]: true }));
+              setTiltNudgeReason(null);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0"
+          >
+            Back in Flow
+          </button>
+        </div>
+      )}
 
       {/* Subject Switcher Tabs */}
       {subjects.length > 1 && (
@@ -858,7 +1161,14 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                 {currentQ.chapterName ? ` · ${currentQ.chapterName}` : ''}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+              <span
+                title="Time spent on this question"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono tabular-nums"
+              >
+                <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
+                {formatClock(currentQuestionElapsedSec)}
+              </span>
               <span className="text-slate-600 dark:text-slate-300">
                 {currentQ.questionType === 'single-mcq'
                   ? 'Single Choice MCQ'
@@ -874,6 +1184,46 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                   ? `-${currentQ.negativeMarks ?? test.negativeMarks}`
                   : '0'}
               </span>
+              <button
+                type="button"
+                aria-pressed={Boolean(bookmarkedIds[currentQ.id])}
+                aria-label={bookmarkedIds[currentQ.id] ? 'Remove bookmark' : 'Bookmark question'}
+                onClick={() => handleToggleBookmark(currentQ.id)}
+                className={`inline-flex items-center gap-1 min-h-9 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                  bookmarkedIds[currentQ.id]
+                    ? 'border-amber-400 bg-amber-50 text-amber-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-amber-700'
+                }`}
+              >
+                <Star
+                  className={`w-3.5 h-3.5 ${bookmarkedIds[currentQ.id] ? 'fill-amber-500 text-amber-500' : ''}`}
+                />
+                <span className="hidden sm:inline">
+                  {bookmarkedIds[currentQ.id] ? 'Saved' : 'Save'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setReportModalOpen((v) => !v);
+                }}
+                aria-label="Report question error"
+                className={`inline-flex items-center gap-1 min-h-9 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                  reportedIds[currentQ.id]
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-rose-300 hover:text-rose-700'
+                }`}
+              >
+                {reportedIds[currentQ.id] ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Flag className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {reportedIds[currentQ.id] ? 'Reported' : 'Report'}
+                </span>
+              </button>
               <button
                 type="button"
                 aria-pressed={imageViewMode}
@@ -913,14 +1263,93 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
             </div>
           </div>
 
-          <div className="space-y-4">
+          {reportModalOpen && (
+            <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/70 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-rose-800">
+                  1-Click Question Issue Report — Q{currentQ.questionNumber}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(false)}
+                  className="text-slate-500 hover:text-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  'Option / Answer Key Mismatch',
+                  'Unclear Diagram / Crop',
+                  'Typo in Question',
+                  'Out of Syllabus',
+                ].map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setReportReason(reason)}
+                    className={`px-2.5 py-1 rounded-lg border font-semibold transition-colors ${
+                      reportReason === reason
+                        ? 'bg-rose-600 text-white border-rose-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'
+                    }`}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={reportNotes}
+                  onChange={(e) => setReportNotes(e.target.value)}
+                  placeholder="Optional note (e.g. Option B should be 8ε₀A/3d)..."
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleSubmitErrorReport}
+                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 shrink-0"
+                >
+                  Log Report
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Keyed question + options container (supports Bluebook Split-Pane UI Chameleon skin!) */}
+          <div
+            className={
+              uiSkin === 'bluebook'
+                ? 'grid grid-cols-1 xl:grid-cols-2 gap-5 items-start'
+                : 'space-y-4'
+            }
+          >
+          <div key={currentQ.id} className="space-y-4">
             {imageViewMode ? (
-              <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F182D] p-2 sm:p-2.5 overflow-x-auto">
+              <div className="relative min-h-[220px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F182D] p-2 sm:p-2.5 overflow-x-auto">
+                {!imageLoaded && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-2.5 rounded-lg bg-slate-100 animate-pulse flex flex-col items-center justify-center gap-2 text-slate-400"
+                  >
+                    <div className="w-3/4 h-4 rounded bg-slate-200" />
+                    <div className="w-2/3 h-4 rounded bg-slate-200" />
+                    <div className="w-1/2 h-4 rounded bg-slate-200" />
+                  </div>
+                )}
                 <img
+                  key={`${currentQ.id}-${resolvedQuestionImg.src}`}
+                  ref={(el) => {
+                    if (el && el.complete && el.naturalWidth > 0) setImageLoaded(true);
+                  }}
                   data-testid="cbt-question-image"
                   src={resolvedQuestionImg.src}
                   alt={resolvedQuestionImg.alt}
+                  onLoad={() => setImageLoaded(true)}
+                  onError={() => setImageLoaded(true)}
                   onClick={() => {
+                    if (!imageLoaded) return;
                     playClick();
                     setZoomPayload({
                       title: `Question ${currentQ.questionNumber} — ${currentQ.subjectName}`,
@@ -929,18 +1358,33 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                       kind: 'question',
                     });
                   }}
-                  className="w-full max-w-[760px] h-auto object-contain mx-auto cursor-zoom-in rounded-lg"
+                  className={`w-full max-w-[760px] h-auto object-contain mx-auto rounded-lg transition-opacity duration-150 ${
+                    imageLoaded ? 'opacity-100 cursor-zoom-in' : 'opacity-0 pointer-events-none'
+                  }`}
                 />
               </div>
             ) : (
               <>
                 {currentQ.questionImageUrl && (
-                  <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2.5 sm:p-3 overflow-x-auto">
+                  <div className="relative min-h-[220px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2.5 sm:p-3 overflow-x-auto">
+                    {!imageLoaded && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-2.5 rounded-lg bg-slate-100 animate-pulse"
+                      />
+                    )}
                     <img
+                      key={`${currentQ.id}-${currentQ.questionImageUrl}`}
+                      ref={(el) => {
+                        if (el && el.complete && el.naturalWidth > 0) setImageLoaded(true);
+                      }}
                       data-testid="cbt-question-image"
                       src={currentQ.questionImageUrl}
                       alt={`Question ${currentQ.questionNumber}`}
+                      onLoad={() => setImageLoaded(true)}
+                      onError={() => setImageLoaded(true)}
                       onClick={() => {
+                        if (!imageLoaded) return;
                         playClick();
                         setZoomPayload({
                           title: `Question ${currentQ.questionNumber} — ${currentQ.subjectName}`,
@@ -949,7 +1393,9 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                           kind: 'question',
                         });
                       }}
-                      className="w-full max-w-[740px] h-auto object-contain mx-auto cursor-zoom-in"
+                      className={`w-full max-w-[740px] h-auto object-contain mx-auto transition-opacity duration-150 ${
+                        imageLoaded ? 'opacity-100 cursor-zoom-in' : 'opacity-0 pointer-events-none'
+                      }`}
                     />
                   </div>
                 )}
@@ -986,6 +1432,35 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Digits, decimal point, and negative sign are supported. Auto-saved immediately.
               </p>
+              {uiSkin === 'tcs' && (
+                <div className="grid grid-cols-3 gap-1.5 max-w-[210px] pt-1">
+                  {['7', '8', '9', '4', '5', '6', '1', '2', '3', '-', '0', '.'].map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        const cur = currentAnswer?.type === 'integer' ? currentAnswer.value : '';
+                        handleIntegerChange(currentQ, `${cur}${key}`);
+                      }}
+                      className="h-9 rounded-lg border border-slate-300 bg-slate-50 hover:bg-blue-50 font-mono text-sm font-bold text-slate-800"
+                    >
+                      {key}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      const cur = currentAnswer?.type === 'integer' ? currentAnswer.value : '';
+                      handleIntegerChange(currentQ, cur.slice(0, -1));
+                    }}
+                    className="col-span-3 h-8 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700"
+                  >
+                    Backspace
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5 pt-2">
@@ -994,127 +1469,118 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                   One or more options may be correct. Select all matching options.
                 </p>
               )}
-              {imageViewMode ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Select Correct Option (Image Format)
-                  </p>
-                  <div
-                    className={
-                      currentQ.questionImageUrl?.startsWith('/assets/mocks/') &&
-                      !(currentQ.optionTexts ?? []).some(Boolean) &&
-                      !(currentQ.optionImageUrls ?? []).some(Boolean)
-                        ? 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
-                        : 'grid grid-cols-1 sm:grid-cols-2 gap-3'
-                    }
-                  >
-                    {OPTION_LETTERS.map((letter, idx) => {
-                      const isSelected =
-                        currentQ.questionType === 'single-mcq'
-                          ? currentAnswer?.type === 'single-mcq' && currentAnswer.selectedIndex === idx
-                          : currentAnswer?.type === 'multi-mcq' &&
-                            currentAnswer.selectedIndices.includes(idx);
+              {(() => {
+                const hasQuestionImage = Boolean(currentQ.questionImageUrl?.trim());
+                const hasRealOptionTexts = (currentQ.optionTexts ?? []).some(
+                  (t) => Boolean(t?.trim()) && !/^option\s*[a-d]$/i.test(t.trim())
+                );
+                const hasCustomOptionImages = (currentQ.optionImageUrls ?? []).some((u) => Boolean(u?.trim()));
+                const usePureLetterButtons =
+                  hasQuestionImage || (!hasRealOptionTexts && !hasCustomOptionImages);
 
-                      const resolvedOpt = resolveOptionImageSrc(currentQ, idx, {
-                        theme: imageTheme,
-                        state: isSelected ? 'selected' : 'default',
-                      });
+                if (usePureLetterButtons) {
+                  return (
+                    <div className="grid grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                      {OPTION_LETTERS.map((letter, idx) => {
+                        const isSelected =
+                          currentQ.questionType === 'single-mcq'
+                            ? currentAnswer?.type === 'single-mcq' && currentAnswer.selectedIndex === idx
+                            : currentAnswer?.type === 'multi-mcq' &&
+                              currentAnswer.selectedIndices.includes(idx);
 
-                      return (
-                        <button
-                          key={letter}
-                          type="button"
-                          aria-pressed={isSelected}
-                          aria-label={resolvedOpt.alt}
-                          onClick={() =>
-                            currentQ.questionType === 'single-mcq'
-                              ? handleSelectSingle(currentQ, idx)
-                              : handleToggleMulti(currentQ, idx)
-                          }
-                          className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
-                            resolvedOpt.isCustomImage
-                              ? `p-2.5 border flex items-center gap-3 ${
-                                  isSelected
-                                    ? 'border-[#2563EB] bg-blue-50/70 dark:border-sky-400 dark:bg-blue-950/40 ring-1 ring-[#2563EB]'
-                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900/50'
-                                }`
-                              : `p-0.5 border border-transparent hover:scale-[1.005] ${
-                                  isSelected ? 'ring-2 ring-[#2563EB] dark:ring-sky-400' : ''
-                                }`
-                          }`}
-                        >
-                          {resolvedOpt.isCustomImage && (
-                            <span
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
-                                isSelected
-                                  ? 'bg-[#2563EB] text-white'
-                                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
-                            >
-                              {letter}
-                            </span>
-                          )}
-                          <img
-                            data-testid={`cbt-option-image-${letter}`}
-                            src={resolvedOpt.src}
-                            alt={resolvedOpt.alt}
-                            className={
-                              resolvedOpt.isCustomImage
-                                ? 'max-h-28 w-auto object-contain rounded-lg bg-white'
-                                : 'w-full h-auto object-contain rounded-xl block'
+                        return (
+                          <button
+                            key={letter}
+                            type="button"
+                            data-testid={`cbt-option-btn-${letter}`}
+                            aria-pressed={isSelected}
+                            aria-label={letter}
+                            onClick={() =>
+                              currentQ.questionType === 'single-mcq'
+                                ? handleSelectSingle(currentQ, idx)
+                                : handleToggleMulti(currentQ, idx)
                             }
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : currentQ.questionImageUrl?.startsWith('/assets/mocks/') ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Select Correct Option
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {OPTION_LETTERS.map((letter, idx) => {
-                      const isSelected =
-                        currentQ.questionType === 'single-mcq'
-                          ? currentAnswer?.type === 'single-mcq' && currentAnswer.selectedIndex === idx
-                          : currentAnswer?.type === 'multi-mcq' &&
-                            currentAnswer.selectedIndices.includes(idx);
-
-                      return (
-                        <button
-                          key={letter}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            currentQ.questionType === 'single-mcq'
-                              ? handleSelectSingle(currentQ, idx)
-                              : handleToggleMulti(currentQ, idx)
-                          }
-                          className={`px-4 py-3 rounded-xl border font-semibold transition-all flex items-center justify-center gap-2.5 ${
-                            isSelected
-                              ? 'border-[#2563EB] bg-blue-50 text-[#0B1B3B] dark:border-sky-400 dark:bg-blue-950/60 dark:text-white shadow-xs'
-                              : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900/50 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          <span
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
+                            className={`h-14 sm:h-16 rounded-2xl border-2 font-mono text-xl sm:text-2xl font-extrabold transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer ${
                               isSelected
-                                ? 'bg-[#2563EB] text-white'
-                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-[0_8px_22px_-6px_rgba(37,99,235,0.55)] scale-[1.02]'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-[#0B1B3B] dark:text-slate-100 hover:border-[#2563EB] dark:hover:border-sky-400 hover:bg-blue-50/50 dark:hover:bg-slate-800/80'
                             }`}
                           >
                             {letter}
-                          </span>
-                          <span className="text-sm">Option {letter}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                OPTION_LETTERS.map((letter, idx) => {
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                }
+
+                if (imageViewMode) {
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {OPTION_LETTERS.map((letter, idx) => {
+                        const isSelected =
+                          currentQ.questionType === 'single-mcq'
+                            ? currentAnswer?.type === 'single-mcq' && currentAnswer.selectedIndex === idx
+                            : currentAnswer?.type === 'multi-mcq' &&
+                              currentAnswer.selectedIndices.includes(idx);
+
+                        const resolvedOpt = resolveOptionImageSrc(currentQ, idx, {
+                          theme: imageTheme,
+                          state: isSelected ? 'selected' : 'default',
+                        });
+
+                        return (
+                          <button
+                            key={letter}
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={resolvedOpt.alt}
+                            onClick={() =>
+                              currentQ.questionType === 'single-mcq'
+                                ? handleSelectSingle(currentQ, idx)
+                                : handleToggleMulti(currentQ, idx)
+                            }
+                            className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
+                              resolvedOpt.isCustomImage
+                                ? `p-2.5 border flex items-center gap-3 ${
+                                    isSelected
+                                      ? 'border-[#2563EB] bg-blue-50/70 dark:border-sky-400 dark:bg-blue-950/40 ring-1 ring-[#2563EB]'
+                                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900/50'
+                                  }`
+                                : `p-0.5 border border-transparent hover:scale-[1.005] ${
+                                    isSelected ? 'ring-2 ring-[#2563EB] dark:ring-sky-400' : ''
+                                  }`
+                            }`}
+                          >
+                            {resolvedOpt.isCustomImage && (
+                              <span
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold shrink-0 ${
+                                  isSelected
+                                    ? 'bg-[#2563EB] text-white'
+                                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {letter}
+                              </span>
+                            )}
+                            <img
+                              data-testid={`cbt-option-image-${letter}`}
+                              src={resolvedOpt.src}
+                              alt={resolvedOpt.alt}
+                              className={
+                                resolvedOpt.isCustomImage
+                                  ? 'max-h-28 w-auto object-contain rounded-lg bg-white'
+                                  : 'w-full h-auto object-contain rounded-xl block'
+                              }
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                }
+
+                return OPTION_LETTERS.map((letter, idx) => {
                   const optText = currentQ.optionTexts?.[idx];
                   const optImg = currentQ.optionImageUrls?.[idx];
                   const isSelected =
@@ -1156,7 +1622,7 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                             className="max-h-28 rounded-lg bg-white object-contain border border-slate-200"
                           />
                         )}
-                        {optText && (
+                        {optText && !/^option\s*[a-d]$/i.test(optText.trim()) && (
                           <span className="block text-sm sm:text-base text-slate-800 dark:text-slate-100">
                             {optText}
                           </span>
@@ -1164,10 +1630,59 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                       </div>
                     </button>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
           )}
+          </div>
+
+          {/* Optional Scientific Tukka Confidence Tagging (feeds Post-Submit Personal Tukka ROI Scorecard) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+              <Crosshair className="w-3.5 h-3.5 text-[#2563EB]" />
+              Tag Guess Type (tracks Personal Tukka ROI):
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setTukkaTags((prev) => {
+                    const next = { ...prev };
+                    if (next[currentQ.id] === '50-50') delete next[currentQ.id];
+                    else next[currentQ.id] = '50-50';
+                    return next;
+                  });
+                }}
+                className={`px-2.5 py-1 rounded-lg font-bold border transition-colors ${
+                  tukkaTags[currentQ.id] === '50-50'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400'
+                }`}
+              >
+                50-50 Eliminated
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setTukkaTags((prev) => {
+                    const next = { ...prev };
+                    if (next[currentQ.id] === 'blind') delete next[currentQ.id];
+                    else next[currentQ.id] = 'blind';
+                    return next;
+                  });
+                }}
+                className={`px-2.5 py-1 rounded-lg font-bold border transition-colors ${
+                  tukkaTags[currentQ.id] === 'blind'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-rose-400'
+                }`}
+              >
+                Blind Tukka
+              </button>
+            </div>
+          </div>
 
           {/* Action Footer */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">

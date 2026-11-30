@@ -171,10 +171,11 @@ export function computeIQScore(
     }
   }
 
-  const attempted = timings.length - unattemptedCount;
+  const totalCount = Math.max(1, timings.length);
+  const attempted = totalCount - unattemptedCount;
   if (attempted === 0) {
     return {
-      iqScore: 50,
+      iqScore: 40,
       paceSummary: {
         tooFastCount: 0,
         optimalCount: 0,
@@ -185,16 +186,26 @@ export function computeIQScore(
     };
   }
 
-  const baseScore = 60 + accuracyPercent * 0.55;
-  const optimalBonus = (optimalCorrect / attempted) * config.optimalBonusWeight * 10;
+  // Weight Exam IQ proportionally by both attempt coverage and accuracy so
+  // low-attempt submissions (e.g. 1/15 attempted, 14 skipped) never inflate near 150.
+  const attemptRate = attempted / totalCount;
+  const accuracyRatio = Math.max(0, Math.min(1, accuracyPercent / 100));
+  const coverageFactor = Math.pow(attemptRate, 0.75);
+  const masteryPoints = accuracyRatio * coverageFactor * 82;
+  const attemptPoints = attemptRate * 14;
+  const optimalBonus = (optimalCorrect / totalCount) * config.optimalBonusWeight * 10;
   const rushingPenalty =
     ((tooFastCount * 0.5 + rushingIncorrect * 0.8) / attempted) * config.rushingPenaltyWeight * 10;
   const slowPenalty = (tooSlowCount / attempted) * config.slowPenaltyWeight * 10;
 
-  const rawIq = Math.round(Math.max(40, Math.min(150, baseScore + optimalBonus - rushingPenalty - slowPenalty)));
+  const rawIq = Math.round(
+    Math.max(40, Math.min(150, 40 + masteryPoints + attemptPoints + optimalBonus - rushingPenalty - slowPenalty))
+  );
 
   let rushingFlagNote = 'Balanced exam pacing across attempted questions.';
-  if (tooFastCount >= 2 && rushingIncorrect > 0) {
+  if (attemptRate < 0.35) {
+    rushingFlagNote = `Low test coverage: ${attempted} of ${totalCount} questions attempted (${Math.round(attemptRate * 100)}%). Increase attempt volume to unlock your full Exam IQ ceiling.`;
+  } else if (tooFastCount >= 2 && rushingIncorrect > 0) {
     rushingFlagNote = `Pace heuristic: ${tooFastCount} very quick response(s) (<${config.tooFastThresholdSec}s) detected with ${rushingIncorrect} error(s). Consider double-checking calculations to reduce possible rushing or guessing.`;
   } else if (tooSlowCount >= 2) {
     rushingFlagNote = `Pace heuristic: ${tooSlowCount} question(s) exceeded ${config.tooSlowThresholdSec}s. Practice skipping time-sink problems first.`;

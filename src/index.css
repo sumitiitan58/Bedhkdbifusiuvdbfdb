@@ -890,3 +890,16 @@ html.dark[data-backdrop="arctic"] .ambient-backdrop-layer {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   PAPER / E-INK EYE-CARE MODE (LOW-GLARE WARM MARATHON READING)
+   ============================================================================ */
+html[data-eyecare="paper"] {
+  filter: sepia(0.24) contrast(0.94) brightness(0.96);
+  background-color: #161411;
+}
+
+html[data-eyecare="paper"] body {
+  background-color: #161411;
+}
+

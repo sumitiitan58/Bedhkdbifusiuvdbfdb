@@ -20,6 +20,8 @@ import { ClassSubClassPicker } from '../components/ClassSubClassPicker';
 import { SeoHead } from '../components/SeoHead';
 import { FIREBASE_AUTH_SETTINGS_URL, useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
+import { usePrepskm2 } from '../context/Prepskm2Context';
+import { StreakHeatmap365 } from '../components/profile/StreakHeatmap365';
 import { instantUploadAsset } from '../utils/instantUpload';
 import { computeWeeklyScheduleStats } from '../utils/weeklySchedule';
 import {
@@ -43,6 +45,7 @@ export default function ProfilePage() {
     clearAuthError,
   } = useAuth();
   const { allCohorts, progress, attempts } = usePlatformData();
+  const { progression } = usePrepskm2();
 
   const [displayName, setDisplayName] = useState(
     profile?.displayName ?? firebaseUser?.displayName ?? 'PREPSKM Student'
@@ -390,6 +393,20 @@ export default function ProfilePage() {
               </div>
             </form>
           </ReusableCard>
+        </div>
+
+        {/* 365-Day Consistency Heatmap, Streak Freezes & Safe @handle Card */}
+        <div className="mt-6">
+          <StreakHeatmap365
+            activeStudyDates={[
+              progress.updatedAtIso,
+              ...Object.values(progress.lectureWatchState ?? {}).map((l) => l.updatedAtIso),
+            ].filter(Boolean)}
+            attemptDates={attempts.map((a) => a.submittedAtIso)}
+            displayName={displayName}
+            activeTrackLabel={activeCohortLabel}
+            seasonXp={progression.seasonXp}
+          />
         </div>
       </ResponsiveContainer>
     </PageLayout>

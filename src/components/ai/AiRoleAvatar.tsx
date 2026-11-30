@@ -1,8 +1,4 @@
 import { motion } from 'motion/react';
-import prepsbotCutoutImg from '../../assets/images/bot_prepsbot_cutout.png';
-import mentorCutoutImg from '../../assets/images/bot_mentor_cutout.png';
-import tutorCutoutImg from '../../assets/images/bot_tutor_cutout.png';
-import analyticsCutoutImg from '../../assets/images/bot_analytics_cutout.png';
 
 export type AiCharacterRole = 'prepsbot' | 'mentor' | 'tutor' | 'analytics';
 
@@ -16,31 +12,31 @@ interface AiRoleMeta {
 
 export const AI_ROLE_META: Record<AiCharacterRole, AiRoleMeta> = {
   prepsbot: {
-    src: prepsbotCutoutImg,
+    src: '/assets/aistudio/IMG_1605_cb15cd10.png',
     label: 'PrepsBot',
     subtitle: 'Instant AI Study Companion',
-    ringClass: '',
+    ringClass: 'drop-shadow-[0_10px_18px_rgba(34,211,238,0.42)]',
     motionClass: 'bot-motion-prepsbot',
   },
   mentor: {
-    src: mentorCutoutImg,
+    src: '/assets/aistudio/IMG_1621_02f2455c.png',
     label: 'PrepsAI Mentor',
     subtitle: 'Study Guidance & Strategy',
-    ringClass: '',
+    ringClass: 'drop-shadow-[0_10px_18px_rgba(168,85,247,0.38)]',
     motionClass: 'bot-motion-mentor',
   },
   tutor: {
-    src: tutorCutoutImg,
+    src: '/assets/aistudio/IMG_1620_f5a565ab.png',
     label: 'Doubt Solver Tutor',
     subtitle: 'Step-by-Step Equation Solver',
-    ringClass: '',
+    ringClass: 'drop-shadow-[0_10px_18px_rgba(16,185,129,0.38)]',
     motionClass: 'bot-motion-tutor',
   },
   analytics: {
-    src: analyticsCutoutImg,
+    src: '/assets/aistudio/IMG_1619_7c82df4f.png',
     label: 'AI Analytical Assistant',
     subtitle: 'Score & Accuracy Diagnostics',
-    ringClass: '',
+    ringClass: 'drop-shadow-[0_10px_18px_rgba(245,158,11,0.38)]',
     motionClass: 'bot-motion-analytics',
   },
 };
@@ -48,9 +44,9 @@ export const AI_ROLE_META: Record<AiCharacterRole, AiRoleMeta> = {
 const SIZE_CLASSES = {
   xs: 'w-9 h-9',
   sm: 'w-11 h-11',
-  md: 'w-14 h-14',
-  lg: 'w-20 h-20',
-  xl: 'w-24 h-24',
+  md: 'w-16 h-16',
+  lg: 'w-22 h-22',
+  xl: 'w-28 h-28',
 } as const;
 
 export function AiRoleAvatar({
@@ -74,21 +70,21 @@ export function AiRoleAvatar({
   return (
     <motion.div
       data-ai-role={role}
-      whileHover={{ scale: 1.1, y: -3, rotate: role === 'analytics' ? -3 : 3 }}
+      whileHover={{ scale: 1.1, y: -4, rotate: role === 'analytics' ? -4 : 4 }}
       whileTap={{ scale: 0.94 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-      className={`relative shrink-0 overflow-visible bg-transparent border-0 flex items-center justify-center select-none ${SIZE_CLASSES[size]} ${className}`}
+      transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+      className={`relative shrink-0 bg-transparent flex items-center justify-center select-none ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={meta.src}
         alt={meta.label}
-        className={`w-full h-full object-contain select-none pointer-events-none ${activeMotionClass}`}
+        className={`w-full h-full object-contain select-none pointer-events-none ${meta.ringClass} ${activeMotionClass}`}
         draggable={false}
       />
       {showShadow && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 w-[62%] h-1.5 rounded-full bg-black/45 dark:bg-cyan-400/25 blur-[3px] prepsbot-shadow"
+          className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 w-[56%] h-1.5 rounded-full bg-cyan-400/25 blur-[4px] prepsbot-shadow"
         />
       )}
     </motion.div>

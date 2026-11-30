@@ -1480,6 +1480,37 @@ export function buildTutorStudioPrompt(
     };
   }
 
+  if (action === 'bubble-formulas') {
+    const subjectName = String(payload.subjectName ?? 'Physics').trim().slice(0, 60);
+    const chapterName = String(payload.chapterName ?? 'Core Formulas').trim().slice(0, 120);
+    const count = Math.min(8, Math.max(4, Number(payload.count) || 5));
+
+    const prompt = [
+      `Student Track: ${cohortLabel}`,
+      `STRICT SUBJECT & CHAPTER TARGET: Subject = "${subjectName}" | Chapter = "${chapterName}"`,
+      `Generate exactly ${count} crisp JEE/NEET formula recall challenges for a Bubble Formula Shooter game.`,
+      'Each item must have a concise displayed physical meaning/value (under 65 chars), one compact correct formula expression (under 24 chars using clean unicode like √, ², ε₀, Δ, θ), and exactly 3 plausible wrong distractor formulas (distinct from the correct formula).',
+      'Return ONLY valid JSON (zero markdown):',
+      '{',
+      '  "formulas": [',
+      '    {',
+      '      "id": "bf1",',
+      `      "subject": "${subjectName.replace(/"/g, '\\"')}",`,
+      `      "topic": "${chapterName.replace(/"/g, '\\"')}",`,
+      '      "displayedValue": "Concise physical value or law description",',
+      '      "formula": "Short exact formula",',
+      '      "distractors": ["Wrong formula 1", "Wrong formula 2", "Wrong formula 3"]',
+      '    }',
+      '  ]',
+      '}',
+    ].join('\n');
+
+    return {
+      systemPrompt: `You are Preps AI, a JEE/NEET Physics, Chemistry, and Maths formula designer for PREPSKM.IN. Every formula must be scientifically exact and strictly from Subject "${subjectName}" and Chapter "${chapterName}". Output ONLY valid JSON.`,
+      userPrompt: prompt,
+    };
+  }
+
   throw new Error('Unsupported tutor studio action.');
 }
 

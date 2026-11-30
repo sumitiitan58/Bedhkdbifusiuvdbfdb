@@ -116,6 +116,53 @@ export const STARTER_CLASS_GROUPS: ClassGroupRecord[] = [
       },
     ],
   },
+  {
+    id: 'grp-global',
+    name: 'Global Exams',
+    order: 6,
+    subClasses: [
+      {
+        id: 'sat-digital',
+        label: 'Digital SAT (Global)',
+        shortLabel: 'Digital SAT',
+        stream: 'Global',
+        focusSummary: 'Bluebook split-pane adaptive Math & Reading/Writing sprints with Desmos-ready shortcuts.',
+        subjects: ['Mathematics', 'Physics', 'Chemistry'],
+      },
+      {
+        id: 'ap-stem',
+        label: 'AP STEM (Physics / Calc / Chem)',
+        shortLabel: 'AP STEM',
+        stream: 'Global',
+        focusSummary: 'College Board AP Physics C, AP Calculus BC, and AP Chemistry MCQ + FRQ mastery.',
+        subjects: ['Physics', 'Chemistry', 'Mathematics'],
+      },
+      {
+        id: 'ib-diploma',
+        label: 'IB Diploma (HL / SL)',
+        shortLabel: 'IB Diploma',
+        stream: 'Global',
+        focusSummary: 'International Baccalaureate HL/SL STEM concept graphs, Paper 1 drills, and derivations.',
+        subjects: ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
+      },
+      {
+        id: 'mcat-premed',
+        label: 'MCAT Pre-Med',
+        shortLabel: 'MCAT',
+        stream: 'Global',
+        focusSummary: 'AAMC-aligned Chemical/Physical & Biological/Biochemical Foundations passage-style drills.',
+        subjects: ['Physics', 'Chemistry', 'Biology'],
+      },
+      {
+        id: 'igcse-olevel',
+        label: 'IGCSE / O-Level',
+        shortLabel: 'IGCSE',
+        stream: 'Global',
+        focusSummary: 'Cambridge IGCSE Physics, Chemistry, Biology & Extended Mathematics past-paper drills.',
+        subjects: ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
+      },
+    ],
+  },
 ];
 
 export function flattenClassGroupsToCohorts(groups: ClassGroupRecord[]): StudentCohort[] {

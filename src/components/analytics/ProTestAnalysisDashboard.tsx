@@ -6,10 +6,13 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Clock,
+  Crosshair,
   Flame,
   Gauge,
   LayoutGrid,
   Loader2,
+  Share2,
+  ShieldAlert,
   Sparkles,
   Target,
   TrendingUp,
@@ -49,6 +52,7 @@ import {
 import { ReusableCard } from '../ReusableCard';
 import { ReusableButton } from '../ReusableButton';
 import { SolutionCardDeck, type SolutionReviewItem } from '../exam/SolutionCardDeck';
+import { ShareableRankCardModal } from '../exam/ShareableRankCardModal';
 import { AiRoleAvatar } from '../ai/AiRoleAvatar';
 import { playAiSparkle, playClick } from '../../utils/soundEffects';
 
@@ -317,9 +321,81 @@ export function ProTestAnalysisDashboard({
     }
   };
 
+  const [shareCardOpen, setShareCardOpen] = useState(false);
+  const skippedPercent = Math.round(
+    (attempt.unattemptedCount / Math.max(1, proMetrics.totalQuestions)) * 100
+  );
+
+  // Personal Tukka ROI Scorecard (reads optional tags recorded during live CBT)
+  const tukkaStats = useMemo(() => {
+    let tags: Record<string, '50-50' | 'blind'> = {};
+    try {
+      const raw = window.sessionStorage.getItem(`prepskm_tukka_tags_${attempt.id}`);
+      if (raw) tags = JSON.parse(raw) as Record<string, '50-50' | 'blind'>;
+    } catch {
+      tags = {};
+    }
+    let elim50Count = 0;
+    let elim50Right = 0;
+    let elim50Net = 0;
+    let blindCount = 0;
+    let blindRight = 0;
+    let blindNet = 0;
+
+    for (const item of solutionItems) {
+      const tag = tags[item.question.id];
+      if (!tag) continue;
+      if (tag === '50-50') {
+        elim50Count += 1;
+        if (item.status === 'correct') elim50Right += 1;
+        elim50Net += item.deltaMarks ?? 0;
+      } else if (tag === 'blind') {
+        blindCount += 1;
+        if (item.status === 'correct') blindRight += 1;
+        blindNet += item.deltaMarks ?? 0;
+      }
+    }
+    return {
+      totalTagged: elim50Count + blindCount,
+      elim50Count,
+      elim50Right,
+      elim50Net,
+      blindCount,
+      blindRight,
+      blindNet,
+    };
+  }, [attempt.id, solutionItems]);
+
+  // Silly Mistake Tax Calculator (marks lost to rushed/silly negative answers + projected recovery)
+  const sillyTax = useMemo(() => {
+    const qMap = new Map(testQuestions.map((q) => [q.id, q]));
+    const sillyItems = attemptAnalysis.items.filter((i) => i.bucket === 'silly-mistake');
+    const negativeLostOnSilly = sillyItems.reduce(
+      (sum, i) => sum + (qMap.get(i.questionId)?.negativeMarks ?? 1),
+      0
+    );
+    const potentialIfRight = sillyItems.reduce((sum, i) => {
+      const q = qMap.get(i.questionId);
+      return sum + (q?.positiveMarks ?? 4) + (q?.negativeMarks ?? 1);
+    }, 0);
+    const totalNegativeTax = proMetrics.marksLostNegative;
+    const recoveredScore = Math.min(proMetrics.maxScore, proMetrics.score + potentialIfRight);
+    const projectedPercentileJump = Number(
+      Math.min(99.9 - proMetrics.predictedPercentile, (potentialIfRight / Math.max(1, proMetrics.maxScore)) * 18).toFixed(1)
+    );
+    return {
+      sillyCount: sillyItems.length,
+      negativeLostOnSilly,
+      potentialIfRight,
+      totalNegativeTax,
+      recoveredScore,
+      projectedPercentileJump: Math.max(0, projectedPercentileJump),
+    };
+  }, [attemptAnalysis.items, proMetrics, testQuestions]);
+
   return (
     <div className="space-y-6">
-      {/* Top Title & Action Strip (AI Report + View Solutions) */}
+      {/* Top Title & Action Strip (AI Report + Share Rank Card + View Solutions) */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1 min-w-0">
           <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
@@ -330,7 +406,7 @@ export function ProTestAnalysisDashboard({
               year: 'numeric',
             })}
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1B3B] dark:text-white truncate">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white truncate">
             {attempt.testTitle}
           </h2>
         </div>
@@ -351,6 +427,18 @@ export function ProTestAnalysisDashboard({
           </ReusableButton>
 
           <ReusableButton
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              playClick();
+              setShareCardOpen(true);
+            }}
+          >
+            <Share2 className="w-4 h-4" />
+            Share Rank Card
+          </ReusableButton>
+
+          <ReusableButton
             variant={activeTab === 'solutions' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => {
@@ -365,6 +453,14 @@ export function ProTestAnalysisDashboard({
           {headerActions}
         </div>
       </div>
+
+      <ShareableRankCardModal
+        open={shareCardOpen}
+        onClose={() => setShareCardOpen(false)}
+        attempt={attempt}
+        predictedPercentile={proMetrics.predictedPercentile}
+        examCategory={examCategory}
+      />
 
       {/* Inline Instant AI Performance Report Drawer */}
       {(aiReport || aiReportError) && (
@@ -589,8 +685,7 @@ export function ProTestAnalysisDashboard({
                     </span>
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {attempt.unattemptedCount} skipped ·{' '}
-                    {Math.round((proMetrics.attemptedCount / proMetrics.totalQuestions) * 100)}%
+                    {attempt.unattemptedCount} skipped ({skippedPercent}%)
                   </p>
                 </ReusableCard>
 
@@ -652,6 +747,101 @@ export function ProTestAnalysisDashboard({
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     Avg {proMetrics.avgTimePerQuestion}s / Q
                   </p>
+                </ReusableCard>
+              </div>
+
+              {/* Blueprint Category-First Diagnostics: Silly Mistake Tax + Personal Tukka ROI Scorecard */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ReusableCard className="space-y-3 border-amber-500/25">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-500">
+                        Silly Mistake Tax Calculator
+                      </p>
+                      <h3 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white mt-0.5">
+                        Recoverable Score Audit
+                      </h3>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                      <ShieldAlert className="w-5 h-5" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 tabular-nums">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Rushed Errors</p>
+                      <p className="font-mono text-xl font-extrabold text-rose-500 mt-0.5">
+                        {sillyTax.sillyCount}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Marks Recoverable</p>
+                      <p className="font-mono text-xl font-extrabold text-emerald-500 mt-0.5">
+                        +{sillyTax.potentialIfRight}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Clean Score</p>
+                      <p className="font-mono text-xl font-extrabold text-[#2563EB] dark:text-sky-400 mt-0.5">
+                        {sillyTax.recoveredScore}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {sillyTax.sillyCount > 0
+                      ? `Fixing your ${sillyTax.sillyCount} rushed mistakes alone adds +${sillyTax.potentialIfRight} marks (projected +${sillyTax.projectedPercentileJump}%ile jump) without learning a single new chapter.`
+                      : `Zero rushed silly-mistake tax detected in this attempt. Total negative-marking bleed across all wrong answers is -${sillyTax.totalNegativeTax} marks.`}
+                  </p>
+                </ReusableCard>
+
+                <ReusableCard className="space-y-3 border-emerald-500/25">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-500">
+                        Personal Tukka ROI Scorecard
+                      </p>
+                      <h3 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white mt-0.5">
+                        Elimination vs Blind Guessing
+                      </h3>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                      <Crosshair className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  {tukkaStats.totalTagged > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 tabular-nums">
+                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                        <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+                          50-50 Eliminated ({tukkaStats.elim50Right}/{tukkaStats.elim50Count})
+                        </p>
+                        <p className="font-mono text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                          {tukkaStats.elim50Net >= 0 ? `+${tukkaStats.elim50Net}` : tukkaStats.elim50Net} marks
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25">
+                        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                          Blind Tukkas ({tukkaStats.blindRight}/{tukkaStats.blindCount})
+                        </p>
+                        <p className="font-mono text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">
+                          {tukkaStats.blindNet >= 0 ? `+${tukkaStats.blindNet}` : tukkaStats.blindNet} marks
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Tip: During your next CBT mock, click <strong className="text-white">50-50 Eliminated</strong> or{' '}
+                      <strong className="text-white">Blind Tukka</strong> below any uncertain question to measure your exact expected-value (EV) marks per guess.
+                    </p>
+                  )}
+
+                  <div className="pt-1 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Math EV of 50-50 in +4/−1 = +1.50 marks/Q
+                    </span>
+                    <ReusableButton variant="secondary" size="sm" to="/tukka-lab">
+                      Open Tukka Lab →
+                    </ReusableButton>
+                  </div>
                 </ReusableCard>
               </div>
             </>

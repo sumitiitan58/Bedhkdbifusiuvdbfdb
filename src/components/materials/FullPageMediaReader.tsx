@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
+  Clock,
   Download,
   Film,
   Image as ImageIcon,
@@ -69,14 +70,23 @@ export function FullPageMediaReader({
     Boolean(item.attachments && item.attachments.length > 0)
   );
   const [imageScale, setImageScale] = useState<number>(1);
+  const [videoFailed, setVideoFailed] = useState<boolean>(false);
+
+  const isPlaceholderVideo =
+    item.mediaKind === 'video' &&
+    !item.youtubeId &&
+    (!item.url?.trim() ||
+      item.url.includes('commondatastorage.googleapis.com/gtv-videos-bucket/sample/') ||
+      item.url.includes('placeholder'));
 
   useEffect(() => {
+    setVideoFailed(false);
     if (item.mediaKind === 'video') {
       playTheaterOpen();
     } else if (item.mediaKind === 'image') {
       playBookOpen();
     }
-  }, [item.mediaKind, item.id]);
+  }, [item.mediaKind, item.id, item.url]);
 
   // Lock background page scroll and listen for Escape key for Video & Image full-page views
   useEffect(() => {
@@ -283,7 +293,7 @@ export function FullPageMediaReader({
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-6 overflow-auto">
           {item.mediaKind === 'video' ? (
-            <div className="w-full h-full max-w-6xl max-h-[82vh] aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)]">
+            <div className="w-full h-full max-w-6xl max-h-[82vh] aspect-video rounded-2xl overflow-hidden bg-[#080F1E] border border-slate-800 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)]">
               {item.youtubeId ? (
                 <iframe
                   title={item.title}
@@ -294,6 +304,38 @@ export function FullPageMediaReader({
                   allowFullScreen
                   className="w-full h-full"
                 />
+              ) : isPlaceholderVideo || videoFailed ? (
+                <div
+                  data-testid="video-coming-soon-placeholder"
+                  className="w-full h-full flex flex-col items-center justify-center p-6 sm:p-10 text-center bg-gradient-to-br from-[#0B1426] via-[#070D1B] to-[#0D1A33]"
+                >
+                  <div className="w-14 h-14 rounded-2xl bg-[#2563EB]/15 border border-[#00D4FF]/30 flex items-center justify-center text-[#00D4FF] mb-4">
+                    <Film className="w-7 h-7" />
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FF9E3D] mb-2">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Roadmap in Progress</span>
+                  </div>
+                  <h3 className="font-display text-lg sm:text-2xl font-bold text-white max-w-xl">
+                    Video Lectures Coming Soon — Roadmap in Progress
+                  </h3>
+                  <p className="mt-2.5 text-xs sm:text-sm text-slate-300 max-w-lg leading-relaxed">
+                    HD studio recordings for <span className="font-semibold text-white">{item.title}</span> are currently being produced. In the meantime, all chapter notes and Attached Class PDFs remain 100% free and ready to read.
+                  </p>
+                  {attachments.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setShowNotesDrawer(true);
+                      }}
+                      className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                      <span>Open Attached Class PDFs ({attachments.length})</span>
+                    </button>
+                  )}
+                </div>
               ) : (
                 <video
                   src={item.url}
@@ -302,6 +344,7 @@ export function FullPageMediaReader({
                   controlsList="nodownload"
                   disablePictureInPicture
                   onContextMenu={(e) => e.preventDefault()}
+                  onError={() => setVideoFailed(true)}
                   autoPlay
                   className="w-full h-full"
                 />

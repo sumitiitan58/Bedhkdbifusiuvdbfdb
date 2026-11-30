@@ -362,8 +362,9 @@ export function resolveOptionImageSrc(
 ): { src: string; isCustomImage: boolean; alt: string; label: string } {
   const label = OPTION_LETTERS[optionIndex] ?? String(optionIndex + 1);
   const custom = (question.optionImageUrls?.[optionIndex] ?? '').trim();
-  const optText = (question.optionTexts?.[optionIndex] ?? '').trim();
-  const alt = optText ? `Option ${label}: ${optText}` : `Option ${label}`;
+  const rawOptText = (question.optionTexts?.[optionIndex] ?? '').trim();
+  const optText = /^option\s*[a-d]$/i.test(rawOptText) ? '' : rawOptText;
+  const alt = optText ? `Option ${label}: ${optText}` : label;
 
   if (custom) {
     return { src: custom, isCustomImage: true, alt, label };
@@ -372,7 +373,7 @@ export function resolveOptionImageSrc(
   return {
     src: renderOptionImageDataUrl({
       label,
-      text: optText || `Option ${label}`,
+      text: optText,
       theme: options?.theme ?? 'light',
       state: options?.state ?? 'default',
     }),

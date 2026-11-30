@@ -338,76 +338,140 @@ function InteractiveQuestionVaultCard({
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {OPTION_LETTERS.map((letter, idx) => {
-            const isSelected =
-              question.questionType === 'multi-mcq'
-                ? selectedMulti.includes(idx)
-                : selectedIndex === idx;
-            const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+        (() => {
+          const hasQuestionImage = Boolean(question.questionImageUrl?.trim());
+          const hasRealOptionTexts = (question.optionTexts ?? []).some(
+            (t) => Boolean(t?.trim()) && !/^option\s*[a-d]$/i.test(t.trim())
+          );
+          const hasCustomOptionImages = (question.optionImageUrls ?? []).some((u) => Boolean(u?.trim()));
+          const usePureLetterButtons =
+            hasQuestionImage || (!hasRealOptionTexts && !hasCustomOptionImages);
 
-            const visualState =
-              showSolution && isCorrectOpt
-                ? 'correct'
-                : checkedResult === 'wrong' && isSelected && !isCorrectOpt
-                  ? 'wrong'
-                  : isSelected
-                    ? 'selected'
-                    : 'default';
-
-            const resolvedOpt = resolveOptionImageSrc(question, idx, {
-              theme: imageTheme,
-              state: visualState,
-            });
-
+          if (usePureLetterButtons) {
             return (
-              <button
-                key={letter}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={resolvedOpt.alt}
-                onClick={() => {
-                  playClick();
-                  if (question.questionType === 'multi-mcq') {
-                    setSelectedMulti((prev) =>
-                      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-                    );
-                  } else {
-                    setSelectedIndex(idx);
-                  }
-                }}
-                className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
-                  resolvedOpt.isCustomImage
-                    ? `p-2.5 border flex items-center gap-3 ${
+              <div className="grid grid-cols-4 gap-2.5">
+                {OPTION_LETTERS.map((letter, idx) => {
+                  const isSelected =
+                    question.questionType === 'multi-mcq'
+                      ? selectedMulti.includes(idx)
+                      : selectedIndex === idx;
+                  const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+                  const visualState =
+                    showSolution && isCorrectOpt
+                      ? 'correct'
+                      : checkedResult === 'wrong' && isSelected && !isCorrectOpt
+                        ? 'wrong'
+                        : isSelected
+                          ? 'selected'
+                          : 'default';
+
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={letter}
+                      onClick={() => {
+                        playClick();
+                        if (question.questionType === 'multi-mcq') {
+                          setSelectedMulti((prev) =>
+                            prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                          );
+                        } else {
+                          setSelectedIndex(idx);
+                        }
+                      }}
+                      className={`h-13 rounded-xl border-2 font-mono text-lg font-extrabold flex items-center justify-center transition-all cursor-pointer ${
                         visualState === 'correct'
-                          ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                           : visualState === 'wrong'
-                            ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40'
+                            ? 'border-rose-500 bg-rose-500/20 text-rose-700 dark:text-rose-300'
                             : isSelected
-                              ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
-                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-[#2563EB]'
-                      }`
-                    : `${isSelected && !showSolution ? 'ring-2 ring-[#2563EB]' : ''}`
-                }`}
-              >
-                {resolvedOpt.isCustomImage && (
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                    {letter}
-                  </span>
-                )}
-                <img
-                  src={resolvedOpt.src}
-                  alt={resolvedOpt.alt}
-                  className={
-                    resolvedOpt.isCustomImage
-                      ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
-                      : 'w-full h-auto object-contain rounded-xl block'
-                  }
-                />
-              </button>
+                              ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-100 hover:border-[#2563EB]'
+                      }`}
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+              </div>
             );
-          })}
-        </div>
+          }
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {OPTION_LETTERS.map((letter, idx) => {
+                const isSelected =
+                  question.questionType === 'multi-mcq'
+                    ? selectedMulti.includes(idx)
+                    : selectedIndex === idx;
+                const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+
+                const visualState =
+                  showSolution && isCorrectOpt
+                    ? 'correct'
+                    : checkedResult === 'wrong' && isSelected && !isCorrectOpt
+                      ? 'wrong'
+                      : isSelected
+                        ? 'selected'
+                        : 'default';
+
+                const resolvedOpt = resolveOptionImageSrc(question, idx, {
+                  theme: imageTheme,
+                  state: visualState,
+                });
+
+                return (
+                  <button
+                    key={letter}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={resolvedOpt.alt}
+                    onClick={() => {
+                      playClick();
+                      if (question.questionType === 'multi-mcq') {
+                        setSelectedMulti((prev) =>
+                          prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                        );
+                      } else {
+                        setSelectedIndex(idx);
+                      }
+                    }}
+                    className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
+                      resolvedOpt.isCustomImage
+                        ? `p-2.5 border flex items-center gap-3 ${
+                            visualState === 'correct'
+                              ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                              : visualState === 'wrong'
+                                ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40'
+                                : isSelected
+                                  ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
+                                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-[#2563EB]'
+                          }`
+                        : `${isSelected && !showSolution ? 'ring-2 ring-[#2563EB]' : ''}`
+                    }`}
+                  >
+                    {resolvedOpt.isCustomImage && (
+                      <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        {letter}
+                      </span>
+                    )}
+                    <img
+                      src={resolvedOpt.src}
+                      alt={resolvedOpt.alt}
+                      className={
+                        resolvedOpt.isCustomImage
+                          ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
+                          : 'w-full h-auto object-contain rounded-xl block'
+                      }
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()
       )}
 
       {/* Action Footer */}
@@ -874,85 +938,158 @@ function PersonalizedReattemptDrill({
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {OPTION_LETTERS.map((letter, idx) => {
-            const isSelected =
-              question.questionType === 'multi-mcq'
-                ? currentAns?.type === 'multi-mcq' && currentAns.selectedIndices.includes(idx)
-                : currentAns?.type === 'single-mcq' && currentAns.selectedIndex === idx;
-            const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+        (() => {
+          const hasQuestionImage = Boolean(question.questionImageUrl?.trim());
+          const hasRealOptionTexts = (question.optionTexts ?? []).some(
+            (t) => Boolean(t?.trim()) && !/^option\s*[a-d]$/i.test(t.trim())
+          );
+          const hasCustomOptionImages = (question.optionImageUrls ?? []).some((u) => Boolean(u?.trim()));
+          const usePureLetterButtons =
+            hasQuestionImage || (!hasRealOptionTexts && !hasCustomOptionImages);
 
-            const visualState =
-              currentResult && isCorrectOpt
-                ? 'correct'
-                : currentResult === 'wrong' && isSelected && !isCorrectOpt
-                  ? 'wrong'
-                  : isSelected
-                    ? 'selected'
-                    : 'default';
-
-            const resolvedOpt = resolveOptionImageSrc(question, idx, {
-              theme: imageTheme,
-              state: visualState,
-            });
-
+          if (usePureLetterButtons) {
             return (
-              <button
-                key={letter}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={resolvedOpt.alt}
-                onClick={() => {
-                  playClick();
-                  if (question.questionType === 'multi-mcq') {
-                    const prevIndices =
-                      currentAns?.type === 'multi-mcq' ? currentAns.selectedIndices : [];
-                    const next = prevIndices.includes(idx)
-                      ? prevIndices.filter((i) => i !== idx)
-                      : [...prevIndices, idx];
-                    setAnswersById((prev) => ({
-                      ...prev,
-                      [question.id]: { type: 'multi-mcq', selectedIndices: next },
-                    }));
-                  } else {
-                    setAnswersById((prev) => ({
-                      ...prev,
-                      [question.id]: { type: 'single-mcq', selectedIndex: idx },
-                    }));
-                  }
-                }}
-                className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
-                  resolvedOpt.isCustomImage
-                    ? `p-2.5 border flex items-center gap-3 ${
+              <div className="grid grid-cols-4 gap-2.5">
+                {OPTION_LETTERS.map((letter, idx) => {
+                  const isSelected =
+                    question.questionType === 'multi-mcq'
+                      ? currentAns?.type === 'multi-mcq' && currentAns.selectedIndices.includes(idx)
+                      : currentAns?.type === 'single-mcq' && currentAns.selectedIndex === idx;
+                  const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+                  const visualState =
+                    currentResult && isCorrectOpt
+                      ? 'correct'
+                      : currentResult === 'wrong' && isSelected && !isCorrectOpt
+                        ? 'wrong'
+                        : isSelected
+                          ? 'selected'
+                          : 'default';
+
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={letter}
+                      onClick={() => {
+                        playClick();
+                        if (question.questionType === 'multi-mcq') {
+                          const prevIndices =
+                            currentAns?.type === 'multi-mcq' ? currentAns.selectedIndices : [];
+                          const next = prevIndices.includes(idx)
+                            ? prevIndices.filter((i) => i !== idx)
+                            : [...prevIndices, idx];
+                          setAnswersById((prev) => ({
+                            ...prev,
+                            [question.id]: { type: 'multi-mcq', selectedIndices: next },
+                          }));
+                        } else {
+                          setAnswersById((prev) => ({
+                            ...prev,
+                            [question.id]: { type: 'single-mcq', selectedIndex: idx },
+                          }));
+                        }
+                      }}
+                      className={`h-13 rounded-xl border-2 font-mono text-lg font-extrabold flex items-center justify-center transition-all cursor-pointer ${
                         visualState === 'correct'
-                          ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                           : visualState === 'wrong'
-                            ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40'
+                            ? 'border-rose-500 bg-rose-500/20 text-rose-700 dark:text-rose-300'
                             : isSelected
-                              ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
-                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-[#2563EB]'
-                      }`
-                    : `${isSelected && !currentResult ? 'ring-2 ring-[#2563EB]' : ''}`
-                }`}
-              >
-                {resolvedOpt.isCustomImage && (
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                    {letter}
-                  </span>
-                )}
-                <img
-                  src={resolvedOpt.src}
-                  alt={resolvedOpt.alt}
-                  className={
-                    resolvedOpt.isCustomImage
-                      ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
-                      : 'w-full h-auto object-contain rounded-xl block'
-                  }
-                />
-              </button>
+                              ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-100 hover:border-[#2563EB]'
+                      }`}
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+              </div>
             );
-          })}
-        </div>
+          }
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {OPTION_LETTERS.map((letter, idx) => {
+                const isSelected =
+                  question.questionType === 'multi-mcq'
+                    ? currentAns?.type === 'multi-mcq' && currentAns.selectedIndices.includes(idx)
+                    : currentAns?.type === 'single-mcq' && currentAns.selectedIndex === idx;
+                const isCorrectOpt = (question.correctOptionIndices ?? []).includes(idx);
+
+                const visualState =
+                  currentResult && isCorrectOpt
+                    ? 'correct'
+                    : currentResult === 'wrong' && isSelected && !isCorrectOpt
+                      ? 'wrong'
+                      : isSelected
+                        ? 'selected'
+                        : 'default';
+
+                const resolvedOpt = resolveOptionImageSrc(question, idx, {
+                  theme: imageTheme,
+                  state: visualState,
+                });
+
+                return (
+                  <button
+                    key={letter}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={resolvedOpt.alt}
+                    onClick={() => {
+                      playClick();
+                      if (question.questionType === 'multi-mcq') {
+                        const prevIndices =
+                          currentAns?.type === 'multi-mcq' ? currentAns.selectedIndices : [];
+                        const next = prevIndices.includes(idx)
+                          ? prevIndices.filter((i) => i !== idx)
+                          : [...prevIndices, idx];
+                        setAnswersById((prev) => ({
+                          ...prev,
+                          [question.id]: { type: 'multi-mcq', selectedIndices: next },
+                        }));
+                      } else {
+                        setAnswersById((prev) => ({
+                          ...prev,
+                          [question.id]: { type: 'single-mcq', selectedIndex: idx },
+                        }));
+                      }
+                    }}
+                    className={`w-full text-left rounded-xl transition-all overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
+                      resolvedOpt.isCustomImage
+                        ? `p-2.5 border flex items-center gap-3 ${
+                            visualState === 'correct'
+                              ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                              : visualState === 'wrong'
+                                ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/40'
+                                : isSelected
+                                  ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
+                                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 hover:border-[#2563EB]'
+                          }`
+                        : `${isSelected && !currentResult ? 'ring-2 ring-[#2563EB]' : ''}`
+                    }`}
+                  >
+                    {resolvedOpt.isCustomImage && (
+                      <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                        {letter}
+                      </span>
+                    )}
+                    <img
+                      src={resolvedOpt.src}
+                      alt={resolvedOpt.alt}
+                      className={
+                        resolvedOpt.isCustomImage
+                          ? 'max-h-24 w-auto object-contain rounded-lg bg-white'
+                          : 'w-full h-auto object-contain rounded-xl block'
+                      }
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()
       )}
 
       {/* Check + Navigation */}

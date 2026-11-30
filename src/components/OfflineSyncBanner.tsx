@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, CloudOff, RefreshCw } from 'lucide-react';
+import { CheckCircle2, CloudOff, RefreshCw, X } from 'lucide-react';
 import {
   flushOfflineQueue,
   loadOfflineQueue,
@@ -16,6 +16,7 @@ export function OfflineSyncBanner() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [dismissed, setDismissed] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number>(() => loadOfflineQueue().length);
 
@@ -35,11 +36,13 @@ export function OfflineSyncBanner() {
   useEffect(() => {
     const handleOffline = () => {
       setIsOnline(false);
+      setDismissed(false);
       setPendingCount(loadOfflineQueue().length);
     };
 
     const handleOnline = () => {
       setIsOnline(true);
+      setDismissed(false);
       const { syncedCount } = flushOfflineQueue();
       setPendingCount(0);
       if (syncedCount > 0) {
@@ -56,12 +59,12 @@ export function OfflineSyncBanner() {
     };
   }, []);
 
-  if (isOnline && !syncNotice) return null;
+  if ((isOnline && !syncNotice) || dismissed) return null;
 
   return (
     <div
       data-testid="offline-sync-banner"
-      className="fixed bottom-4 left-4 z-[80] max-w-xs sm:max-w-sm rounded-2xl px-4 py-2.5 shadow-2xl border text-xs font-semibold flex items-center gap-2.5"
+      className="fixed top-20 right-4 z-[60] max-w-xs sm:max-w-sm rounded-2xl px-3.5 py-2.5 shadow-2xl border text-xs font-semibold flex items-center gap-2.5"
       style={{
         backgroundColor: '#091224',
         borderColor: isOnline ? 'rgba(16,185,129,0.55)' : 'rgba(249,115,22,0.55)',
@@ -71,18 +74,26 @@ export function OfflineSyncBanner() {
       {isOnline ? (
         <>
           <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-          <span>{syncNotice}</span>
+          <span className="flex-1">{syncNotice}</span>
         </>
       ) : (
         <>
           <CloudOff className="w-4 h-4 shrink-0 text-[#F97316]" />
-          <span>
-            Offline Study Mode active — saved notes &amp; mini-games ready
-            {pendingCount > 0 ? ` (${pendingCount} pending sync)` : ''}.
+          <span className="flex-1">
+            Offline Mode active — saved notes &amp; games ready
+            {pendingCount > 0 ? ` (${pendingCount} queued)` : ''}.
           </span>
           <RefreshCw className="w-3.5 h-3.5 shrink-0 opacity-75" />
         </>
       )}
+      <button
+        type="button"
+        aria-label="Dismiss connectivity notice"
+        onClick={() => setDismissed(true)}
+        className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 }

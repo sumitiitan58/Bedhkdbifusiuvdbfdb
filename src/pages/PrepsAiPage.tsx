@@ -256,42 +256,15 @@ export default function PrepsAiPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, firebaseUser, cohortId } = useAuth();
-  const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [allowPortraitOverride, setAllowPortraitOverride] = useState(false);
+  const [thinkingSeconds, setThinkingSeconds] = useState(0);
+  const [lastSubmittedPrompt, setLastSubmittedPrompt] = useState<{ text: string; wantsDiagram: boolean } | null>(null);
 
-  // Lock body scroll & enforce universal auto-landscape on mobile when in dedicated full-screen AI Tutor mode
+  // Lock background body scroll while in dedicated full-screen AI Chat (runs normally in portrait & landscape; only Live AI Whiteboard Tutor rotates to landscape)
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const orientationApi = window.screen?.orientation as
-      | (ScreenOrientation & { lock?: (orientation: string) => Promise<void>; unlock?: () => void })
-      | undefined;
-
-    if (orientationApi && typeof orientationApi.lock === 'function') {
-      void orientationApi.lock('landscape').catch(() => {
-        // Fallback handled automatically via CSS transform on portrait mobile
-      });
-    }
-
-    const checkOrientation = () => {
-      setIsPortraitMobile(window.innerHeight > window.innerWidth && window.innerWidth < 768);
-    };
-    checkOrientation();
-    window.addEventListener('resize', checkOrientation);
-    window.addEventListener('orientationchange', checkOrientation);
-
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('resize', checkOrientation);
-      window.removeEventListener('orientationchange', checkOrientation);
-      if (orientationApi && typeof orientationApi.unlock === 'function') {
-        try {
-          orientationApi.unlock();
-        } catch {
-          // ignore
-        }
-      }
     };
   }, []);
   const {
@@ -525,6 +498,7 @@ export default function PrepsAiPage() {
       );
 
       const wantsDiagram = shouldGenerateDiagram(text, Boolean(forceDiagram ?? diagramMode));
+      setLastSubmittedPrompt({ text, wantsDiagram });
       const detectedLang = detectTutorResponseLanguage(text);
 
       try {
@@ -537,14 +511,16 @@ export default function PrepsAiPage() {
           },
           voiceMode: false,
         });
-        const guardedChatPromise = wantsDiagram
-          ? Promise.race([
-              chatPromise,
-              new Promise<never>((_, reject) =>
-                window.setTimeout(() => reject(new Error('diagram-chat-timeout')), 6000)
-              ),
-            ])
-          : chatPromise;
+        const timeoutMs = wantsDiagram ? 10000 : 45000;
+        const guardedChatPromise = Promise.race([
+          chatPromise,
+          new Promise<never>((_, reject) =>
+            window.setTimeout(
+              () => reject(new Error(wantsDiagram ? 'diagram-chat-timeout' : 'Preps AI took too long to reply. Tap Retry to try again.')),
+              timeoutMs
+            )
+          ),
+        ]);
 
         const [chatRes, diagramRes] = await Promise.allSettled([
           guardedChatPromise,
@@ -736,24 +712,21 @@ export default function PrepsAiPage() {
     </div>
   );
 
-  const applyCssLandscape = isPortraitMobile && !allowPortraitOverride;
+  useEffect(() => {
+    if (!loading) {
+      setThinkingSeconds(0);
+      return;
+    }
+    setThinkingSeconds(1);
+    const timer = window.setInterval(() => {
+      setThinkingSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   const fullScreenTutor = (
     <div
       data-testid="preps-ai-fullscreen-shell"
-      data-landscape-fallback={applyCssLandscape ? 'rotated' : 'native'}
-      style={
-        applyCssLandscape
-          ? {
-              width: '100dvh',
-              height: '100vw',
-              transform: 'rotate(90deg)',
-              transformOrigin: 'top left',
-              left: '100vw',
-              top: 0,
-            }
-          : undefined
-      }
       className="fixed inset-0 z-[55] w-screen h-[100dvh] flex bg-[#070B14] text-slate-100 overflow-hidden"
     >
       {/* Desktop Collapsible Left Sidebar */}
@@ -818,15 +791,6 @@ export default function PrepsAiPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {isPortraitMobile && (
-              <button
-                type="button"
-                onClick={() => setAllowPortraitOverride((prev) => !prev)}
-                className="px-2.5 py-1 rounded-lg bg-[#0F172A] border border-[#22D3EE]/40 text-[11px] font-bold text-[#22D3EE] cursor-pointer"
-              >
-                {allowPortraitOverride ? 'Landscape' : 'Portrait'}
-              </button>
-            )}
             {isStudioMode && (
               <button
                 type="button"
@@ -1016,17 +980,28 @@ export default function PrepsAiPage() {
                   {loading && (
                     <div className="flex items-center gap-2.5 text-sm text-slate-500 dark:text-slate-400 px-2">
                       <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                      <span>
+                      <span className="tabular-nums">
                         {diagramMode
-                          ? 'Generating explanation & labeled diagram...'
-                          : 'Thinking...'}
+                          ? `Generating explanation & labeled diagram... ${thinkingSeconds}s`
+                          : `Thinking step-by-step... ${thinkingSeconds}s`}
                       </span>
                     </div>
                   )}
 
                   {error && (
-                    <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
-                      {error}
+                    <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span>{error}</span>
+                      {lastSubmittedPrompt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleSend(lastSubmittedPrompt.text, lastSubmittedPrompt.wantsDiagram)
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer shrink-0"
+                        >
+                          Retry
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

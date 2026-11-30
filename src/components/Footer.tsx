@@ -9,16 +9,16 @@ export function Footer() {
   const { allCohorts } = usePlatformData();
 
   return (
-    <footer className="bg-[#060A14]/90 backdrop-blur-md border-t border-slate-400/[0.14] mt-12 pb-24 lg:pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <footer className="bg-[#060A14]/92 backdrop-blur-md border-t border-slate-400/[0.14] mt-12 pb-24 lg:pb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 lg:pr-24 py-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           <div className="md:col-span-5 space-y-3">
             <BrandLogo variant="footer" />
             <p className="text-sm text-[#94A3B8] leading-relaxed max-w-md">
-              100% Free JEE Main, JEE Advanced, NEET UG &amp; Class 9–12 study desk crafted by{' '}
+              100% Free JEE Main, JEE Advanced, NEET UG, Class 9–12 &amp; Global STEM study desk crafted by{' '}
               <span className="font-bold text-[#F8FAFC]">Sumit Kumar</span>{' '}
               <span className="font-mono text-xs text-[#FF7A00]">({BRAND_CONFIG.creatorHandle})</span>{' '}
-              — uniting handwritten notes, inline Chapter DPPs, authentic NTA CBT mocks, Apex Arena, and Preps AI whiteboard tutoring.
+              — uniting handwritten notes, inline Chapter DPPs, authentic NTA CBT mocks, Scientific Tukka Lab, Apex Arena, and Preps AI tutoring.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               {BRAND_CONFIG.socials.map((s) => (
@@ -52,18 +52,27 @@ export function Footer() {
                 </li>
               ))}
               <li>
-                <Link
-                  to="/workspace"
-                  className="hover:text-[#00D4FF] transition-colors"
-                >
+                <Link to="/tukka-lab" className="hover:text-[#00D4FF] transition-colors">
+                  Tukka Lab &amp; Strategy
+                </Link>
+              </li>
+              <li>
+                <Link to="/social" className="hover:text-[#00D4FF] transition-colors">
+                  Study Squads &amp; Duels
+                </Link>
+              </li>
+              <li>
+                <Link to="/contribute" className="hover:text-[#00D4FF] transition-colors">
+                  Topper UGC Notes
+                </Link>
+              </li>
+              <li>
+                <Link to="/workspace" className="hover:text-[#00D4FF] transition-colors">
                   Focus Workspace
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/about"
-                  className="hover:text-[#00D4FF] transition-colors"
-                >
+                <Link to="/about" className="hover:text-[#00D4FF] transition-colors">
                   About Prepskm
                 </Link>
               </li>
@@ -103,7 +112,7 @@ export function Footer() {
             © {new Date().getFullYear()} {BRAND_CONFIG.name} · Created by{' '}
             <span className="text-[#F8FAFC] font-semibold">Sumit Kumar</span> ({BRAND_CONFIG.creatorHandle}). 100% Free Forever.
           </p>
-          <p>JEE Main · JEE Advanced · NEET UG · Class 9–12 Boards</p>
+          <p>JEE Main · JEE Advanced · NEET UG · SAT / AP / IB / MCAT</p>
         </div>
       </div>
     </footer>

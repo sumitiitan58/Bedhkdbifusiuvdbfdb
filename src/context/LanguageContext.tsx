@@ -1,97 +1,257 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type AppLanguage = 'en' | 'hi';
+export type AppLanguage = 'en' | 'hinglish' | 'hi' | 'es' | 'ar' | 'fr' | 'pt' | 'id';
 
-const LANGUAGE_STORAGE_KEY = 'prepskm_language_v1';
+export interface LanguageOption {
+  code: AppLanguage;
+  label: string;
+  nativeLabel: string;
+  region: string;
+  dir: 'ltr' | 'rtl';
+}
 
-const TRANSLATIONS: Record<string, { en: string; hi: string }> = {
-  // Primary 5-Space Navigation
-  'nav.home': { en: 'Home', hi: 'होम' },
-  'nav.learn': { en: 'Learn & PYQs', hi: 'लर्न व PYQs' },
-  'nav.mocks': { en: 'CBT Mocks', hi: 'CBT मॉक्स' },
-  'nav.community': { en: 'Community', hi: 'कम्युनिटी' },
-  'nav.mentors': { en: 'Mentors & Arena', hi: 'मेंटर्स व एरिना' },
-  'nav.pricing': { en: 'Pricing', hi: 'प्राइसिंग' },
+export const SUPPORTED_LANGUAGES: LanguageOption[] = [
+  { code: 'en', label: 'English', nativeLabel: 'English', region: 'Global', dir: 'ltr' },
+  { code: 'hinglish', label: 'Hinglish', nativeLabel: 'Hinglish', region: 'India', dir: 'ltr' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', region: 'India', dir: 'ltr' },
+  { code: 'es', label: 'Spanish', nativeLabel: 'Español', region: 'LATAM / Spain', dir: 'ltr' },
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', region: 'MENA', dir: 'rtl' },
+  { code: 'fr', label: 'French', nativeLabel: 'Français', region: 'EU / Africa', dir: 'ltr' },
+  { code: 'pt', label: 'Portuguese', nativeLabel: 'Português', region: 'Brazil / PT', dir: 'ltr' },
+  { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', region: 'SEA', dir: 'ltr' },
+];
+
+const LANGUAGE_STORAGE_KEY = 'prepskm_language_v2';
+const EYECARE_STORAGE_KEY = 'prepskm_eyecare_paper_v1';
+
+type TranslationEntry = Partial<Record<AppLanguage, string>> & { en: string };
+
+const TRANSLATIONS: Record<string, TranslationEntry> = {
+  // Primary Navigation
+  'nav.home': {
+    en: 'Home',
+    hinglish: 'Home',
+    hi: 'होम',
+    es: 'Inicio',
+    ar: 'الرئيسية',
+    fr: 'Accueil',
+    pt: 'Início',
+    id: 'Beranda',
+  },
+  'nav.materials': {
+    en: 'Materials & Notes',
+    hinglish: 'Notes & PDFs',
+    hi: 'स्टडी नोट्स',
+    es: 'Apuntes',
+    ar: 'المذكرات',
+    fr: 'Fiches',
+    pt: 'Materiais',
+    id: 'Materi',
+  },
+  'nav.dpp': {
+    en: 'Chapter DPPs',
+    hinglish: 'Chapter DPPs',
+    hi: 'चैप्टर DPP',
+    es: 'Prácticas',
+    ar: 'تمارين يومية',
+    fr: 'Exercices',
+    pt: 'Listas DPP',
+    id: 'Latihan Bab',
+  },
+  'nav.mocks': {
+    en: 'CBT Mocks',
+    hinglish: 'CBT Mocks',
+    hi: 'CBT मॉक्स',
+    es: 'Simulacros',
+    ar: 'اختبارات CBT',
+    fr: 'Examens Blancs',
+    pt: 'Simulados',
+    id: 'Tryout CBT',
+  },
+  'nav.arena': {
+    en: 'Apex Arena',
+    hinglish: 'Apex Arena',
+    hi: 'एपेक्स एरिना',
+    es: 'Arena',
+    ar: 'ساحة التحدي',
+    fr: 'Arène',
+    pt: 'Arena',
+    id: 'Arena',
+  },
+  'nav.learn': {
+    en: 'Learn & PYQs',
+    hinglish: 'PYQ Hub',
+    hi: 'लर्न व PYQs',
+    es: 'Aprender',
+    ar: 'تعلّم',
+    fr: 'Apprendre',
+    pt: 'Estudar',
+    id: 'Belajar',
+  },
 
   // Mobile Short Tabs
-  'mobile.home': { en: 'Home', hi: 'होम' },
-  'mobile.learn': { en: 'Learn', hi: 'लर्न' },
-  'mobile.mocks': { en: 'Mocks', hi: 'मॉक्स' },
-  'mobile.community': { en: 'Peers', hi: 'कम्युनिटी' },
-  'mobile.mentors': { en: 'Mentors', hi: 'मेंटर्स' },
+  'mobile.home': { en: 'Home', hinglish: 'Home', hi: 'होम', es: 'Inicio', ar: 'الرئيسية', fr: 'Accueil', pt: 'Início', id: 'Beranda' },
+  'mobile.materials': { en: 'Notes', hinglish: 'Notes', hi: 'नोट्स', es: 'Apuntes', ar: 'مذكرات', fr: 'Fiches', pt: 'Notas', id: 'Materi' },
+  'mobile.dpp': { en: 'DPPs', hinglish: 'DPPs', hi: 'DPP', es: 'Práctica', ar: 'تمارين', fr: 'Exos', pt: 'DPPs', id: 'Latihan' },
+  'mobile.mocks': { en: 'Mocks', hinglish: 'Mocks', hi: 'मॉक्स', es: 'Tests', ar: 'موك', fr: 'Tests', pt: 'Testes', id: 'Tryout' },
+  'mobile.arena': { en: 'Arena', hinglish: 'Arena', hi: 'एरिना', es: 'Arena', ar: 'الساحة', fr: 'Arène', pt: 'Arena', id: 'Arena' },
 
   // Sidebar Deep Tools
-  'sidebar.deepTools': { en: 'Deep Tools', hi: 'डीप टूल्स' },
-  'sidebar.dpp': { en: 'Chapter DPPs', hi: 'चैप्टर DPP' },
-  'sidebar.ncert': { en: 'NCERT-to-PYQ', hi: 'NCERT से PYQ' },
-  'sidebar.predictor': { en: '2027 Predictor', hi: '2027 प्रिडिक्टर' },
-  'sidebar.mistakes': { en: 'Mistake Notebook', hi: 'मिस्टेक नोटबुक' },
-  'sidebar.analysis': { en: 'Test Analysis', hi: 'टेस्ट एनालिसिस' },
-  'sidebar.ai': { en: 'Preps AI Chat', hi: 'प्रेप्स AI चैट' },
-  'sidebar.arena': { en: 'Apex Arena', hi: 'एपेक्स एरिना' },
-  'sidebar.profile': { en: 'Profile & Streaks', hi: 'प्रोफ़ाइल व स्ट्रीक' },
+  'sidebar.deepTools': {
+    en: 'Deep Tools',
+    hinglish: 'Study Tools',
+    hi: 'डीप टूल्स',
+    es: 'Herramientas',
+    ar: 'أدوات الدراسة',
+    fr: 'Outils',
+    pt: 'Ferramentas',
+    id: 'Alat Belajar',
+  },
+  'sidebar.workspace': {
+    en: 'Study Workspace',
+    hinglish: 'Focus Desk',
+    hi: 'स्टडी वर्कस्पेस',
+    es: 'Espacio de Estudio',
+    ar: 'مساحة الدراسة',
+    fr: 'Espace d’Étude',
+    pt: 'Espaço de Estudo',
+    id: 'Ruang Belajar',
+  },
+  'sidebar.materials': {
+    en: 'Study Materials & Notes',
+    hinglish: 'Notes & PDFs',
+    hi: 'स्टडी मटेरियल',
+    es: 'Materiales y Apuntes',
+    ar: 'المواد والمذكرات',
+    fr: 'Fiches & Notes',
+    pt: 'Materiais e Notas',
+    id: 'Materi & Catatan',
+  },
+  'sidebar.dpp': {
+    en: 'Chapter DPPs',
+    hinglish: 'Chapter DPPs',
+    hi: 'चैप्टर DPP',
+    es: 'Prácticas por Tema',
+    ar: 'تمارين الفصول',
+    fr: 'Exercices Chapitre',
+    pt: 'DPPs por Capítulo',
+    id: 'Latihan per Bab',
+  },
+  'sidebar.mocks': {
+    en: 'CBT Mock Tests',
+    hinglish: 'NTA & Global CBT',
+    hi: 'CBT मॉक टेस्ट',
+    es: 'Simulacros CBT',
+    ar: 'اختبارات محاكاة',
+    fr: 'Examens CBT',
+    pt: 'Simulados CBT',
+    id: 'Tryout CBT',
+  },
+  'sidebar.tukka': {
+    en: 'Tukka & Exam-IQ Lab',
+    hinglish: 'Scientific Tukka Lab',
+    hi: 'तुक्का व एग्जाम-IQ लैब',
+    es: 'Lab de Estrategia',
+    ar: 'مختبر استراتيجية الاختبار',
+    fr: 'Lab Stratégie',
+    pt: 'Lab de Estratégia',
+    id: 'Lab Strategi Ujian',
+  },
+  'sidebar.social': {
+    en: 'Study Squads & Duels',
+    hinglish: 'Squads & 1v1 Duels',
+    hi: 'स्टडी स्क्वाड व ड्यूल्स',
+    es: 'Escuadrones y Duelos',
+    ar: 'مجموعات وتحديات',
+    fr: 'Groupes & Duels',
+    pt: 'Grupos e Duelos',
+    id: 'Skuad & Duel 1v1',
+  },
+  'sidebar.contribute': {
+    en: 'Topper UGC Portal',
+    hinglish: 'Contribute PYQs',
+    hi: 'टॉपर UGC पोर्टल',
+    es: 'Contribuir PYQs',
+    ar: 'بوابة المساهمة',
+    fr: 'Contribuer',
+    pt: 'Contribuir',
+    id: 'Portal Kontribusi',
+  },
+  'sidebar.ncert': {
+    en: 'NCERT-to-PYQ',
+    hinglish: 'NCERT-to-PYQ',
+    hi: 'NCERT से PYQ',
+    es: 'Concepto a PYQ',
+    ar: 'منهج إلى أسئلة',
+    fr: 'Cours vers Annales',
+    pt: 'Teoria para PYQ',
+    id: 'Konsep ke Soal',
+  },
+  'sidebar.mistakes': {
+    en: 'Mistake Notebook',
+    hinglish: 'Mistake Vault',
+    hi: 'मिस्टेक नोटबुक',
+    es: 'Cuaderno de Errores',
+    ar: 'دفتر الأخطاء',
+    fr: 'Carnet d’Erreurs',
+    pt: 'Caderno de Erros',
+    id: 'Buku Kesalahan',
+  },
+  'sidebar.analysis': {
+    en: 'Test Analysis',
+    hinglish: 'Score Autopsy',
+    hi: 'टेस्ट एनालिसिस',
+    es: 'Análisis de Tests',
+    ar: 'تحليل الأداء',
+    fr: 'Analyse des Tests',
+    pt: 'Análise de Provas',
+    id: 'Analisis Skor',
+  },
+  'sidebar.ai': {
+    en: 'Preps AI Chat',
+    hinglish: 'Preps AI Tutor',
+    hi: 'प्रेप्स AI चैट',
+    es: 'Tutor Preps AI',
+    ar: 'المعلم الذكي AI',
+    fr: 'Tuteur Preps AI',
+    pt: 'Tutor Preps AI',
+    id: 'Tutor Preps AI',
+  },
+  'sidebar.arena': {
+    en: 'Apex Arena',
+    hinglish: 'Apex Arena',
+    hi: 'एपेक्स एरिना',
+    es: 'Apex Arena',
+    ar: 'ساحة أبيكس',
+    fr: 'Apex Arena',
+    pt: 'Apex Arena',
+    id: 'Apex Arena',
+  },
+  'sidebar.profile': {
+    en: 'Profile & Streaks',
+    hinglish: 'Profile & Heatmap',
+    hi: 'प्रोफ़ाइल व स्ट्रीक',
+    es: 'Perfil y Rachas',
+    ar: 'الملف والسلسلة',
+    fr: 'Profil & Séries',
+    pt: 'Perfil e Sequência',
+    id: 'Profil & Streak',
+  },
 
   // Top Bar Controls
-  'top.search': { en: 'Search chapters, PYQs, mocks...', hi: 'चैप्टर, PYQ, मॉक खोजें...' },
-  'top.guest': { en: 'Guest Mode', hi: 'गेस्ट मोड' },
-  'top.signIn': { en: 'Sign In', hi: 'साइन इन' },
-  'top.zen': { en: 'Zen', hi: 'ज़ेन' },
-
-  // Homepage Hero
-  'hero.eyebrow': { en: 'PREPSKM · JEE + NEET + CLASS 9–12', hi: 'PREPSKM · JEE + NEET + कक्षा 9–12' },
-  'hero.title': {
-    en: 'Master JEE & NEET with Concept-Mapped PYQs, Real NTA Mocks & Active Chapter DPPs.',
-    hi: 'कॉन्सेप्ट-मैप्ड PYQs, असली NTA मॉक्स और एक्टिव चैप्टर DPPs के साथ JEE और NEET में टॉप करें।',
+  'top.search': {
+    en: 'Search chapters, PYQs, mocks...',
+    hinglish: 'Chapters, PYQs, mocks dhundo...',
+    hi: 'चैप्टर, PYQ, मॉक खोजें...',
+    es: 'Buscar temas, exámenes...',
+    ar: 'ابحث عن الفصول والاختبارات...',
+    fr: 'Rechercher chapitres, tests...',
+    pt: 'Buscar capítulos, simulados...',
+    id: 'Cari bab, soal, tryout...',
   },
-  'hero.subtitle': {
-    en: 'Zero-login Guest Mode lets you start practicing immediately with curated Study Materials & Notes, NCERT-to-PYQ mapping, and authentic +4/-1 CBT testing.',
-    hi: 'बिना लॉगिन के गेस्ट मोड में तुरंत अभ्यास शुरू करें — स्टडी मटेरियल व नोट्स, NCERT-से-PYQ मैपिंग और असली +4/-1 CBT टेस्ट के साथ।',
-  },
-  'hero.ctaMock': { en: 'Start Free CBT Mock (Guest Mode)', hi: 'फ्री CBT मॉक शुरू करें (गेस्ट मोड)' },
-  'hero.ctaMentor': { en: 'Browse Study Materials & Notes', hi: 'स्टडी मटेरियल व नोट्स देखें' },
-  'hero.metricCbt': { en: 'NTA CBT Engine (+4/-1)', hi: 'NTA CBT इंजन (+4/-1)' },
-  'hero.metricNcert': { en: 'NCERT-to-PYQ & Chapter Notes', hi: 'NCERT-से-PYQ व चैप्टर नोट्स' },
-  'hero.metricMentor': { en: 'Chapter DPPs & Interactive Quizzes', hi: 'चैप्टर DPPs व इंटरैक्टिव क्विज़' },
-
-  // Homepage Study Deck Tabs
-  'deck.title': { en: 'Interactive Study Workspace', hi: 'इंटरैक्टिव स्टडी वर्कस्पेस' },
-  'deck.subtitle': {
-    en: 'Switch cleanly between formula drills, timed focus blocks, 5-stage mastery, and live rank prediction.',
-    hi: 'फ़ॉर्मूला ड्रिल, फोकस ब्लॉक, 5-स्टेज मास्टरी और लाइव रैंक प्रिडिक्टर के बीच आसानी से स्विच करें।',
-  },
-  'deck.tabPractice': { en: 'Quick Practice', hi: 'क्विक प्रैक्टिस' },
-  'deck.tabFocus': { en: 'Focus & Planner', hi: 'फोकस व प्लानर' },
-  'deck.tabMastery': { en: 'Mastery Tracker', hi: 'मास्टरी ट्रैकर' },
-  'deck.tabPredictor': { en: 'Percentile Predictor', hi: 'पर्सेंटाइल प्रिडिक्टर' },
-
-  // Homepage Quick Launch Bento
-  'bento.title': { en: '5-Space Quick Launch', hi: '5-स्पेस क्विक लॉन्च' },
-  'bento.subtitle': {
-    en: 'Jump directly into any deep preparation workspace with zero clutter.',
-    hi: 'किसी भी तैयारी मॉड्यूल में सीधे प्रवेश करें।',
-  },
-
-  // Learn Hub
-  'learn.title': { en: 'Concept-Mapped PYQ Hub & 2027 Predictor', hi: 'कॉन्सेप्ट-मैप्ड PYQ हब व 2027 प्रिडिक्टर' },
-  'learn.tabPyq': { en: 'Concept-Mapped PYQs', hi: 'कॉन्सेप्ट PYQ बैंक' },
-  'learn.tabPredictor': { en: '2027 High-Yield Predictor', hi: '2027 हाई-यील्ड प्रिडिक्टर' },
-  'learn.tabNcert': { en: 'NCERT-to-PYQ Mapper', hi: 'NCERT-से-PYQ मैपर' },
-
-  // Community Hub
-  'community.title': { en: 'Live Peer Community & Counselling Hub', hi: 'लाइव पीयर कम्युनिटी व काउंसलिंग हब' },
-  'community.tabChat': { en: 'Live Chat & Doubts', hi: 'लाइव चैट व डाउट्स' },
-  'community.tabPeers': { en: 'Find Study Peers', hi: 'स्टडी पार्टनर खोजें' },
-  'community.tabCounselling': { en: 'JoSAA & MCC Counselling', hi: 'JoSAA व MCC काउंसलिंग' },
-
-  // Pricing
-  'pricing.title': {
-    en: 'Start Free Forever. Upgrade Only When You Need More.',
-    hi: 'हमेशा फ्री शुरू करें। ज़रूरत पड़ने पर ही अपग्रेड करें।',
-  },
-  'pricing.subtitle': {
-    en: 'Zero paywalls on core mocks, community, or Guest Mode. Transparent plans for serious JEE & NEET aspirants.',
-    hi: 'मॉक्स, कम्युनिटी और गेस्ट मोड पर कोई रोक नहीं। JEE और NEET छात्रों के लिए पारदर्शी प्लान।',
-  },
+  'top.guest': { en: 'Guest Mode', hinglish: 'Guest Mode', hi: 'गेस्ट मोड', es: 'Invitado', ar: 'وضع الضيف', fr: 'Invité', pt: 'Convidado', id: 'Tamu' },
+  'top.signIn': { en: 'Start Free →', hinglish: 'Start Free →', hi: 'फ्री शुरू करें →', es: 'Empezar Gratis →', ar: 'ابدأ مجاناً →', fr: 'Commencer →', pt: 'Começar Grátis →', id: 'Mulai Gratis →' },
+  'top.zen': { en: 'Zen', hinglish: 'Zen', hi: 'ज़ेन', es: 'Zen', ar: 'تركيز', fr: 'Zen', pt: 'Zen', id: 'Zen' },
 };
 
 interface LanguageContextValue {
@@ -99,53 +259,102 @@ interface LanguageContextValue {
   setLang: (next: AppLanguage) => void;
   toggleLang: () => void;
   t: (key: string, fallback?: string) => string;
+  currentLanguageMeta: LanguageOption;
+  paperEyeCare: boolean;
+  togglePaperEyeCare: () => void;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
+const VALID_LANG_SET = new Set<AppLanguage>(SUPPORTED_LANGUAGES.map((l) => l.code));
+
 function readInitialLanguage(): AppLanguage {
   if (typeof window === 'undefined') return 'en';
   try {
-    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === 'en' || saved === 'hi') return saved;
+    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY) as AppLanguage | null;
+    if (saved && VALID_LANG_SET.has(saved)) return saved;
   } catch {
     // ignore storage limits
   }
   return 'en';
 }
 
+function readInitialEyeCare(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(EYECARE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<AppLanguage>(readInitialLanguage);
+  const [paperEyeCare, setPaperEyeCare] = useState<boolean>(readInitialEyeCare);
+
+  const currentLanguageMeta = useMemo(
+    () => SUPPORTED_LANGUAGES.find((l) => l.code === lang) ?? SUPPORTED_LANGUAGES[0],
+    [lang]
+  );
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'hi' ? 'hi' : 'en';
+    document.documentElement.lang = lang === 'hinglish' ? 'en-IN' : lang;
+    document.documentElement.dir = currentLanguageMeta.dir;
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
     } catch {
       // ignore storage limits
     }
-  }, [lang]);
+  }, [lang, currentLanguageMeta.dir]);
+
+  useEffect(() => {
+    if (paperEyeCare) {
+      document.documentElement.dataset.eyecare = 'paper';
+    } else {
+      delete document.documentElement.dataset.eyecare;
+    }
+    try {
+      window.localStorage.setItem(EYECARE_STORAGE_KEY, String(paperEyeCare));
+    } catch {
+      // ignore
+    }
+  }, [paperEyeCare]);
 
   const setLang = useCallback((next: AppLanguage) => {
-    setLangState(next);
+    if (VALID_LANG_SET.has(next)) setLangState(next);
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLangState((prev) => (prev === 'en' ? 'hi' : 'en'));
+    setLangState((prev) => {
+      const idx = SUPPORTED_LANGUAGES.findIndex((l) => l.code === prev);
+      return SUPPORTED_LANGUAGES[(idx + 1) % SUPPORTED_LANGUAGES.length].code;
+    });
+  }, []);
+
+  const togglePaperEyeCare = useCallback(() => {
+    setPaperEyeCare((prev) => !prev);
   }, []);
 
   const t = useCallback(
     (key: string, fallback?: string): string => {
       const entry = TRANSLATIONS[key];
       if (!entry) return fallback ?? key;
-      return entry[lang] ?? entry.en;
+      return entry[lang] ?? entry.en ?? fallback ?? key;
     },
     [lang]
   );
 
   const value = useMemo<LanguageContextValue>(
-    () => ({ lang, setLang, toggleLang, t }),
-    [lang, setLang, toggleLang, t]
+    () => ({
+      lang,
+      setLang,
+      toggleLang,
+      t,
+      currentLanguageMeta,
+      paperEyeCare,
+      togglePaperEyeCare,
+    }),
+    [lang, setLang, toggleLang, t, currentLanguageMeta, paperEyeCare, togglePaperEyeCare]
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

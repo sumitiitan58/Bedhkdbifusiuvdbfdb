@@ -5,7 +5,12 @@ import {
   sanitizeErrorMessage,
 } from '../_lib/aiGateway.js';
 
-const ALLOWED_ACTIONS = new Set(['analyze-sheet', 'learning-path', 'practice-questions']);
+const ALLOWED_ACTIONS = new Set([
+  'analyze-sheet',
+  'learning-path',
+  'practice-questions',
+  'bubble-formulas',
+]);
 
 export async function OPTIONS(request: Request): Promise<Response> {
   return new Response(null, {

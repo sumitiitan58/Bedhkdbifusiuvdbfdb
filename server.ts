@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -58,6 +59,51 @@ import { flattenClassGroupsToCohorts, STARTER_CLASS_GROUPS } from './src/service
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// ============================================================================
+// AI COST SHIELD: SHA-256 SEMANTIC HASH CACHE (24h TTL, bounded 500 entries)
+// ============================================================================
+interface SemanticCacheEntry {
+  payload: Record<string, unknown>;
+  expiresAt: number;
+}
+
+const SEMANTIC_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const SEMANTIC_CACHE_MAX_ENTRIES = 500;
+const semanticAiCache = new Map<string, SemanticCacheEntry>();
+
+function buildSemanticHashKey(namespace: string, rawInput: string): string {
+  const normalized = rawInput
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s+\-*/=^().,?]/gu, '')
+    .trim();
+  return crypto
+    .createHash('sha256')
+    .update(`${namespace}::${normalized}`)
+    .digest('hex');
+}
+
+function getSemanticCache(key: string): Record<string, unknown> | null {
+  const hit = semanticAiCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    semanticAiCache.delete(key);
+    return null;
+  }
+  return hit.payload;
+}
+
+function setSemanticCache(key: string, payload: Record<string, unknown>): void {
+  if (semanticAiCache.size >= SEMANTIC_CACHE_MAX_ENTRIES) {
+    const oldestKey = semanticAiCache.keys().next().value;
+    if (oldestKey) semanticAiCache.delete(oldestKey);
+  }
+  semanticAiCache.set(key, {
+    payload,
+    expiresAt: Date.now() + SEMANTIC_CACHE_TTL_MS,
+  });
+}
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 
@@ -1002,6 +1048,16 @@ async function createApp() {
       const cleanSubject = String(subjectName ?? '').trim();
       const cleanChapter = String(chapterName ?? '').trim();
 
+      const explainCacheKey = buildSemanticHashKey(
+        'explain-question',
+        `${cleanSubject}|${cleanChapter}|${cleanQuestion}|${correctAnswer}|${studentAnswer}`
+      );
+      const cachedExplain = getSemanticCache(explainCacheKey);
+      if (cachedExplain) {
+        res.json({ ...cachedExplain, cached: true });
+        return;
+      }
+
       const prompt = [
         cleanSubject || cleanChapter
           ? `STRICT SUBJECT & CHAPTER LOCK: Subject = ${cleanSubject || 'Match question'} | Chapter = ${cleanChapter || 'Match question'}`
@@ -1039,7 +1095,9 @@ async function createApp() {
         return;
       }
 
-      res.json({ ok: true, explanation: result.data, provider: result.provider });
+      const responsePayload = { ok: true, explanation: result.data, provider: result.provider };
+      setSemanticCache(explainCacheKey, responsePayload);
+      res.json(responsePayload);
     } catch (err) {
       const { status, message } = formatGeminiError(err);
       res.status(status).json({ ok: false, error: message });
@@ -1065,6 +1123,24 @@ async function createApp() {
         context.voiceMode = true;
       }
 
+      // Check SHA-256 Semantic Hash Cache for standalone/first-turn NCERT, JEE, NEET & Global exam doubts
+      const isCacheableChat = normalizedMessages.length <= 2 && !context.voiceMode;
+      const lastUserMsg = normalizedMessages[normalizedMessages.length - 1]?.content ?? '';
+      const chatCacheKey = isCacheableChat
+        ? buildSemanticHashKey(
+            'preps-ai-chat',
+            `${String(context.cohortLabel ?? context.examTrack ?? 'global')}|${lastUserMsg}`
+          )
+        : '';
+
+      if (chatCacheKey) {
+        const cachedChat = getSemanticCache(chatCacheKey);
+        if (cachedChat) {
+          res.status(200).json({ ...cachedChat, cached: true });
+          return;
+        }
+      }
+
       const result = await runPrepsAiWithFallback({
         messages: normalizedMessages,
         context,
@@ -1081,12 +1157,17 @@ async function createApp() {
         return;
       }
 
-      res.status(200).json({
+      const chatResponsePayload = {
         ok: true,
         reply: result.reply,
         provider: result.provider,
         suggestedFollowUps: result.suggestedFollowUps ?? [],
-      });
+      };
+      if (chatCacheKey) {
+        setSemanticCache(chatCacheKey, chatResponsePayload);
+      }
+
+      res.status(200).json(chatResponsePayload);
     } catch (err) {
       res.status(503).json({
         ok: false,
@@ -1147,7 +1228,9 @@ async function createApp() {
   app.post('/api/ai/tutor-studio', async (req, res) => {
     const body = (req.body ?? {}) as { action?: string; payload?: Record<string, unknown> };
     const action = String(body.action ?? '').trim();
-    if (!['analyze-sheet', 'learning-path', 'practice-questions'].includes(action)) {
+    if (
+      !['analyze-sheet', 'learning-path', 'practice-questions', 'bubble-formulas'].includes(action)
+    ) {
       res.status(400).json({ ok: false, error: 'Invalid tutor studio action.' });
       return;
     }
@@ -1470,10 +1553,12 @@ async function createApp() {
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: { server: httpServer },
+        hmr: disableHmr ? false : { server: httpServer },
+        watch: disableHmr ? null : undefined,
       },
       appType: 'custom',
     });
