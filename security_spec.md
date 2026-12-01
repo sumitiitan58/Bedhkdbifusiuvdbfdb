@@ -21,3 +21,12 @@
 10. **Blanket Attempt Scraping**: Student listing `/testAttempts` without `where('userId', '==', uid)` -> **PERMISSION_DENIED** (rule checks `resource.data.userId == request.auth.uid`).
 11. **Oversized ID Poisoning**: Creating `/subjects/{1500_char_id}` -> **PERMISSION_DENIED** (`isValidId()` rejects > 128 chars).
 12. **Client Timestamp Tampering**: Creating `/testAttempts/{id}` with forged future `submittedAt` not matching `request.time` -> **PERMISSION_DENIED**.
+
+## 3. Live Peer Community Invariants & Adversarial Payloads
+13. **Unique Username Enforcement (`/usernames/{username}`)**: Doc ID must match `^[a-z0-9_]{3,24}$`, `uid == request.auth.uid`, immutable once created (cannot be overwritten by another user), and list queries are denied to prevent enumeration.
+14. **Public Profile Isolation (`/publicProfiles/{userId}`)**: Contains zero PII (no email/phone), writable only by `isOwner(userId)` or `isAdmin()`, and strictly validated by `isValidPublicProfile`.
+15. **Private Room Membership Gate (`/communityRooms/{roomId}/members/{memberUid}`)**: Users cannot join a private room unless they are the room creator, provide the matching `joinedViaCode == room.inviteCode`, or hold a valid `roomInvites/{roomId}_{uid}` document.
+16. **Message Author Integrity (`/communityRooms/{roomId}/messages/{messageId}`)**: Creating a message with forged `authorUid != request.auth.uid` -> **PERMISSION_DENIED**.
+17. **Reaction-Only Non-Author Updates**: Another room member updating a message's `text` or `imageUrl` (instead of only `reactions` + `updatedAt`) -> **PERMISSION_DENIED**.
+18. **Invite Spoofing & Terminal Lock (`/roomInvites/{inviteId}`)**: Forging `fromUid != request.auth.uid` or mutating an invite after `status` becomes `'accepted'` or `'declined'` -> **PERMISSION_DENIED**.
+

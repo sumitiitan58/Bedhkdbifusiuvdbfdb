@@ -1,13 +1,13 @@
-const CACHE_VERSION = 'prepskm-offline-v1';
+const CACHE_VERSION = 'prepskm-offline-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/site.webmanifest',
-  '/assets/aistudio/IMG_1626_0ce91bce.png',
-  '/assets/aistudio/IMG_1605_cb15cd10.png',
-  '/assets/aistudio/IMG_1621_02f2455c.png',
-  '/assets/aistudio/IMG_1620_f5a565ab.png',
-  '/assets/aistudio/IMG_1623_ea4aecb4.png',
+  '/assets/aistudio/IMG_1642_b7c6e9ce.png',
+  '/assets/aistudio/IMG_1644_501ed773.png',
+  '/assets/aistudio/IMG_1639_7f2c6896.png',
+  '/assets/aistudio/IMG_1641_61c7e239.png',
+  '/assets/aistudio/IMG_1638_8542aff2.png',
   '/assets/aistudio/IMG_1619_7c82df4f.png',
 ];
 

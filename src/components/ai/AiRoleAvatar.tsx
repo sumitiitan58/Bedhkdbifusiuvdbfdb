@@ -12,21 +12,21 @@ interface AiRoleMeta {
 
 export const AI_ROLE_META: Record<AiCharacterRole, AiRoleMeta> = {
   prepsbot: {
-    src: '/assets/aistudio/IMG_1605_cb15cd10.png',
+    src: '/assets/aistudio/IMG_1644_501ed773.png',
     label: 'PrepsBot',
     subtitle: 'Instant AI Study Companion',
     ringClass: 'drop-shadow-[0_10px_18px_rgba(34,211,238,0.42)]',
     motionClass: 'bot-motion-prepsbot',
   },
   mentor: {
-    src: '/assets/aistudio/IMG_1621_02f2455c.png',
+    src: '/assets/aistudio/IMG_1639_7f2c6896.png',
     label: 'PrepsAI Mentor',
     subtitle: 'Study Guidance & Strategy',
     ringClass: 'drop-shadow-[0_10px_18px_rgba(168,85,247,0.38)]',
     motionClass: 'bot-motion-mentor',
   },
   tutor: {
-    src: '/assets/aistudio/IMG_1620_f5a565ab.png',
+    src: '/assets/aistudio/IMG_1641_61c7e239.png',
     label: 'Doubt Solver Tutor',
     subtitle: 'Step-by-Step Equation Solver',
     ringClass: 'drop-shadow-[0_10px_18px_rgba(16,185,129,0.38)]',

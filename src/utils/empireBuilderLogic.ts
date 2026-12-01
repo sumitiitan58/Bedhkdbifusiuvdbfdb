@@ -23,7 +23,7 @@ export interface RobotAvatarSpec {
   buildCostDiscount: number; // 0 to 0.25
 }
 
-export const HOME_SCHOLAR_ROBOT_IMAGE = '/assets/aistudio/IMG_1626_0ce91bce.png';
+export const HOME_SCHOLAR_ROBOT_IMAGE = '/assets/aistudio/IMG_1642_b7c6e9ce.png';
 
 export const ROBOT_AVATARS: RobotAvatarSpec[] = [
   {
@@ -31,7 +31,7 @@ export const ROBOT_AVATARS: RobotAvatarSpec[] = [
     name: 'PrepsBot Prime',
     roleTitle: 'Mascot Commander',
     perkSummary: '+25% Empire Coins on quiz streaks',
-    avatarImage: '/assets/aistudio/IMG_1605_cb15cd10.png',
+    avatarImage: '/assets/aistudio/IMG_1644_501ed773.png',
     primaryColor: '#2563eb',
     accentColor: '#C6FF00',
     visorColor: '#38bdf8',
@@ -46,7 +46,7 @@ export const ROBOT_AVATARS: RobotAvatarSpec[] = [
     name: 'Astra Bot',
     roleTitle: 'Scout & Driver',
     perkSummary: '+25% sprint speed & faster Gaadi / Ghoda Gaadi acceleration',
-    avatarImage: '/assets/aistudio/IMG_1621_02f2455c.png',
+    avatarImage: '/assets/aistudio/IMG_1639_7f2c6896.png',
     primaryColor: '#7c3aed',
     accentColor: '#f59e0b',
     visorColor: '#e879f9',
@@ -61,7 +61,7 @@ export const ROBOT_AVATARS: RobotAvatarSpec[] = [
     name: 'BookBot Scholar',
     roleTitle: 'Grand Strategist',
     perkSummary: '+8s extra battle timer on Hard & Very Hard Palda questions',
-    avatarImage: '/assets/aistudio/IMG_1620_f5a565ab.png',
+    avatarImage: '/assets/aistudio/IMG_1641_61c7e239.png',
     primaryColor: '#059669',
     accentColor: '#fde047',
     visorColor: '#6ee7b7',
@@ -76,7 +76,7 @@ export const ROBOT_AVATARS: RobotAvatarSpec[] = [
     name: 'Cyber Buddy',
     roleTitle: 'Sniper Defender',
     perkSummary: '+30% Blaster precision & instant Sniper Scope stabilization',
-    avatarImage: '/assets/aistudio/IMG_1623_ea4aecb4.png',
+    avatarImage: '/assets/aistudio/IMG_1638_8542aff2.png',
     primaryColor: '#1d4ed8',
     accentColor: '#f97316',
     visorColor: '#22d3ee',

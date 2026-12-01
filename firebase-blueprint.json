@@ -223,11 +223,160 @@
         "id": { "type": "string" }
       },
       "required": ["id"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Atomic unique handle reservation mapping lowercase username to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "uid", "createdAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "PII-free public student community profile with unique username, study goal, and live presence.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 300000 },
+        "cohortId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetExam": { "type": "string", "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "statusNote": { "type": "string", "maxLength": 160 },
+        "dailyFocusGoalHours": { "type": "number" },
+        "isOnline": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "cohortId", "createdAt", "updatedAt"]
+    },
+    "UserJoinedRoom": {
+      "title": "UserJoinedRoom",
+      "description": "Owner-scoped index of public and private community rooms joined by a student.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "roomSlug": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "category": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["owner", "moderator", "member"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "roomName", "roomSlug", "visibility", "role", "joinedAt"]
+    },
+    "CommunityRoom": {
+      "title": "CommunityRoom",
+      "description": "Live public or private student study/doubt chat room with invite code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "enum": ["Physics", "Chemistry", "Mathematics", "Biology", "General", "Doubts", "Study Group", "Exam Strategy"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "memberCount": { "type": "number" },
+        "messageCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 160 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "isDirectMessage": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "category", "visibility", "inviteCode", "createdByUid", "createdByUsername", "memberCount", "messageCount", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Membership record inside a community room subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 300000 },
+        "role": { "type": "string", "enum": ["owner", "moderator", "member"] },
+        "joinedViaCode": { "type": "string", "maxLength": 20 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "role", "joinedAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Real-time chat message with optional image, KaTeX math, reply context, and emoji reactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomVisibility": { "type": "string", "enum": ["public", "private"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorPhotoURL": { "type": "string", "maxLength": 300000 },
+        "authorExamTag": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 280000 },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replyToUsername": { "type": "string", "maxLength": 30 },
+        "replyToSnippet": { "type": "string", "maxLength": 160 },
+        "reactions": { "type": "object" },
+        "isPinned": { "type": "boolean" },
+        "edited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "roomVisibility", "authorUid", "authorUsername", "authorDisplayName", "text", "reactions", "createdAt", "updatedAt"]
+    },
+    "RoomInviteCode": {
+      "title": "RoomInviteCode",
+      "description": "Direct lookup document resolving an uppercase room invite code to a roomId.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-]+$" },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "roomId", "roomName", "visibility", "createdByUid", "createdAt"]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Direct peer-to-peer room invitation sent by unique username.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roomName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "roomVisibility": { "type": "string", "enum": ["public", "private"] },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "fromDisplayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "roomName", "roomVisibility", "inviteCode", "fromUid", "fromUsername", "fromDisplayName", "toUid", "toUsername", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/classGroups/{groupId}": { "schema": { "$ref": "#/entities/ClassGroup" }, "description": "Admin-controlled classes and nested sub-classes" },
     "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles (owner + admin read)" },
+    "/users/{userId}/joinedRooms/{roomId}": { "schema": { "$ref": "#/entities/UserJoinedRoom" }, "description": "Owner-only list of community rooms joined by user" },
     "/admins/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Verified administrator registry" },
     "/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Dynamic subjects" },
     "/sections/{sectionId}": { "schema": { "$ref": "#/entities/Section" }, "description": "Dynamic resource sections" },
@@ -238,6 +387,13 @@
     "/questions/{questionId}": { "schema": { "$ref": "#/entities/TestQuestion" }, "description": "Test questions" },
     "/testAttempts/{attemptId}": { "schema": { "$ref": "#/entities/TestAttempt" }, "description": "Immutable student attempts" },
     "/userProgress/{userId}": { "schema": { "$ref": "#/entities/UserProgress" }, "description": "Student weekly schedule & study progress" },
-    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "IQ Score parameters" }
+    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "IQ Score parameters" },
+    "/usernames/{username}": { "schema": { "$ref": "#/entities/UsernameClaim" }, "description": "Global unique username reservations" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "PII-free student community directory profiles" },
+    "/communityRooms/{roomId}": { "schema": { "$ref": "#/entities/CommunityRoom" }, "description": "Live public and private study rooms" },
+    "/communityRooms/{roomId}/members/{memberUid}": { "schema": { "$ref": "#/entities/RoomMember" }, "description": "Room membership subcollection" },
+    "/communityRooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/CommunityMessage" }, "description": "Real-time messages, images, and reactions" },
+    "/roomInviteCodes/{code}": { "schema": { "$ref": "#/entities/RoomInviteCode" }, "description": "Exact-match invite code to room lookup" },
+    "/roomInvites/{inviteId}": { "schema": { "$ref": "#/entities/RoomInvite" }, "description": "Direct peer room invitations by username" }
   }
 }
