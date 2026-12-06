@@ -12,6 +12,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  FileUp,
   Film,
   FolderOpen,
   Image as ImageIcon,
@@ -29,6 +30,10 @@ import { ReusableCard } from '../components/ReusableCard';
 import { ReusableButton } from '../components/ReusableButton';
 import { SeoHead } from '../components/SeoHead';
 import { FullPageMediaReader } from '../components/materials/FullPageMediaReader';
+import {
+  ChapterAddPdfModal,
+  type InlinePdfCategory,
+} from '../components/materials/ChapterAddPdfModal';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
@@ -39,6 +44,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDownloadGate } from '../context/DownloadGateContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { resolveAssetUrl } from '../utils/instantUpload';
+import { isAuthorizedAdminEmail } from '../utils/cohortSync';
 import {
   filterChaptersByCohort,
   filterMaterialsByCohort,
@@ -62,6 +68,7 @@ import {
 } from '../utils/seoHelpers';
 import { playClick } from '../utils/soundEffects';
 import type {
+  ChapterRecord,
   MockTestRecord,
   StudentCohortId,
   StudyMaterialRecord,
@@ -106,7 +113,8 @@ const TAB_ICONS: Record<ChapterResourceTabId, typeof FileText> = {
 type ChapterWorkspaceTabId = ChapterResourceTabId | 'chapter-dpps';
 
 export default function MaterialsPage() {
-  const { cohortId } = useAuth();
+  const { cohortId, isAdmin, firebaseUser } = useAuth();
+  const canInlineUploadPdf = Boolean(isAdmin && isAuthorizedAdminEmail(firebaseUser?.email));
   const { requestPdfDownload } = useDownloadGate();
   const {
     allCohorts,
@@ -126,13 +134,18 @@ export default function MaterialsPage() {
   const queryParam = searchParams.get('q');
   const tabParam = searchParams.get('tab');
 
-  const [libraryMode, setLibraryMode] = useState<'chapters' | 'dpps'>(
-    tabParam === 'dpp' ? 'dpps' : 'chapters'
+  const [libraryMode, setLibraryMode] = useState<'chapters' | 'formula-sheets' | 'dpps'>(
+    tabParam === 'dpp'
+      ? 'dpps'
+      : tabParam === 'formula-sheets' || tabParam === 'formulas'
+        ? 'formula-sheets'
+        : 'chapters'
   );
   const [selectedCohort, setSelectedCohort] = useState<StudentCohortId | 'all'>(
     trackParam || cohortId || 'class-12-jee'
   );
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
+  const [formulaClassFilter, setFormulaClassFilter] = useState<'all' | 'Class 11' | 'Class 12'>('all');
   const [searchQuery, setSearchQuery] = useState(queryParam || '');
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<ChapterWorkspaceTabId>('short-notes');
@@ -144,10 +157,34 @@ export default function MaterialsPage() {
 
   const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialRecord | null>(null);
   const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string>('');
+  const [addPdfTarget, setAddPdfTarget] = useState<{
+    chapter: ChapterRecord;
+    defaultCategory: InlinePdfCategory;
+  } | null>(null);
+  const [uploadToast, setUploadToast] = useState<string | null>(null);
+
+  const openInlineAddPdf = (chapter: ChapterRecord, tab?: ChapterWorkspaceTabId) => {
+    if (!canInlineUploadPdf) return;
+    playClick();
+    const mappedCategory: InlinePdfCategory =
+      tab === 'formula-sheets'
+        ? 'Formula Sheets'
+        : tab === 'mind-maps'
+          ? 'Mind Maps'
+          : tab === 'chapter-pyqs'
+            ? 'Chapter PYQs'
+            : tab === 'chapter-dpps'
+              ? 'Chapter DPPs'
+              : 'Short Notes';
+    setAddPdfTarget({ chapter, defaultCategory: mappedCategory });
+  };
 
   useEffect(() => {
     if (tabParam === 'dpp') {
       setLibraryMode('dpps');
+      setActiveChapterId(null);
+    } else if (tabParam === 'formula-sheets' || tabParam === 'formulas') {
+      setLibraryMode('formula-sheets');
       setActiveChapterId(null);
     } else if (tabParam === 'chapters') {
       setLibraryMode('chapters');
@@ -189,12 +226,16 @@ export default function MaterialsPage() {
     [subjects, selectedCohort]
   );
 
-  // Default to the first Subject Tab in Chapter Library mode; allow 'all' in Inline Chapter DPPs mode
+  // Default to the first Subject Tab in Chapter Library mode; allow 'all' in Formula Sheets & DPPs modes
   useEffect(() => {
     if (visibleSubjects.length === 0) return;
-    if (libraryMode === 'dpps' && selectedSubjectId === 'all') return;
+    if ((libraryMode === 'dpps' || libraryMode === 'formula-sheets') && selectedSubjectId === 'all') {
+      return;
+    }
     if (!selectedSubjectId || !visibleSubjects.some((s) => s.id === selectedSubjectId)) {
-      setSelectedSubjectId(libraryMode === 'dpps' ? 'all' : visibleSubjects[0].id);
+      setSelectedSubjectId(
+        libraryMode === 'dpps' || libraryMode === 'formula-sheets' ? 'all' : visibleSubjects[0].id
+      );
     }
   }, [libraryMode, selectedSubjectId, visibleSubjects]);
 
@@ -226,6 +267,67 @@ export default function MaterialsPage() {
     () => computeChapterBucketCounts(cohortChapters, cohortMaterials),
     [cohortChapters, cohortMaterials]
   );
+
+  const cohortFormulaSheets = useMemo(() => {
+    const visibleSubjectIds = new Set(visibleSubjects.map((s) => s.id));
+    return cohortMaterials
+      .filter((m) => {
+        const isFormula =
+          m.resourceType === 'Formula Sheets' ||
+          (m.sectionName ?? '').toLowerCase().includes('formula');
+        if (!isFormula) return false;
+        if (selectedCohort !== 'all' && !visibleSubjectIds.has(m.subjectId)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const subA = subjectMap.get(a.subjectId)?.order ?? 99;
+        const subB = subjectMap.get(b.subjectId)?.order ?? 99;
+        if (subA !== subB) return subA - subB;
+        const numA = parseInt(a.title.match(/^(\d+)\./)?.[1] ?? '999', 10);
+        const numB = parseInt(b.title.match(/^(\d+)\./)?.[1] ?? '999', 10);
+        if (numA !== numB) return numA - numB;
+        return a.title.localeCompare(b.title);
+      });
+  }, [cohortMaterials, selectedCohort, subjectMap, visibleSubjects]);
+
+  const filteredFormulaSheets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return cohortFormulaSheets.filter((m) => {
+      if (selectedSubjectId && selectedSubjectId !== 'all' && m.subjectId !== selectedSubjectId) {
+        return false;
+      }
+      if (onlyBookmarked && !bookmarkSet.has(m.id)) return false;
+      if (formulaClassFilter !== 'all') {
+        const desc = `${m.description ?? ''} ${m.seoDescription ?? ''}`;
+        const is11 =
+          desc.includes('Class 11') ||
+          m.cohorts.some((c) => c.includes('class-11'));
+        const is12 =
+          desc.includes('Class 12') ||
+          m.cohorts.some((c) => c.includes('class-12'));
+        if (formulaClassFilter === 'Class 11' && !is11) return false;
+        if (formulaClassFilter === 'Class 12' && !is12) return false;
+      }
+      if (q) {
+        const subName = (subjectMap.get(m.subjectId)?.name ?? '').toLowerCase();
+        return (
+          m.title.toLowerCase().includes(q) ||
+          (m.description ?? '').toLowerCase().includes(q) ||
+          (m.seoKeywords ?? '').toLowerCase().includes(q) ||
+          subName.includes(q)
+        );
+      }
+      return true;
+    });
+  }, [
+    bookmarkSet,
+    cohortFormulaSheets,
+    formulaClassFilter,
+    onlyBookmarked,
+    searchQuery,
+    selectedSubjectId,
+    subjectMap,
+  ]);
 
   const filteredChapters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -398,17 +500,18 @@ export default function MaterialsPage() {
     });
   };
 
-  const handleSwitchMode = (mode: 'chapters' | 'dpps') => {
+  const handleSwitchMode = (mode: 'chapters' | 'formula-sheets' | 'dpps') => {
     playClick();
     setLibraryMode(mode);
     setActiveChapterId(null);
-    if (mode === 'dpps') {
+    if (mode === 'dpps' || mode === 'formula-sheets') {
       setSelectedSubjectId('all');
     } else if (visibleSubjects.length > 0 && selectedSubjectId === 'all') {
       setSelectedSubjectId(visibleSubjects[0].id);
     }
     const nextParams = new URLSearchParams(searchParams);
     if (mode === 'dpps') nextParams.set('tab', 'dpp');
+    else if (mode === 'formula-sheets') nextParams.set('tab', 'formula-sheets');
     else nextParams.delete('tab');
     setSearchParams(nextParams, { replace: true });
   };
@@ -432,13 +535,20 @@ export default function MaterialsPage() {
     ? `${cleanActiveChapterName} Notes & DPPs – ${activeSubjectName} | Prepskm`
     : libraryMode === 'dpps'
       ? `${selectedCohortLabel} Inline Chapter DPPs | Prepskm`
-      : `${selectedCohortLabel} Study Materials & DPPs | Prepskm`;
-  const seoTitle =
-    rawTitle.length <= 60 ? rawTitle : `${rawTitle.slice(0, 49).trim()} | Prepskm`;
+      : libraryMode === 'formula-sheets'
+        ? `${selectedCohortLabel} Master Formula Sheets | Prepskm`
+        : 'Free JEE, NEET & Board Notes, PYQs & Formula Sheets | Prepskm';
+  const seoTitle = activeChapter || libraryMode === 'dpps' || libraryMode === 'formula-sheets'
+    ? rawTitle.length <= 60
+      ? rawTitle
+      : `${rawTitle.slice(0, 49).trim()} | Prepskm`
+    : rawTitle;
 
   const seoDescription = activeChapter
     ? `Download free ${cleanActiveChapterName} (${activeSubjectName}) notes, formulas, PYQs & launch inline Chapter DPPs for ${selectedCohortLabel} on Prepskm.`.slice(0, 155)
-    : `Browse chapter-wise ${selectedCohortLabel} notes, formula sheets, PYQs & solve timed Chapter DPPs directly inline inside Study Materials on PREPSKM.IN.`.slice(0, 155);
+    : libraryMode === 'formula-sheets'
+      ? `Download free chapter-wise ${selectedCohortLabel} Physics, Chemistry & Maths Formula Sheet PDFs for rapid revision on PREPSKM.IN.`.slice(0, 155)
+      : `Browse chapter-wise ${selectedCohortLabel} notes, formula sheets, PYQs & solve timed Chapter DPPs directly inline inside Study Materials on PREPSKM.IN.`.slice(0, 155);
 
   const materialsJsonLd = useMemo(
     () => ({
@@ -608,6 +718,22 @@ export default function MaterialsPage() {
       />
 
       <ResponsiveContainer className="py-6 sm:py-8 space-y-6">
+        {uploadToast && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-200 flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              {uploadToast}
+            </span>
+            <button
+              type="button"
+              onClick={() => setUploadToast(null)}
+              className="text-emerald-300 hover:text-white text-xs font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {activeChapter ? (
           /* ================================================================
              CHAPTER DETAIL VIEW — 4 Structured Sub-Tabs (No Flat Dump)
@@ -649,6 +775,17 @@ export default function MaterialsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {canInlineUploadPdf && (
+                  <button
+                    type="button"
+                    data-testid="chapter-inline-add-pdf-btn"
+                    onClick={() => openInlineAddPdf(activeChapter, activeSubTab)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white border border-sky-400/35 shadow-sm transition-colors cursor-pointer"
+                  >
+                    <FileUp className="w-4 h-4" />
+                    Add PDF
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1090,6 +1227,23 @@ export default function MaterialsPage() {
                   <button
                     type="button"
                     role="tab"
+                    aria-selected={libraryMode === 'formula-sheets'}
+                    onClick={() => handleSwitchMode('formula-sheets')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
+                      libraryMode === 'formula-sheets'
+                        ? 'bg-[#0284C7] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B3B] dark:hover:text-white'
+                    }`}
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                    Formula Sheets
+                    <span className="font-mono text-xs opacity-85 tabular-nums">
+                      ({cohortFormulaSheets.length})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
                     aria-selected={libraryMode === 'dpps'}
                     onClick={() => handleSwitchMode('dpps')}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
@@ -1117,7 +1271,7 @@ export default function MaterialsPage() {
                 aria-label="Study material subjects"
                 className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-4"
               >
-                {libraryMode === 'dpps' && (
+                {(libraryMode === 'dpps' || libraryMode === 'formula-sheets') && (
                   <button
                     type="button"
                     role="tab"
@@ -1140,7 +1294,7 @@ export default function MaterialsPage() {
                           : 'text-slate-400'
                       }`}
                     >
-                      {cohortDpps.length}
+                      {libraryMode === 'dpps' ? cohortDpps.length : cohortFormulaSheets.length}
                     </span>
                   </button>
                 )}
@@ -1150,7 +1304,9 @@ export default function MaterialsPage() {
                   const subCount =
                     libraryMode === 'dpps'
                       ? cohortDpps.filter((d) => d.subjectId === sub.id).length
-                      : cohortChapters.filter((c) => c.subjectId === sub.id).length;
+                      : libraryMode === 'formula-sheets'
+                        ? cohortFormulaSheets.filter((m) => m.subjectId === sub.id).length
+                        : cohortChapters.filter((c) => c.subjectId === sub.id).length;
                   return (
                     <button
                       key={sub.id}
@@ -1184,7 +1340,11 @@ export default function MaterialsPage() {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
                 <div className="relative md:col-span-6">
                   <label htmlFor="chapter-search" className="sr-only">
-                    {libraryMode === 'dpps' ? 'Search Chapter DPPs' : 'Search chapters'}
+                    {libraryMode === 'dpps'
+                      ? 'Search Chapter DPPs'
+                      : libraryMode === 'formula-sheets'
+                        ? 'Search Formula Sheets'
+                        : 'Search chapters'}
                   </label>
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -1193,7 +1353,9 @@ export default function MaterialsPage() {
                     placeholder={
                       libraryMode === 'dpps'
                         ? `Search ${activeSubjectName} DPPs by title or chapter...`
-                        : `Search ${activeSubjectName} chapters (e.g. Electrostatics, Rotational Motion)...`
+                        : libraryMode === 'formula-sheets'
+                          ? `Search ${activeSubjectName} Formula Sheets (e.g. Circles, Thermodynamics, Electrostatics)...`
+                          : `Search ${activeSubjectName} chapters (e.g. Electrostatics, Rotational Motion)...`
                     }
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -1228,7 +1390,7 @@ export default function MaterialsPage() {
                   </select>
                 </div>
 
-                {libraryMode === 'chapters' && (
+                {(libraryMode === 'chapters' || libraryMode === 'formula-sheets') && (
                   <div className="md:col-span-2 flex justify-end">
                     <button
                       type="button"
@@ -1249,9 +1411,177 @@ export default function MaterialsPage() {
                   </div>
                 )}
               </div>
+
+              {libraryMode === 'formula-sheets' && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="inline-flex items-center gap-1.5">
+                    {(['all', 'Class 11', 'Class 12'] as const).map((cls) => (
+                      <button
+                        key={cls}
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setFormulaClassFilter(cls);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                          formulaClassFilter === cls
+                            ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                            : 'border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-sky-400/60'
+                        }`}
+                      >
+                        {cls === 'all' ? 'All Classes (11th + 12th)' : cls}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs font-mono text-slate-400 tabular-nums">
+                    Showing {filteredFormulaSheets.length} of {cohortFormulaSheets.length} Formula Sheets
+                  </p>
+                </div>
+              )}
             </ReusableCard>
 
-            {libraryMode === 'dpps' ? (
+            {libraryMode === 'formula-sheets' ? (
+              /* ==============================================================
+                 DEDICATED FORMULA SHEETS LIBRARY (All 95 JEE + NEET Sheets)
+                 ============================================================== */
+              filteredFormulaSheets.length === 0 ? (
+                <ReusableCard className="py-14 text-center space-y-3">
+                  <FileSpreadsheet className="w-10 h-10 text-sky-400 mx-auto" />
+                  <h2 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white">
+                    No Formula Sheets Found
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    Try resetting your search, class filter, or switching to JEE Dropper / All Classes to view all 95 JEE Formula Sheets.
+                  </p>
+                  <ReusableButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFormulaClassFilter('all');
+                      setOnlyBookmarked(false);
+                      setSelectedSubjectId('all');
+                    }}
+                  >
+                    Reset Formula Filters
+                  </ReusableButton>
+                </ReusableCard>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-stretch">
+                  {filteredFormulaSheets.map((mat) => {
+                    const isBookmarked = bookmarkSet.has(mat.id);
+                    const subName = subjectMap.get(mat.subjectId)?.name ?? 'JEE';
+                    const subLower = subName.toLowerCase();
+                    const glowClass = subLower.includes('chem')
+                      ? 'obsidian-glow-emerald'
+                      : subLower.includes('math')
+                        ? 'obsidian-glow-purple'
+                        : subLower.includes('bio')
+                          ? 'obsidian-glow-amber'
+                          : 'obsidian-glow-blue';
+                    const descParts = (mat.description ?? '').split(' · ');
+                    const metaTags = descParts.slice(0, Math.min(3, descParts.length - 1));
+                    const cleanSummary = descParts[descParts.length - 1] ?? mat.description ?? '';
+
+                    return (
+                      <ReusableCard
+                        key={mat.id}
+                        interactive
+                        padding="none"
+                        className={`flex flex-col justify-between overflow-hidden ${glowClass}`}
+                      >
+                        <div className="p-6 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300">
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                {subName}
+                              </span>
+                              {metaTags.map((tag, i) => (
+                                <span
+                                  key={`${mat.id}-tag-${i}`}
+                                  className="px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700/70 text-slate-300 font-mono text-[11px]"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                toggleMaterialBookmark(mat.id);
+                              }}
+                              aria-pressed={isBookmarked}
+                              aria-label={`${isBookmarked ? 'Remove bookmark for' : 'Bookmark'} ${mat.title}`}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#F97316] hover:bg-slate-800/80 shrink-0"
+                            >
+                              {isBookmarked ? (
+                                <BookmarkCheck className="w-4 h-4 text-[#F97316]" />
+                              ) : (
+                                <Bookmark className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+
+                          <h2 className="font-handwritten text-xl sm:text-2xl font-bold text-white leading-snug">
+                            <Link
+                              to={getHierarchicalMaterialPath(mat, {
+                                subjectName: subName,
+                                cohortId:
+                                  selectedCohort !== 'all' ? selectedCohort : mat.cohorts[0],
+                              })}
+                              className="hover:text-sky-400 transition-colors"
+                            >
+                              {mat.title}
+                            </Link>
+                          </h2>
+
+                          {cleanSummary && (
+                            <p className="font-handwritten text-base text-slate-300 line-clamp-3">
+                              {cleanSummary}
+                            </p>
+                          )}
+
+                          <p className="text-[11px] font-mono text-slate-400 uppercase tracking-wide">
+                            Single-Sheet PDF · {formatBytes(mat.fileSizeBytes)}
+                          </p>
+                        </div>
+
+                        <div className="px-6 pb-5 pt-3 border-t border-slate-800/80 flex items-center gap-2.5">
+                          <ReusableButton
+                            variant="primary"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => handleOpenPreview(mat)}
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                            Open PDF Reader
+                          </ReusableButton>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleDownloadDocument(
+                                mat.fileUrl,
+                                mat.fileName || `${mat.title}.pdf`,
+                                mat.id,
+                                mat.title
+                              )
+                            }
+                            aria-label={`Download PDF ${mat.title}`}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-sky-400/35 bg-blue-950/50 text-sky-300 hover:bg-blue-900/60 transition-colors shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Download
+                          </button>
+                        </div>
+                      </ReusableCard>
+                    );
+                  })}
+                </div>
+              )
+            ) : libraryMode === 'dpps' ? (
               /* ==============================================================
                  INLINE CHAPTER DPPs WORKSPACE (Merged directly into Materials)
                  ============================================================== */
@@ -1458,25 +1788,42 @@ export default function MaterialsPage() {
                       </div>
 
                       <div className="pt-3 border-t border-slate-400/[0.12] flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-400 tabular-nums">
+                        <span className="text-xs font-medium text-slate-400 tabular-nums truncate">
                           {summaryParts.length > 0
                             ? summaryParts.slice(0, 2).join(' · ')
                             : `${totalCount} Resources`}
                         </span>
-                        <Link
-                          to={chapterHref}
-                          onClick={(e) => {
-                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleSelectChapter(ch.id);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-400/12 border border-sky-400/25 text-xs font-bold text-sky-300 group-hover:bg-sky-400 group-hover:text-[#070B14] transition-colors shrink-0"
-                        >
-                          Open Chapter
-                          <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                        </Link>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {canInlineUploadPdf && (
+                            <button
+                              type="button"
+                              data-testid={`chapter-card-add-pdf-${ch.id}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                openInlineAddPdf(ch);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2563EB]/20 border border-[#2563EB]/45 text-xs font-semibold text-sky-300 hover:bg-[#2563EB] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <FileUp className="w-3.5 h-3.5" />
+                              Add PDF
+                            </button>
+                          )}
+                          <Link
+                            to={chapterHref}
+                            onClick={(e) => {
+                              if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleSelectChapter(ch.id);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-400/12 border border-sky-400/25 text-xs font-bold text-sky-300 group-hover:bg-sky-400 group-hover:text-[#070B14] transition-colors shrink-0"
+                          >
+                            Open Chapter
+                            <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   );
@@ -1520,6 +1867,20 @@ export default function MaterialsPage() {
           attempt={reviewAttempt}
           questions={questions}
           onClose={() => setReviewAttempt(null)}
+        />
+      )}
+
+      {addPdfTarget && canInlineUploadPdf && (
+        <ChapterAddPdfModal
+          chapter={addPdfTarget.chapter}
+          subjectName={subjectMap.get(addPdfTarget.chapter.subjectId)?.name ?? 'Study Material'}
+          activeCohort={selectedCohort}
+          defaultCategory={addPdfTarget.defaultCategory}
+          onClose={() => setAddPdfTarget(null)}
+          onSuccess={(msg) => {
+            setUploadToast(msg);
+            window.setTimeout(() => setUploadToast(null), 6500);
+          }}
         />
       )}
     </PageLayout>

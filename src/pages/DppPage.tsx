@@ -115,7 +115,7 @@ export default function DppPage() {
   return (
     <PageLayout>
       <SeoHead
-        title="Chapter-Wise DPPs for JEE & NEET | Prepskm"
+        title="Chapter-Wise DPPs for JEE & NEET Practice | Prepskm"
         description="Solve timed chapter-wise Daily Practice Problems (DPPs) for JEE, NEET & Boards with +4/-1 marking, step-by-step solutions, and instant analytics."
         canonicalPath="/dpp"
       />
@@ -131,6 +131,32 @@ export default function DppPage() {
           <p className="mt-1.5 text-sm sm:text-base text-slate-600 dark:text-slate-300">
             Targeted Daily Practice Problems supporting Single MCQ, Multi-Correct, and Integer questions — plus instant custom chapter DPP generation.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              { id: 'all', label: 'All Tracks' },
+              { id: 'class-12-jee', label: 'JEE Main' },
+              { id: 'dropper-jee', label: 'JEE Advanced' },
+              { id: 'class-12-neet', label: 'NEET UG' },
+              { id: 'class-12-boards', label: 'CBSE Class 12' },
+              { id: 'class-12-bseb', label: 'Bihar Board (BSEB)' },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSelectedCohort(pill.id);
+                }}
+                className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold border transition-colors ${
+                  selectedCohort === pill.id
+                    ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                    : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#1D4ED8]'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Instant Generate DPP Builder for Any Chapter */}

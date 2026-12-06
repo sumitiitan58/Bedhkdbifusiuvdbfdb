@@ -46,6 +46,7 @@ import {
 import { DEFAULT_IQ_CONFIG } from '../utils/scoringEngine';
 import { instantUploadAsset } from '../utils/instantUpload';
 import { generateCleanSlug } from '../utils/seoHelpers';
+import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
 
 export function makeSafeDocId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -70,6 +71,11 @@ export async function uploadPlatformFile(params: {
   kind?: 'image' | 'avatar' | 'thumbnail' | 'document' | 'video';
   onProgress?: (percent: number) => void;
 }): Promise<{ downloadUrl: string; storagePath: string; mode: string }> {
+  // Strictly restrict all content management uploads (PDFs, lectures, questions, thumbnails)
+  // to authorized Admin Gmail accounts; students may only upload their own profile avatars.
+  if (params.folder !== 'avatars') {
+    assertAuthorizedAdminSession();
+  }
   const res = await instantUploadAsset({
     file: params.file,
     folder: params.folder,
@@ -515,14 +521,16 @@ export async function deleteSectionDoc(sectionId: string) {
 }
 
 export async function saveChapter(chapter: Omit<ChapterRecord, 'createdAt' | 'updatedAt'>, isEdit: boolean) {
+  assertAuthorizedAdminSession();
   const path = `chapters/${chapter.id}`;
+  const syncedCohorts = expandWithDropperMirror(chapter.cohorts).cohorts.slice(0, 30);
   try {
     if (isEdit) {
       await updateDoc(doc(db, 'chapters', chapter.id), {
         subjectId: chapter.subjectId,
         name: chapter.name.trim().slice(0, 140),
         order: chapter.order,
-        cohorts: chapter.cohorts.slice(0, 30),
+        cohorts: syncedCohorts,
         weightageMarks: chapter.weightageMarks,
         difficulty: chapter.difficulty,
         updatedAt: serverTimestamp(),
@@ -533,7 +541,7 @@ export async function saveChapter(chapter: Omit<ChapterRecord, 'createdAt' | 'up
         subjectId: chapter.subjectId,
         name: chapter.name.trim().slice(0, 140),
         order: chapter.order,
-        cohorts: chapter.cohorts.slice(0, 30),
+        cohorts: syncedCohorts,
         weightageMarks: chapter.weightageMarks,
         difficulty: chapter.difficulty,
         createdAt: serverTimestamp(),
@@ -557,6 +565,7 @@ export async function saveMaterial(
   mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
   isEdit: boolean
 ) {
+  assertAuthorizedAdminSession();
   const path = `materials/${mat.id}`;
   const resolvedSlug = generateCleanSlug(mat.slug?.trim() || mat.seoSlug?.trim() || mat.title, mat.id);
   const resolvedSeoDesc = (
@@ -564,6 +573,7 @@ export async function saveMaterial(
     mat.description?.trim() ||
     `${mat.title.trim()} — free chapter-wise ${mat.sectionName.trim()} PDF & study notes on Prepskm.`
   ).slice(0, 320);
+  const syncedCohorts = expandWithDropperMirror(mat.cohorts).cohorts.slice(0, 30);
 
   const basePayload = {
     id: mat.id,
@@ -577,7 +587,7 @@ export async function saveMaterial(
     sectionName: mat.sectionName.trim().slice(0, 80),
     resourceType: mat.resourceType.trim().slice(0, 80),
     mediaType: mat.mediaType ?? 'pdf',
-    cohorts: mat.cohorts.slice(0, 30),
+    cohorts: syncedCohorts,
     fileUrl: mat.fileUrl.trim().slice(0, 740000),
     ...(mat.thumbnailUrl ? { thumbnailUrl: mat.thumbnailUrl.trim().slice(0, 290000) } : {}),
     ...(mat.attachments && mat.attachments.length > 0
@@ -621,6 +631,7 @@ export async function saveMaterial(
 }
 
 export async function deleteMaterialDoc(material: StudyMaterialRecord) {
+  assertAuthorizedAdminSession();
   try {
     await deleteDoc(doc(db, 'materials', material.id));
     await deleteStorageFileIfPresent(material.storagePath);

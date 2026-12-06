@@ -232,17 +232,13 @@ export function WorkspaceSyncControls({
       playSuccess();
       setStatusMessage({
         kind: 'info',
-        text: 'Revision checklist copied for Google Keep. Paste directly into a new Keep note.',
-        linkUrl: 'https://keep.google.com/',
-        linkLabel: 'Open Google Keep',
+        text: 'Revision checklist copied to clipboard. Paste it into your notes app.',
       });
       window.setTimeout(() => setKeepCopied(false), 3000);
     } catch {
       setStatusMessage({
         kind: 'error',
-        text: 'Clipboard access blocked. Open Google Keep directly to create your revision checklist.',
-        linkUrl: 'https://keep.google.com/',
-        linkLabel: 'Open Google Keep',
+        text: 'Clipboard access blocked. Please allow clipboard permission to copy your revision checklist.',
       });
     }
   };

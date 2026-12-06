@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   AtSign,
   Bell,
+  Camera,
   Check,
   Copy,
   Crown,
@@ -19,13 +20,18 @@ import {
   MessageSquare,
   Pin,
   Plus,
+  RefreshCw,
   Reply,
   Search,
   Send,
+  Settings2,
+  ShieldCheck,
   SmilePlus,
   Sparkles,
   Trash2,
   University,
+  UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   X,
@@ -45,8 +51,11 @@ import {
   type CounsellingCategory,
 } from '../data/prepskm2UpgradeData';
 import {
+  GROUP_MESSAGE_COOLDOWN_MS,
+  MAX_GROUP_MESSAGE_CHARS,
   QUICK_REACTION_EMOJIS,
   compressCommunityChatImage,
+  compressGroupAvatarWebp,
   deleteCommunityMessage,
   deleteCommunityRoom,
   editCommunityMessage,
@@ -55,11 +64,19 @@ import {
   joinCommunityRoom,
   joinRoomByInviteCode,
   leaveCommunityRoom,
+  regenerateGroupInviteCode,
+  removeGroupMember,
+  respondToFollowRequest,
+  respondToGroupJoinRequest,
   respondToRoomInvite,
   sendCommunityMessage,
+  sendFollowRequest,
   sendRoomInviteByUsername,
-  startDirectRoomWithPeer,
+  subscribeFollowingList,
+  subscribeGroupJoinRequests,
+  subscribeIncomingFollowRequests,
   subscribeIncomingInvites,
+  subscribeOutgoingFollowRequests,
   subscribePublicDirectory,
   subscribePublicProfile,
   subscribePublicRooms,
@@ -69,14 +86,19 @@ import {
   subscribeUserJoinedRooms,
   toggleMessageReaction,
   togglePinCommunityMessage,
+  updateGroupDetails,
   updatePublicProfileDetails,
   type CommunityMessageRecord,
   type CommunityRoomRecord,
+  type FollowRecord,
+  type FollowRequestRecord,
+  type GroupJoinRequestRecord,
   type PublicProfileRecord,
   type RoomInviteRecord,
   type RoomMemberRecord,
   type UserJoinedRoomRecord,
 } from '../services/communityService';
+import { mountRtdbGroupChatConnection } from '../services/rtdbGroupChatService';
 import { useAuth } from '../context/AuthContext';
 import { useExam } from '../context/ExamContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -131,6 +153,9 @@ export default function Community() {
   const [publicRooms, setPublicRooms] = useState<CommunityRoomRecord[]>([]);
   const [joinedRooms, setJoinedRooms] = useState<UserJoinedRoomRecord[]>([]);
   const [incomingInvites, setIncomingInvites] = useState<RoomInviteRecord[]>([]);
+  const [incomingFollows, setIncomingFollows] = useState<FollowRequestRecord[]>([]);
+  const [outgoingFollows, setOutgoingFollows] = useState<FollowRequestRecord[]>([]);
+  const [followingList, setFollowingList] = useState<FollowRecord[]>([]);
 
   // Active room state
   const [activeRoomId, setActiveRoomId] = useState<string>('');
@@ -138,6 +163,15 @@ export default function Community() {
   const [roomMembers, setRoomMembers] = useState<RoomMemberRecord[]>([]);
   const [roomMessages, setRoomMessages] = useState<CommunityMessageRecord[]>([]);
   const [showPinnedBanner, setShowPinnedBanner] = useState(false);
+
+  // Group Admin drawer state
+  const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
+  const [editGroupName, setEditGroupName] = useState('');
+  const [editGroupDesc, setEditGroupDesc] = useState('');
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
+  const [regeneratingCode, setRegeneratingCode] = useState(false);
+  const [joinRequests, setJoinRequests] = useState<GroupJoinRequestRecord[]>([]);
 
   // Modals & UI feedback
   const [usernameModalOpen, setUsernameModalOpen] = useState(false);
@@ -154,13 +188,15 @@ export default function Community() {
   const [draftImage, setDraftImage] = useState<string | null>(null);
   const [compressingImg, setCompressingImg] = useState(false);
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [cooldownEndsAt, setCooldownEndsAt] = useState(0);
+  const [cooldownLeftMs, setCooldownLeftMs] = useState(0);
   const [replyingTo, setReplyingTo] = useState<CommunityMessageRecord | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
   const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
   const [invitingPeerUid, setInvitingPeerUid] = useState<string | null>(null);
-  const [dmLoadingUid, setDmLoadingUid] = useState<string | null>(null);
+  const [followLoadingUid, setFollowLoadingUid] = useState<string | null>(null);
   const [roomSearch, setRoomSearch] = useState('');
 
   // Peer Directory filters
@@ -175,6 +211,7 @@ export default function Community() {
   const [sortBy, setSortBy] = useState<'rank-asc' | 'rank-desc' | 'institute'>('rank-asc');
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const groupAvatarInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const seededOnceRef = useRef(false);
 
@@ -207,6 +244,9 @@ export default function Community() {
       setProfileLoaded(true);
       setJoinedRooms([]);
       setIncomingInvites([]);
+      setIncomingFollows([]);
+      setOutgoingFollows([]);
+      setFollowingList([]);
       return;
     }
 
@@ -216,16 +256,28 @@ export default function Community() {
       setProfileLoaded(true);
     });
     const unsubJoined = subscribeUserJoinedRooms(uid, (rooms) => {
-      setJoinedRooms(rooms);
+      setJoinedRooms(rooms.filter((r) => !r.roomId.startsWith('dm_')));
     });
     const unsubInvites = subscribeIncomingInvites(uid, (invites) => {
       setIncomingInvites(invites);
+    });
+    const unsubInFollows = subscribeIncomingFollowRequests(uid, (reqs) => {
+      setIncomingFollows(reqs);
+    });
+    const unsubOutFollows = subscribeOutgoingFollowRequests(uid, (reqs) => {
+      setOutgoingFollows(reqs);
+    });
+    const unsubFollowing = subscribeFollowingList(uid, (follows) => {
+      setFollowingList(follows);
     });
 
     return () => {
       unsubProf();
       unsubJoined();
       unsubInvites();
+      unsubInFollows();
+      unsubOutFollows();
+      unsubFollowing();
     };
   }, [uid, authReady]);
 
@@ -279,9 +331,13 @@ export default function Community() {
     void joinRoomByInviteCode(joinCode, myPublicProfile)
       .then((res) => {
         playSuccess();
-        setActiveRoomId(res.roomId);
-        setActiveHub('chat');
-        showToast('ok', `Joined room "${res.roomName}" via invite link!`);
+        if (res.pendingApproval) {
+          showToast('ok', `Join request sent to "${res.roomName}"! Waiting for Group Admin approval.`);
+        } else {
+          setActiveRoomId(res.roomId);
+          setActiveHub('chat');
+          showToast('ok', `Joined room "${res.roomName}" via invite link!`);
+        }
       })
       .catch((err) => {
         showToast('err', err instanceof Error ? err.message : 'Invite link invalid or expired.');
@@ -325,6 +381,37 @@ export default function Community() {
     );
     return () => unsubMsgs();
   }, [activeRoom?.id, activeRoom?.visibility, isMemberOfActiveRoom]);
+
+  // 8b. RTDB live chat lifecycle: goOnline() only on chat mount, goOffline() immediately on unmount
+  useEffect(() => {
+    if (activeHub !== 'chat' || !activeRoomId) return;
+    return mountRtdbGroupChatConnection();
+  }, [activeHub, activeRoomId]);
+
+  // 8c. Subscribe to private group approval queue for Group Admin
+  useEffect(() => {
+    if (!activeRoom || !uid || activeRoom.createdByUid !== uid) {
+      setJoinRequests([]);
+      return;
+    }
+    return subscribeGroupJoinRequests(activeRoom.id, (reqs) => setJoinRequests(reqs));
+  }, [activeRoom?.id, activeRoom?.createdByUid, uid]);
+
+  // 8d. 2-second group message anti-spam cooldown ticker
+  useEffect(() => {
+    if (!cooldownEndsAt) {
+      setCooldownLeftMs(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, cooldownEndsAt - Date.now());
+      setCooldownLeftMs(left);
+      if (left === 0) setCooldownEndsAt(0);
+    };
+    tick();
+    const id = window.setInterval(tick, 120);
+    return () => window.clearInterval(id);
+  }, [cooldownEndsAt]);
 
   // Smooth auto-scroll on new messages
   useEffect(() => {
@@ -487,6 +574,12 @@ export default function Community() {
     const prof = requireSignedInProfile();
     if (!prof || !activeRoom) return;
     if (!draftText.trim() && !draftImage) return;
+    if (Date.now() < cooldownEndsAt) {
+      showToast('err', `Please wait ${Math.ceil(cooldownLeftMs / 1000)}s between messages.`);
+      return;
+    }
+
+    const boundedText = draftText.slice(0, MAX_GROUP_MESSAGE_CHARS);
 
     setSendingMsg(true);
     try {
@@ -496,7 +589,7 @@ export default function Community() {
       await sendCommunityMessage({
         room: activeRoom,
         profile: prof,
-        text: draftText,
+        text: boundedText,
         imageDataUrl: draftImage,
         replyTo: replyingTo,
         examTag: prof.targetExam || (trackConfig.id === 'neet' ? 'NEET UG' : 'JEE'),
@@ -505,6 +598,7 @@ export default function Community() {
       setDraftText('');
       setDraftImage(null);
       setReplyingTo(null);
+      setCooldownEndsAt(Date.now() + GROUP_MESSAGE_COOLDOWN_MS);
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Could not send message.');
     } finally {
@@ -584,21 +678,107 @@ export default function Community() {
     }
   };
 
-  const handleStartDm = async (peer: PublicProfileRecord) => {
+  const handleSendFollowRequest = async (peer: PublicProfileRecord) => {
+    const prof = requireSignedInProfile();
+    if (!prof || peer.uid === prof.uid) return;
+    setFollowLoadingUid(peer.uid);
+    try {
+      await sendFollowRequest({ fromProfile: prof, targetPeer: peer });
+      playSuccess();
+      showToast('ok', `Follow request sent to @${peer.username}.`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not send follow request.');
+    } finally {
+      setFollowLoadingUid(null);
+    }
+  };
+
+  const handleRespondFollow = async (req: FollowRequestRecord, accept: boolean) => {
     const prof = requireSignedInProfile();
     if (!prof) return;
-    if (peer.uid === prof.uid) return;
-    setDmLoadingUid(peer.uid);
     try {
-      const room = await startDirectRoomWithPeer({ fromProfile: prof, peer });
+      await respondToFollowRequest({ request: req, myProfile: prof, accept });
       playSuccess();
-      setActiveRoomId(room.id);
-      setActiveHub('chat');
-      showToast('ok', `Private 1:1 room opened & invite sent to @${peer.username}!`);
+      showToast('ok', accept ? `Accepted @${req.fromUsername}'s follow request!` : `Declined @${req.fromUsername}.`);
     } catch (err) {
-      showToast('err', err instanceof Error ? err.message : 'Could not open 1:1 room.');
+      showToast('err', err instanceof Error ? err.message : 'Could not respond to follow request.');
+    }
+  };
+
+  const handleUploadGroupAvatar = async (file: File | undefined) => {
+    if (!file || !activeRoom || activeRoom.createdByUid !== uid) return;
+    setUploadingGroupAvatar(true);
+    try {
+      const webpDataUrl = await compressGroupAvatarWebp(file);
+      await updateGroupDetails(activeRoom.id, { groupImageUrl: webpDataUrl });
+      playSuccess();
+      showToast('ok', 'Group avatar updated (<60KB WebP)! Check your group header.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not upload group image.');
     } finally {
-      setDmLoadingUid(null);
+      setUploadingGroupAvatar(false);
+    }
+  };
+
+  const handleSaveGroupSettings = async () => {
+    if (!activeRoom || activeRoom.createdByUid !== uid) return;
+    setSavingGroup(true);
+    try {
+      await updateGroupDetails(activeRoom.id, {
+        name: editGroupName,
+        description: editGroupDesc,
+      });
+      playSuccess();
+      setGroupSettingsOpen(false);
+      showToast('ok', 'Group details updated!');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not update group settings.');
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const handleKickMember = async (member: RoomMemberRecord) => {
+    if (!activeRoom || activeRoom.createdByUid !== uid || member.uid === uid) return;
+    try {
+      await removeGroupMember(activeRoom.id, member.uid);
+      playClick();
+      showToast('ok', `Removed @${member.username} from ${activeRoom.name}.`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not remove member.');
+    }
+  };
+
+  const handleRegenerateInviteCode = async () => {
+    if (!activeRoom || activeRoom.createdByUid !== uid) return;
+    setRegeneratingCode(true);
+    try {
+      const nextCode = await regenerateGroupInviteCode(activeRoom);
+      playSuccess();
+      showToast('ok', `Invite code rotated to ${nextCode}! Previous code is now invalid.`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not regenerate invite code.');
+    } finally {
+      setRegeneratingCode(false);
+    }
+  };
+
+  const handleRespondJoinRequest = async (req: GroupJoinRequestRecord, approve: boolean) => {
+    if (!activeRoom || !myPublicProfile || activeRoom.createdByUid !== uid) return;
+    try {
+      await respondToGroupJoinRequest({
+        room: activeRoom,
+        request: req,
+        adminProfile: myPublicProfile,
+        approve,
+      });
+      playSuccess();
+      showToast(
+        'ok',
+        approve ? `Approved @${req.username} into ${activeRoom.name}!` : `Declined @${req.username}.`
+      );
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'Could not process join request.');
     }
   };
 
@@ -624,8 +804,8 @@ export default function Community() {
   return (
     <PageLayout>
       <SeoHead
-        title="Live Student Peer Community, Study Rooms & Unique @Handles | PrepsKM"
-        description="Claim your unique @username, create public or private study rooms, invite friends, share question images, react with emojis, and solve JEE/NEET doubts live."
+        title="Prepskm Student Community — JEE & NEET Study Groups"
+        description="Join moderated Public or Private JEE, NEET, CBSE & Bihar Board (BSEB) study groups, follow peers, and solve doubts together with zero 1-on-1 DMs."
         canonicalPath="/community"
       />
 
@@ -633,18 +813,22 @@ export default function Community() {
         {/* Top Live Community Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7] dark:text-[#22D3EE]">
-              PREPSKM LIVE · REAL-TIME PEER COMMUNITY
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-[#22D3EE]">
+              PREPSKM STUDY GROUPS · MODERATED GROUP-ONLY COMMUNITY
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A] dark:text-[#F8FAFC] mt-0.5">
-              {t('community.title')}
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] mt-0.5">
+              Prepskm Student Community &amp; Study Groups
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              {onlinePeersCount > 0 ? `${onlinePeersCount} Online` : 'Live Firestore Sync'} · {publicDirectory.length} Students
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#059669]/10 border border-[#059669]/30 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Group-Only · Zero 1-on-1 DMs
+            </span>
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              {onlinePeersCount > 0 ? `${onlinePeersCount} Online` : 'Live Sync'} · {publicDirectory.length} Students
             </span>
 
             {myPublicProfile ? (
@@ -889,29 +1073,71 @@ export default function Community() {
                   <>
                     {/* Active Room Top Bar */}
                     <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#090F1D] flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 font-display text-base font-bold text-[#0B1F3A] dark:text-white truncate">
-                            {activeRoom.visibility === 'private' ? (
-                              <Lock className="w-4 h-4 text-[#FF9E3D] shrink-0" />
-                            ) : (
-                              <Hash className="w-4 h-4 text-[#22D3EE] shrink-0" />
-                            )}
-                            {activeRoom.name}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/25 font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#22D3EE]">
-                            {activeRoom.category}
-                          </span>
-                          {activeRoom.visibility === 'private' && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/30 font-mono text-[10px] font-bold text-amber-600 dark:text-[#FF9E3D]">
-                              Private
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative shrink-0">
+                          {activeRoom.groupImageUrl ? (
+                            <img
+                              src={activeRoom.groupImageUrl}
+                              alt={activeRoom.name}
+                              className="w-10 h-10 rounded-xl object-cover border border-[#E2E8F0] dark:border-white/15"
+                            />
+                          ) : (
+                            <span className="w-10 h-10 rounded-xl bg-[#1D4ED8]/10 dark:bg-[#22D3EE]/15 text-[#1D4ED8] dark:text-[#22D3EE] flex items-center justify-center font-bold text-sm">
+                              {activeRoom.visibility === 'private' ? (
+                                <Lock className="w-4 h-4" />
+                              ) : (
+                                <Hash className="w-4 h-4" />
+                              )}
                             </span>
                           )}
+                          {activeRoom.createdByUid === uid && (
+                            <>
+                              <input
+                                ref={groupAvatarInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  void handleUploadGroupAvatar(e.target.files?.[0]);
+                                  e.target.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={uploadingGroupAvatar}
+                                onClick={() => groupAvatarInputRef.current?.click()}
+                                title="Change group avatar (<60KB WebP)"
+                                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#1D4ED8] text-white flex items-center justify-center shadow"
+                              >
+                                <Camera className="w-2.5 h-2.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mt-0.5">
-                          {activeRoom.description || `Hosted by @${activeRoom.createdByUsername}`} ·{' '}
-                          <span className="font-mono">{roomMembers.length || activeRoom.memberCount} members</span>
-                        </p>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 font-display text-base font-bold text-[#0F172A] dark:text-white truncate">
+                              {activeRoom.name}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/25 font-mono text-[10px] font-bold text-[#1D4ED8] dark:text-[#22D3EE]">
+                              {activeRoom.category}
+                            </span>
+                            {activeRoom.visibility === 'private' && (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/30 font-mono text-[10px] font-bold text-amber-700 dark:text-[#FF9E3D]">
+                                Private Group
+                              </span>
+                            )}
+                            {activeRoom.frozen && (
+                              <span className="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-mono text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                                Frozen
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate mt-0.5">
+                            {activeRoom.description || `Hosted by @${activeRoom.createdByUsername}`} ·{' '}
+                            <span className="font-mono">{roomMembers.length || activeRoom.memberCount} members</span>
+                          </p>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -921,8 +1147,8 @@ export default function Community() {
                             onClick={() => setShowPinnedBanner((v) => !v)}
                             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border transition-colors ${
                               showPinnedBanner
-                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
-                                : 'bg-white/[0.04] border-white/[0.1] text-[#94A3B8] hover:text-white'
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
+                                : 'bg-white dark:bg-white/[0.04] border-[#E2E8F0] dark:border-white/[0.1] text-[#64748B] dark:text-[#94A3B8]'
                             }`}
                           >
                             <Pin className="w-3 h-3" />
@@ -940,10 +1166,10 @@ export default function Community() {
                                 playSuccess();
                                 window.setTimeout(() => setCopiedRoomCode(false), 1800);
                               }}
-                              title="Copy Room Invite Code"
-                              className="px-2.5 py-1.5 rounded-lg bg-[#F4F8FF] dark:bg-white/[0.05] hover:bg-white/[0.1] border border-[#E2E8F0] dark:border-white/[0.1] font-mono text-[11px] font-bold text-[#0B1F3A] dark:text-[#FF9E3D] inline-flex items-center gap-1.5"
+                              title="Copy Group Invite Code"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#F4F8FF] dark:bg-white/[0.05] hover:bg-[#E2E8F0] dark:hover:bg-white/[0.1] border border-[#E2E8F0] dark:border-white/[0.1] font-mono text-[11px] font-bold text-[#0F172A] dark:text-[#FF9E3D] inline-flex items-center gap-1.5"
                             >
-                              {copiedRoomCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                              {copiedRoomCode ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                               {activeRoom.inviteCode}
                             </button>
 
@@ -954,27 +1180,46 @@ export default function Community() {
                                 playClick();
                                 setInviteModalOpen(true);
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-[#22D3EE] hover:bg-[#38BDF8] text-[#060A14] text-xs font-bold inline-flex items-center gap-1.5"
+                              className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] dark:bg-[#22D3EE] text-white dark:text-[#060A14] text-xs font-bold inline-flex items-center gap-1.5"
                             >
                               <UserPlus className="w-3.5 h-3.5" />
                               Invite
                             </button>
 
                             {activeRoom.createdByUid === uid ? (
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteActiveRoom()}
-                                title="Delete room"
-                                className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-400 hover:bg-rose-500/10"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditGroupName(activeRoom.name);
+                                    setEditGroupDesc(activeRoom.description ?? '');
+                                    setGroupSettingsOpen((v) => !v);
+                                  }}
+                                  title="Group Admin Settings"
+                                  className="relative p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-[#1D4ED8] dark:hover:text-[#22D3EE] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                                >
+                                  <Settings2 className="w-3.5 h-3.5" />
+                                  {joinRequests.length > 0 && (
+                                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FF7A00] text-white text-[9px] font-bold flex items-center justify-center">
+                                      {joinRequests.length}
+                                    </span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteActiveRoom()}
+                                  title="Delete group"
+                                  className="p-1.5 rounded-lg text-[#64748B] hover:text-rose-500 hover:bg-rose-500/10"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => void handleLeaveActiveRoom()}
-                                title="Leave room"
-                                className="p-1.5 rounded-lg text-[#94A3B8] hover:text-rose-400 hover:bg-rose-500/10"
+                                title="Leave group"
+                                className="p-1.5 rounded-lg text-[#64748B] hover:text-rose-500 hover:bg-rose-500/10"
                               >
                                 <LogOut className="w-3.5 h-3.5" />
                               </button>
@@ -983,6 +1228,107 @@ export default function Community() {
                         )}
                       </div>
                     </div>
+
+                    {/* Group Admin Edit Bar */}
+                    {groupSettingsOpen && activeRoom.createdByUid === uid && (
+                      <div className="px-4 py-3 bg-[#EFF6FF] dark:bg-[#0C1730] border-b border-[#BFDBFE] dark:border-cyan-500/25 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#1E3A8A] dark:text-[#22D3EE] inline-flex items-center gap-1.5">
+                            <Settings2 className="w-3.5 h-3.5" />
+                            Group Admin Controls
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setGroupSettingsOpen(false)}
+                            className="text-xs text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
+                          >
+                            Close
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={editGroupName}
+                            onChange={(e) => setEditGroupName(e.target.value)}
+                            placeholder="Group name"
+                            className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#070B14] border border-[#CBD5E1] dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                          />
+                          <input
+                            type="text"
+                            value={editGroupDesc}
+                            onChange={(e) => setEditGroupDesc(e.target.value)}
+                            placeholder="Short description"
+                            className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#070B14] border border-[#CBD5E1] dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={savingGroup}
+                            onClick={() => void handleSaveGroupSettings()}
+                            className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            {savingGroup ? 'Saving...' : 'Save Group Details'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={uploadingGroupAvatar}
+                            onClick={() => groupAvatarInputRef.current?.click()}
+                            className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-white/15 bg-white dark:bg-[#070B14] text-xs font-semibold text-[#0F172A] dark:text-white inline-flex items-center gap-1.5"
+                          >
+                            <Camera className="w-3.5 h-3.5" />
+                            {uploadingGroupAvatar ? 'Compressing...' : 'Upload Group Photo (<60KB WebP)'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={regeneratingCode}
+                            onClick={() => void handleRegenerateInviteCode()}
+                            className="px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 text-xs font-bold text-amber-700 dark:text-[#FF9E3D] inline-flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${regeneratingCode ? 'animate-spin' : ''}`} />
+                            {regeneratingCode ? 'Rotating...' : `Regenerate Code (${activeRoom.inviteCode})`}
+                          </button>
+                        </div>
+
+                        {/* Private Group Approval Queue */}
+                        {joinRequests.length > 0 && (
+                          <div className="pt-2 border-t border-[#BFDBFE] dark:border-cyan-500/20 space-y-1.5">
+                            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-[#FF9E3D]">
+                              Approval Queue ({joinRequests.length} Pending)
+                            </p>
+                            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                              {joinRequests.map((req) => (
+                                <div
+                                  key={req.uid}
+                                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#070B14] border border-[#E2E8F0] dark:border-white/10 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-bold text-[#0F172A] dark:text-white">{req.displayName}</span>{' '}
+                                    <span className="font-mono text-[#1D4ED8] dark:text-[#22D3EE]">@{req.username}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleRespondJoinRequest(req, true)}
+                                      className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleRespondJoinRequest(req, false)}
+                                      className="px-2.5 py-1 rounded-md bg-slate-200 dark:bg-white/10 text-[#475569] dark:text-[#CBD5E1] text-[11px] font-semibold"
+                                    >
+                                      Decline
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Pinned Messages Strip */}
                     {showPinnedBanner && pinnedMessages.length > 0 && (
@@ -1331,6 +1677,10 @@ export default function Community() {
                             Join Room to Chat
                           </button>
                         </div>
+                      ) : activeRoom.frozen ? (
+                        <div className="px-3 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                          This study group is currently frozen by a Prepskm moderator. Reading past notes is enabled; new messages are paused.
+                        </div>
                       ) : (
                         <div className="space-y-2.5">
                           {/* Reply preview */}
@@ -1407,21 +1757,22 @@ export default function Community() {
 
                             <textarea
                               rows={1}
+                              maxLength={MAX_GROUP_MESSAGE_CHARS}
                               value={draftText}
-                              onChange={(e) => setDraftText(e.target.value)}
+                              onChange={(e) => setDraftText(e.target.value.slice(0, MAX_GROUP_MESSAGE_CHARS))}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey) {
                                   e.preventDefault();
                                   void handleSendMessage();
                                 }
                               }}
-                              placeholder={`Message ${activeRoom.name} as @${myPublicProfile.username} (supports $LaTeX$ & images)...`}
+                              placeholder={`Message ${activeRoom.name} as @${myPublicProfile.username} (supports $LaTeX$ & images, max 500 chars)...`}
                               className="flex-1 min-h-[40px] max-h-28 resize-none rounded-xl bg-[#FFFFFF] dark:bg-[#0D1424] border border-[#E2E8F0] dark:border-white/[0.12] focus:border-[#22D3EE] px-3.5 py-2.5 text-sm text-[#0B1F3A] dark:text-white placeholder:text-[#64748B] focus:outline-none"
                             />
 
                             <button
                               type="button"
-                              disabled={sendingMsg || (!draftText.trim() && !draftImage)}
+                              disabled={sendingMsg || cooldownLeftMs > 0 || (!draftText.trim() && !draftImage)}
                               onClick={() => void handleSendMessage()}
                               className="h-10 px-4 rounded-xl bg-[#22D3EE] hover:bg-[#38BDF8] text-[#060A14] font-bold text-xs inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0"
                             >
@@ -1430,8 +1781,16 @@ export default function Community() {
                               ) : (
                                 <Send className="w-4 h-4" />
                               )}
-                              <span className="hidden sm:inline">Send</span>
+                              <span className="hidden sm:inline">
+                                {cooldownLeftMs > 0 ? `${Math.ceil(cooldownLeftMs / 1000)}s` : 'Send'}
+                              </span>
                             </button>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B] px-1">
+                            <span>Group chat · 2s anti-spam cooldown active</span>
+                            <span className={draftText.length >= 460 ? 'text-amber-500 font-bold' : ''}>
+                              {draftText.length}/{MAX_GROUP_MESSAGE_CHARS}
+                            </span>
                           </div>
                         </div>
                       )}
@@ -1563,37 +1922,51 @@ export default function Community() {
                             )}
                           </div>
 
-                          {!isSelf && (
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                disabled={dmLoadingUid === peer.uid}
-                                onClick={() => void handleStartDm(peer)}
-                                className="py-2 px-3 rounded-xl bg-[#22D3EE] hover:bg-[#38BDF8] text-[#060A14] text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
-                              >
-                                {dmLoadingUid === peer.uid ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <MessageSquare className="w-3.5 h-3.5" />
-                                )}
-                                1:1 Chat
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!activeRoom || !isMemberOfActiveRoom || invitingPeerUid === peer.uid}
-                                onClick={() => void handleQuickInvitePeerToActiveRoom(peer)}
-                                title={activeRoom ? `Invite to ${activeRoom.name}` : 'Open a room first'}
-                                className="py-2 px-3 rounded-xl bg-[#F4F8FF] dark:bg-white/[0.06] hover:bg-white/[0.12] border border-[#E2E8F0] dark:border-white/[0.1] text-[#0B1F3A] dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
-                              >
-                                {invitingPeerUid === peer.uid ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <UserPlus className="w-3.5 h-3.5 text-[#FF9E3D]" />
-                                )}
-                                Invite
-                              </button>
-                            </div>
-                          )}
+                          {!isSelf && (() => {
+                            const isFollowing = followingList.some((f) => f.targetUid === peer.uid);
+                            const isPendingOut = outgoingFollows.some(
+                              (r) => r.toUid === peer.uid && r.status === 'pending'
+                            );
+                            return (
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isFollowing || isPendingOut || followLoadingUid === peer.uid}
+                                  onClick={() => void handleSendFollowRequest(peer)}
+                                  className={`py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                                    isFollowing
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                                      : isPendingOut
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                                        : 'bg-[#1D4ED8] dark:bg-[#22D3EE] text-white dark:text-[#060A14]'
+                                  }`}
+                                >
+                                  {followLoadingUid === peer.uid ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : isFollowing ? (
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <UserPlus className="w-3.5 h-3.5" />
+                                  )}
+                                  {isFollowing ? 'Following' : isPendingOut ? 'Requested' : 'Follow'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!activeRoom || !isMemberOfActiveRoom || invitingPeerUid === peer.uid}
+                                  onClick={() => void handleQuickInvitePeerToActiveRoom(peer)}
+                                  title={activeRoom ? `Invite to ${activeRoom.name}` : 'Open a group first'}
+                                  className="py-2 px-3 rounded-xl bg-[#F4F8FF] dark:bg-white/[0.06] hover:bg-[#E2E8F0] dark:hover:bg-white/[0.12] border border-[#E2E8F0] dark:border-white/[0.1] text-[#0F172A] dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+                                >
+                                  {invitingPeerUid === peer.uid ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Users className="w-3.5 h-3.5 text-[#FF7A00]" />
+                                  )}
+                                  Invite Group
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </div>
                       );
                     })}
@@ -1820,23 +2193,74 @@ export default function Community() {
               )}
             </div>
 
+            {/* Incoming Follow Requests */}
+            <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#0D1424] border border-[#E2E8F0] dark:border-white/[0.08] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-[#1D4ED8] dark:text-[#22D3EE]" />
+                  Follow Requests
+                </h2>
+                {incomingFollows.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-[#1D4ED8] text-white font-mono text-[10px] font-bold">
+                    {incomingFollows.length} NEW
+                  </span>
+                )}
+              </div>
+              {incomingFollows.length === 0 ? (
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  Following {followingList.length} peer{followingList.length === 1 ? '' : 's'}. Accept study buddies here and invite them to your groups.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {incomingFollows.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#070B14] border border-[#E2E8F0] dark:border-white/10 space-y-2"
+                    >
+                      <div className="text-xs">
+                        <p className="font-bold text-[#0F172A] dark:text-white truncate">{req.fromDisplayName}</p>
+                        <p className="font-mono text-[11px] text-[#1D4ED8] dark:text-[#22D3EE]">@{req.fromUsername}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleRespondFollow(req, true)}
+                          className="py-1.5 rounded-lg bg-[#059669] text-white text-xs font-bold"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRespondFollow(req, false)}
+                          className="py-1.5 rounded-lg bg-[#F1F5F9] dark:bg-white/[0.08] text-[#475569] dark:text-[#94A3B8] text-xs font-semibold"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Active Room Members */}
             {activeRoom && (
               <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#0D1424] border border-[#E2E8F0] dark:border-white/[0.08] p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-sm font-bold text-[#0B1F3A] dark:text-white flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-[#22D3EE]" />
-                    Room Members ({roomMembers.length})
+                  <h2 className="font-display text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-[#1D4ED8] dark:text-[#22D3EE]" />
+                    Group Members ({roomMembers.length})
                   </h2>
                 </div>
 
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
                   {roomMembers.length === 0 ? (
-                    <p className="text-xs text-[#64748B]">Be the first member in this room.</p>
+                    <p className="text-xs text-[#64748B]">Be the first member in this group.</p>
                   ) : (
                     roomMembers.map((mem) => {
                       const peerRec = publicDirectory.find((p) => p.uid === mem.uid);
                       const online = isRecentlyOnline(peerRec?.lastSeenAtMs, peerRec?.isOnline);
+                      const canKick = activeRoom.createdByUid === uid && mem.uid !== uid;
                       return (
                         <div
                           key={mem.uid}
@@ -1845,27 +2269,27 @@ export default function Community() {
                           <div className="flex items-center gap-2 min-w-0">
                             <span
                               className={`w-2 h-2 rounded-full shrink-0 ${
-                                online ? 'bg-emerald-400' : 'bg-slate-500'
+                                online ? 'bg-emerald-500' : 'bg-slate-400'
                               }`}
                             />
                             <div className="min-w-0">
-                              <p className="font-semibold text-[#0B1F3A] dark:text-white truncate flex items-center gap-1">
+                              <p className="font-semibold text-[#0F172A] dark:text-white truncate flex items-center gap-1">
                                 {mem.displayName}
-                                {mem.role === 'owner' && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                                {mem.role === 'owner' && <Crown className="w-3 h-3 text-amber-500 shrink-0" />}
                               </p>
-                              <p className="font-mono text-[10px] text-[#22D3EE] truncate">
+                              <p className="font-mono text-[10px] text-[#1D4ED8] dark:text-[#22D3EE] truncate">
                                 @{mem.username}
                               </p>
                             </div>
                           </div>
-                          {peerRec && peerRec.uid !== uid && (
+                          {canKick && (
                             <button
                               type="button"
-                              title={`Start 1:1 chat with @${mem.username}`}
-                              onClick={() => void handleStartDm(peerRec)}
-                              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-[#22D3EE]/20 text-[#94A3B8] hover:text-[#22D3EE]"
+                              title={`Remove @${mem.username} from group`}
+                              onClick={() => void handleKickMember(mem)}
+                              className="p-1.5 rounded-lg text-[#64748B] hover:text-rose-500 hover:bg-rose-500/10"
                             >
-                              <MessageSquare className="w-3 h-3" />
+                              <UserMinus className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -1943,10 +2367,17 @@ export default function Community() {
             open={joinCodeModalOpen}
             onClose={() => setJoinCodeModalOpen(false)}
             profile={myPublicProfile}
-            onJoined={(roomId) => {
-              setActiveRoomId(roomId);
-              setActiveHub('chat');
-              showToast('ok', 'Joined room successfully!');
+            onJoined={(roomId, meta) => {
+              if (meta?.pendingApproval) {
+                showToast(
+                  'ok',
+                  `Join request sent to "${meta.roomName || 'Private Group'}"! Waiting for Group Admin approval.`
+                );
+              } else {
+                setActiveRoomId(roomId);
+                setActiveHub('chat');
+                showToast('ok', `Joined "${meta?.roomName || 'room'}" successfully!`);
+              }
             }}
           />
         </>

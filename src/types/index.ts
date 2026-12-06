@@ -1,14 +1,17 @@
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'sepia' | 'dark';
 
 export type RoutePath =
   | '/'
   | '/workspace'
   | '/learn'
   | '/arena'
+  | '/games'
   | '/materials'
   | '/lectures'
   | '/cbt-mocks'
   | '/community'
+  | '/leaderboard'
+  | '/bseb-2027'
   | '/pricing'
   | '/dpp'
   | '/analytics'
@@ -20,7 +23,11 @@ export type RoutePath =
   | '/contribute'
   | '/profile'
   | '/about'
-  | '/admin';
+  | '/privacy'
+  | '/terms'
+  | '/contact'
+  | '/admin'
+  | '/admin/community';
 
 export type StudentCohortId = string;
 

@@ -1,0 +1,4 @@
+# Enforce canonical apex host (prepskm.in) over legacy www.prepskm.in with permanent 301 redirect
+https://www.prepskm.in/* https://prepskm.in/:splat 301!
+http://www.prepskm.in/* https://prepskm.in/:splat 301!
+http://prepskm.in/* https://prepskm.in/:splat 301!

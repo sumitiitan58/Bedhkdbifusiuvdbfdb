@@ -42,6 +42,7 @@ export function CreateRoomModal({
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<CommunityRoomCategory>('Study Group');
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
+  const [requireApproval, setRequireApproval] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +63,7 @@ export function CreateRoomModal({
         description,
         category,
         visibility,
+        requireApproval: visibility === 'private' ? requireApproval : false,
       });
       playSuccess();
       setName('');
@@ -146,6 +148,21 @@ export function CreateRoomModal({
               );
             })}
           </div>
+
+          {visibility === 'private' && (
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#070B14] border border-amber-500/30 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={requireApproval}
+                onChange={(e) => setRequireApproval(e.target.checked)}
+                className="mt-0.5 rounded border-white/20 accent-[#22D3EE]"
+              />
+              <span className="text-xs leading-snug text-[#CBD5E1]">
+                <strong className="text-[#FF9E3D] block">Require Admin Approval Queue</strong>
+                Students joining via your 6-character invite code wait in your approval queue until you approve them.
+              </span>
+            </label>
+          )}
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-[#CBD5E1]" htmlFor="new-room-name">
@@ -425,7 +442,7 @@ export function JoinByCodeModal({
   open: boolean;
   onClose: () => void;
   profile: PublicProfileRecord;
-  onJoined: (roomId: string) => void;
+  onJoined: (roomId: string, meta?: { pendingApproval?: boolean; roomName?: string }) => void;
 }) {
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
@@ -441,7 +458,10 @@ export function JoinByCodeModal({
       const res = await joinRoomByInviteCode(code, profile);
       playSuccess();
       setCode('');
-      onJoined(res.roomId);
+      onJoined(res.roomId, {
+        pendingApproval: res.pendingApproval,
+        roomName: res.roomName,
+      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not join room with that code.');

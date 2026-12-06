@@ -156,12 +156,31 @@ interface RouteSeoSnapshot {
 function resolveRouteSeo(reqPath: string): RouteSeoSnapshot | null {
   const cleanPath = reqPath.split('?')[0].replace(/\/+$/, '') || '/';
 
+  const makeCoreBreadcrumb = (label: string, canonicalPath: string) => ({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Prepskm', item: `${CANONICAL_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: label, item: `${CANONICAL_ORIGIN}${canonicalPath}` },
+    ],
+  });
+
+  if (cleanPath === '/') {
+    return {
+      title: 'Prepskm — Free JEE, NEET & Board CBT Mocks, Notes & DPPs',
+      description:
+        '100% Free, Ad-Free exam preparation for JEE Main, JEE Advanced, NEET UG, CBSE & Bihar Board (BSEB) — Chapter Notes, Inline DPPs, NTA CBT Mocks, Preps AI OCR & Study Games.',
+      canonicalPath: '/',
+    };
+  }
+
   if (cleanPath === '/materials') {
     return {
-      title: 'Study Materials, Notes & Inline DPPs | Prepskm',
+      title: 'Free JEE, NEET & Board Notes, PYQs & Formula Sheets | Prepskm',
       description:
-        'Download free chapter-wise JEE, NEET & Board concise notes, formula sheets, and PYQs — plus launch timed Chapter DPPs directly inline on Prepskm.',
+        'Download free chapter-wise JEE, NEET, CBSE & Bihar Board (BSEB) concise notes, formula sheets, and PYQs — plus launch timed Chapter DPPs inline on Prepskm.',
       canonicalPath: '/materials',
+      jsonLd: makeCoreBreadcrumb('Study Materials', '/materials'),
     };
   }
 
@@ -169,83 +188,154 @@ function resolveRouteSeo(reqPath: string): RouteSeoSnapshot | null {
     return {
       title: 'Free NTA CBT Mock Tests for JEE & NEET | Prepskm',
       description:
-        'Attempt free NTA-pattern JEE Main, JEE Advanced, NEET UG & Board CBT mock tests with +4/-1 marking, live timer, and Prep Score (0–100) analysis.',
+        'Attempt free NTA-pattern JEE Main, JEE Advanced, NEET UG, CBSE & BSEB 50% OMR mock tests with +4/-1 marking, live timer, and 5-factor Prep Score analysis.',
       canonicalPath: '/cbt-mocks',
+      jsonLd: makeCoreBreadcrumb('CBT Mock Tests', '/cbt-mocks'),
     };
   }
 
   if (cleanPath === '/dpp') {
     return {
-      title: 'Chapter-Wise Daily Practice Problems (DPP) | Prepskm',
+      title: 'Chapter-Wise DPPs for JEE & NEET Practice | Prepskm',
       description:
-        'Solve timed JEE Main, JEE Advanced & NEET chapter-wise Daily Practice Problems (DPPs) with +4/-1 evaluation, instant scoring, and step-by-step solutions.',
+        'Solve timed JEE Main, JEE Advanced, NEET, CBSE & BSEB chapter-wise Daily Practice Problems (DPPs) with instant scoring and step-by-step solutions.',
       canonicalPath: '/dpp',
+      jsonLd: makeCoreBreadcrumb('Chapter DPPs', '/dpp'),
+    };
+  }
+
+  if (cleanPath === '/bseb-2027') {
+    return {
+      title: 'Bihar Board 2027 Hub | BSEB 50% OMR & 3-Tier Bridge',
+      description:
+        'Official Bihar Board (BSEB) 2027 exam simulator with 50% OMR Over-Attempt Guard (70→35 / 100→50), 2M/5M Subjective Step-Marking Grader & Top 15 Bridge.',
+      canonicalPath: '/bseb-2027',
+      jsonLd: makeCoreBreadcrumb('BSEB 2027 Hub', '/bseb-2027'),
     };
   }
 
   if (cleanPath === '/analytics' || cleanPath === '/analysis') {
     return {
-      title: 'Prep Score (0–100) & Test Analysis | Prepskm',
+      title: 'Prepskm Analytics | 5-Factor Prep Score (0–100)',
       description:
-        'Track your calibrated Prep Score (0–100), predicted percentile, pacing breakdown, and export 3-tab analytics to Google Sheets & Google Tasks.',
+        'Track your calibrated 5-factor Prep Score (0–100), Consistency, Mistake Recovery, predicted percentile, and backup/restore progress on Prepskm.',
       canonicalPath: '/analytics',
+      jsonLd: makeCoreBreadcrumb('Analytics', '/analytics'),
     };
   }
 
   if (cleanPath === '/mistakes' || cleanPath === '/mistake-notebook') {
     return {
-      title: 'AI Mistake Notebook & Re-Attempt Sets | Prepskm',
+      title: 'AI Mistake Notebook for JEE & NEET Revision | Prepskm',
       description:
-        'Diagnose error patterns (rushed slips, time-sinks, conceptual gaps) and launch personalized timed re-attempt drills with Preps AI step-by-step fixes.',
+        'Tag Silly, Concept, Formula & Time mistakes, save OCR solved doubts, and master Day 1/3/7/21 spaced repetition auto-retests on Prepskm.',
       canonicalPath: '/mistakes',
+      jsonLd: makeCoreBreadcrumb('Mistake Notebook', '/mistakes'),
     };
   }
 
   if (cleanPath === '/preps-ai') {
     return {
-      title: 'Preps AI — Live-Context JEE & NEET Mentor | Prepskm',
+      title: 'Preps AI — Free 24/7 JEE & NEET Doubt Solver | Prepskm',
       description:
-        'Compact voice & chat AI mentor synced with your live Prep Score (0–100), streak, and Mistake Notebook for instant JEE, NEET & Board solutions.',
+        'Snap any textbook or handwritten JEE, NEET, CBSE or BSEB question for instant KaTeX Hinglish step-by-step solutions, diagrams, and Mistake Notebook save.',
       canonicalPath: '/preps-ai',
+      jsonLd: makeCoreBreadcrumb('Preps AI', '/preps-ai'),
+    };
+  }
+
+  if (cleanPath === '/community') {
+    return {
+      title: 'Prepskm Student Community — JEE & NEET Study Groups',
+      description:
+        'Join moderated Public or Private JEE, NEET, CBSE & Bihar Board study groups, follow peers, share doubt images, and solve together with zero 1-on-1 DMs.',
+      canonicalPath: '/community',
+      jsonLd: makeCoreBreadcrumb('Student Community', '/community'),
+    };
+  }
+
+  if (cleanPath === '/leaderboard') {
+    return {
+      title: 'All-India JEE & NEET XP & Mock Leaderboard | Prepskm',
+      description:
+        'Climb 6 fair-play XP Rank Tiers from Spark to AIR Legend across Weekly and All-Time JEE, NEET, CBSE & Bihar Board leaderboards.',
+      canonicalPath: '/leaderboard',
+      jsonLd: makeCoreBreadcrumb('XP Leaderboard', '/leaderboard'),
+    };
+  }
+
+  if (cleanPath === '/games' || cleanPath === '/arena') {
+    return {
+      title: '3D Apex Arena — Free JEE & NEET Study Games | Prepskm',
+      description:
+        'Play Formula Rush, Periodic Table Blitz, Assertion-Reason Arena, and Mental Calc Sprint — 60fps mobile-first active recall games with daily XP.',
+      canonicalPath: cleanPath === '/arena' ? '/arena' : '/games',
+      jsonLd: makeCoreBreadcrumb('Study Games', '/games'),
+    };
+  }
+
+  if (cleanPath === '/workspace') {
+    return {
+      title: 'Study Workspace, Backlog Tracker & Focus Timer | Prepskm',
+      description:
+        'Organize weekly JEE, NEET & Board study targets, run distraction-free Pomodoro sprints, and backup/restore your study workspace.',
+      canonicalPath: '/workspace',
+      jsonLd: makeCoreBreadcrumb('Study Workspace', '/workspace'),
     };
   }
 
   if (cleanPath === '/lectures') {
     return {
-      title: 'JEE, NEET & Board Concept Video Lectures | Prepskm',
+      title: 'Prepskm Video Lectures | JEE, NEET & Board Revision',
       description:
         'Watch chapter-wise concept revision video lectures for Class 9–12 Boards, JEE Main, JEE Advanced, and NEET UG paired with concise notes and DPPs.',
       canonicalPath: '/lectures',
+      jsonLd: makeCoreBreadcrumb('Video Lectures', '/lectures'),
     };
   }
 
-  if (cleanPath === '/arena') {
+  if (cleanPath === '/privacy') {
     return {
-      title: 'Prepskm Arena — AI Study Games, Formula Blitz & Elo League | Prepskm',
+      title: 'Privacy Policy | Prepskm',
       description:
-        'Play JEE & NEET study games: AI Custom Game Generator, Reaction Chain Duel, Formula Blitz, NCERT Line-Trap, Mistake Boss Fight & Paper Scanner Trainer.',
-      canonicalPath: '/arena',
+        'How Prepskm protects student data, DPDP Act Section 9 minor safeguards, minimal Google sign-in scopes, and zero-ad privacy policy.',
+      canonicalPath: '/privacy',
+      jsonLd: makeCoreBreadcrumb('Privacy Policy', '/privacy'),
     };
   }
 
-  if (cleanPath === '/mentors') {
+  if (cleanPath === '/terms') {
     return {
-      title: 'Verified IIT & AIIMS 1:1 Mentors, Doubt Forum & Peer Finder | Prepskm',
+      title: 'Terms of Service | Prepskm',
       description:
-        'Book 1:1 mentorship passes with verified IIT & AIIMS toppers, join live audio/video doubt rooms, discuss in the subject forum & match with study peers.',
-      canonicalPath: '/mentors',
+        'Terms of use, independent educational disclaimer, moderated group-only community conduct, and XP leaderboard fair-play rules on Prepskm.',
+      canonicalPath: '/terms',
+      jsonLd: makeCoreBreadcrumb('Terms of Service', '/terms'),
+    };
+  }
+
+  if (cleanPath === '/contact') {
+    return {
+      title: 'Contact & Support | Prepskm (@prepskm)',
+      description:
+        'Reach the Prepskm team and @unfiltereddsumit via Telegram @prepskm or support email for bug reports, chapter requests, or moderation.',
+      canonicalPath: '/contact',
+      jsonLd: makeCoreBreadcrumb('Contact', '/contact'),
     };
   }
 
   if (cleanPath === '/about') {
     const aboutFaqJsonLd = {
       '@context': 'https://schema.org',
-      ...buildFaqPageJsonLd(ABOUT_FAQS),
+      '@graph': [
+        makeCoreBreadcrumb('About Prepskm', '/about'),
+        buildFaqPageJsonLd(ABOUT_FAQS),
+      ],
     };
     return {
-      title: 'About Prepskm (@unfiltereddsumit) — JEE & NEET Prep',
+      title: 'About Prepskm — Free Platform by @unfiltereddsumit',
       description:
-        'Discover how PREPSKM.IN by @unfiltereddsumit unites chapter notes, inline DPPs, NTA CBT mocks, Prep Score (0–100), AI Mistake Lab & Google Workspace.',
+        'Discover how Prepskm (prepskm.in) built by @unfiltereddsumit delivers 100% free, ad-free JEE, NEET, CBSE & Bihar Board (BSEB) exam prep.',
       canonicalPath: '/about',
       jsonLd: aboutFaqJsonLd,
     };
@@ -584,6 +674,16 @@ async function createApp() {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
 
+  // Permanent 301 Canonical Apex Redirect: www.prepskm.in/* -> https://prepskm.in/*
+  app.use((req, res, next) => {
+    const host = String(req.headers.host || '').toLowerCase();
+    if (host === 'www.prepskm.in') {
+      res.redirect(301, `https://prepskm.in${req.originalUrl}`);
+      return;
+    }
+    next();
+  });
+
   // Unified CORS middleware across ALL /api/* routes (prepskm.in, www.prepskm.in, *.vercel.app, localhost & AI Studio preview)
   app.use('/api', (req, res, next) => {
     const corsHeaders = resolveCorsHeaders(
@@ -614,7 +714,7 @@ async function createApp() {
     });
   });
 
-  // Dynamic XML Sitemap (static pages + 82 JEE Concise Notes + starter catalog + live Firestore published docs)
+  // Curated 25-URL Flagship XML Sitemap (13 Core Routes + 3 Exam Hubs + Top 9 Flagship Chapters — zero thin stubs)
   app.get('/sitemap.xml', async (_req, res) => {
     const todayIso = new Date().toISOString().slice(0, 10);
     const toIsoDate = (val: unknown): string =>
@@ -625,15 +725,25 @@ async function createApp() {
       { loc: `${CANONICAL_ORIGIN}/cbt-mocks`, lastmod: todayIso, changefreq: 'daily', priority: '0.95' },
       { loc: `${CANONICAL_ORIGIN}/materials`, lastmod: todayIso, changefreq: 'daily', priority: '0.95' },
       { loc: `${CANONICAL_ORIGIN}/dpp`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
-      { loc: `${CANONICAL_ORIGIN}/analytics`, lastmod: todayIso, changefreq: 'weekly', priority: '0.75' },
-      { loc: `${CANONICAL_ORIGIN}/preps-ai`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
-      { loc: `${CANONICAL_ORIGIN}/lectures`, lastmod: todayIso, changefreq: 'weekly', priority: '0.75' },
+      { loc: `${CANONICAL_ORIGIN}/preps-ai`, lastmod: todayIso, changefreq: 'weekly', priority: '0.9' },
+      { loc: `${CANONICAL_ORIGIN}/community`, lastmod: todayIso, changefreq: 'daily', priority: '0.85' },
+      { loc: `${CANONICAL_ORIGIN}/leaderboard`, lastmod: todayIso, changefreq: 'daily', priority: '0.85' },
+      { loc: `${CANONICAL_ORIGIN}/games`, lastmod: todayIso, changefreq: 'weekly', priority: '0.85' },
+      { loc: `${CANONICAL_ORIGIN}/workspace`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${CANONICAL_ORIGIN}/mistakes`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${CANONICAL_ORIGIN}/bseb-2027`, lastmod: todayIso, changefreq: 'weekly', priority: '0.9' },
+      { loc: `${CANONICAL_ORIGIN}/lectures`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
       { loc: `${CANONICAL_ORIGIN}/about`, lastmod: todayIso, changefreq: 'monthly', priority: '0.7' },
+      { loc: `${CANONICAL_ORIGIN}/privacy`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
+      { loc: `${CANONICAL_ORIGIN}/terms`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
+      { loc: `${CANONICAL_ORIGIN}/contact`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
     ];
 
-    // 1. Official 82 JEE Concise Notes + Starter Materials (hierarchical URLs)
-    for (const mat of ALL_STATIC_MATERIALS) {
-      if (mat.isPublished === false) continue;
+    // Add top 9 rich flagship chapter PDFs (total ~25 curated high-value URLs, zero empty stubs)
+    const flagshipMats = ALL_STATIC_MATERIALS.filter(
+      (m) => m.isPublished !== false && Boolean(m.fileUrl)
+    ).slice(0, 9);
+    for (const mat of flagshipMats) {
       const routePath = getHierarchicalMaterialPath(mat, {
         subjectName: getSubjectName(mat.subjectId),
         cohortId: mat.cohorts[0],
@@ -644,130 +754,6 @@ async function createApp() {
         changefreq: 'weekly',
         priority: '0.85',
       });
-    }
-
-    // 2. Starter CBT Mocks & DPPs (hierarchical URLs)
-    for (const test of STARTER_TESTS) {
-      if (test.isPublished === false || test.status !== 'published') continue;
-      const routePath = getHierarchicalMockTestPath(test);
-      entries.push({
-        loc: `${CANONICAL_ORIGIN}${routePath}`,
-        lastmod: toIsoDate(test.updatedAt ?? test.createdAtIso),
-        changefreq: 'weekly',
-        priority: test.destination === 'dpp' ? '0.8' : '0.9',
-      });
-    }
-
-    // 3. Dynamically query published materials & CBT mocks/DPPs from Firestore REST API (non-blocking fallback)
-    try {
-      const fbConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
-      if (fs.existsSync(fbConfigPath)) {
-        const fbConfig = JSON.parse(fs.readFileSync(fbConfigPath, 'utf-8')) as {
-          projectId?: string;
-          firestoreDatabaseId?: string;
-        };
-        if (fbConfig.projectId) {
-          const dbId = fbConfig.firestoreDatabaseId || '(default)';
-          const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-            fbConfig.projectId
-          )}/databases/${encodeURIComponent(dbId)}/documents`;
-
-          interface FsField {
-            stringValue?: string;
-            booleanValue?: boolean;
-            arrayValue?: { values?: Array<{ stringValue?: string }> };
-          }
-
-          const fetchCollection = async (col: string) => {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 2500);
-            try {
-              const resp = await fetch(`${base}/${col}?pageSize=300`, { signal: controller.signal });
-              if (!resp.ok) return [];
-              const data = (await resp.json()) as {
-                documents?: Array<{
-                  name?: string;
-                  updateTime?: string;
-                  fields?: Record<string, FsField>;
-                }>;
-              };
-              return data.documents ?? [];
-            } catch {
-              return [];
-            } finally {
-              clearTimeout(timer);
-            }
-          };
-
-          const [fsMaterials, fsTests] = await Promise.all([
-            fetchCollection('materials'),
-            fetchCollection('mockTests'),
-          ]);
-
-          for (const doc of fsMaterials) {
-            const f = doc.fields ?? {};
-            if (f.isPublished?.booleanValue === false) continue;
-            const id = doc.name?.split('/').pop() ?? '';
-            const title = f.title?.stringValue ?? '';
-            if (!id && !title) continue;
-            const cohorts =
-              f.cohorts?.arrayValue?.values
-                ?.map((v) => v.stringValue)
-                .filter((s): s is string => Boolean(s)) ?? [];
-            const subjectId = f.subjectId?.stringValue ?? '';
-            const routePath = getHierarchicalMaterialPath(
-              {
-                id,
-                title,
-                slug: f.slug?.stringValue,
-                seoSlug: f.seoSlug?.stringValue,
-                sectionName: f.sectionName?.stringValue ?? '',
-                resourceType: (f.resourceType?.stringValue ?? 'PDF') as never,
-                subjectId,
-                cohorts,
-              },
-              {
-                subjectName: getSubjectName(subjectId),
-                cohortId: cohorts[0],
-              }
-            );
-            const lastmod = toIsoDate(f.updatedAt?.stringValue || doc.updateTime);
-            entries.push({
-              loc: `${CANONICAL_ORIGIN}${routePath}`,
-              lastmod,
-              changefreq: 'weekly',
-              priority: '0.85',
-            });
-          }
-
-          for (const doc of fsTests) {
-            const f = doc.fields ?? {};
-            if (f.isPublished?.booleanValue === false) continue;
-            if (f.status?.stringValue && f.status.stringValue !== 'published') continue;
-            const id = doc.name?.split('/').pop() ?? '';
-            const title = f.title?.stringValue ?? '';
-            if (!id && !title) continue;
-            const dest = f.destination?.stringValue === 'dpp' ? 'dpp' : 'cbt-mock';
-            const routePath = getHierarchicalMockTestPath({
-              id,
-              title,
-              slug: f.slug?.stringValue,
-              cohortId: f.cohortId?.stringValue ?? 'class-12-jee',
-              examCategory: f.examCategory?.stringValue ?? 'JEE Main',
-              destination: dest,
-            });
-            const lastmod = toIsoDate(f.updatedAt?.stringValue || doc.updateTime);
-            entries.push({
-              loc: `${CANONICAL_ORIGIN}${routePath}`,
-              lastmod,
-              changefreq: 'weekly',
-              priority: dest === 'dpp' ? '0.8' : '0.9',
-            });
-          }
-        }
-      }
-    } catch {
-      // Fall back gracefully to catalog sitemap entries
     }
 
     const xml = buildSitemapXml(entries);
@@ -1104,10 +1090,364 @@ async function createApp() {
     }
   });
 
-  // 4. Preps AI Multi-Provider Fallback Endpoint (mirrors Vercel /api/preps-ai, /api/chat & /api/gemini/chat)
+  // 3b. Admin Bulk PDF AI Auto-Classifier (Maps up to 50 filenames per batch to Exam, Subject, Chapter & Resource Category)
+  app.post('/api/admin/classify-pdfs', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        fileNames?: unknown;
+        subjects?: Array<{ id: string; name: string }>;
+        chapters?: Array<{ id: string; name: string; subjectId: string; cohorts?: string[] }>;
+      };
+
+      const fileNames = Array.isArray(body.fileNames)
+        ? body.fileNames.map((n) => String(n ?? '').trim()).filter(Boolean).slice(0, 50)
+        : [];
+      const subjectsList = Array.isArray(body.subjects) ? body.subjects.slice(0, 20) : [];
+      const chaptersList = Array.isArray(body.chapters) ? body.chapters.slice(0, 260) : [];
+
+      if (fileNames.length === 0) {
+        res.status(400).json({ ok: false, error: 'Provide at least one PDF filename to classify.' });
+        return;
+      }
+
+      const geminiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!geminiKey) {
+        res.status(503).json({
+          ok: false,
+          error: 'GEMINI_API_KEY is not configured on the server; using local filename classifier.',
+        });
+        return;
+      }
+
+      const compactSubjects = subjectsList.map((s) => `${s.id}:${s.name}`).join(', ');
+      const compactChapters = chaptersList
+        .map((c) => `${c.id}|${c.subjectId}|${c.name}`)
+        .join('\n');
+
+      const prompt = [
+        'You are a precision Indian JEE/NEET/CBSE/BSEB curriculum PDF classifier for Prepskm Admin Panel.',
+        'Classify EVERY filename strictly based on the embedded keywords in the filename. Do NOT invent or guess wildly — if a filename is ambiguous, set confidence="review" and explain why.',
+        '',
+        'Rules:',
+        '1. examTarget must be one of: "JEE", "NEET", "JEE+NEET", "CBSE", "BSEB", "UNKNOWN".',
+        '   - If filename contains JEE / IIT / Main / Adv (or Mathematics chapters), set "JEE".',
+        '   - If filename contains NEET / AIIMS / Biology / Botany / Zoology (or common typos like jeeet/neet), detect carefully: "jeeet" or "neet" with bio -> "NEET", "jee" -> "JEE".',
+        '   - If both JEE and NEET are explicitly present, set "JEE+NEET". If no exam tag and Physics/Chemistry, set "UNKNOWN" unless obvious.',
+        '2. classLevel must be one of: "11", "12", "Dropper", "Auto".',
+        '3. resourceType must be EXACTLY one of: "Formula Sheets", "Short Notes", "Mind Maps", "Chapter PYQs", "Chapter DPPs".',
+        '   - "formula", "fs", "cheat sheet" -> "Formula Sheets"',
+        '   - "notes", "concise", "short", "revision", "ncert" -> "Short Notes"',
+        '   - "mind map", "mindmap", "flowchart" -> "Mind Maps"',
+        '   - "pyq", "previous year" -> "Chapter PYQs"',
+        '   - "dpp", "practice", "worksheet" -> "Chapter DPPs"',
+        '4. subjectId MUST be one of the provided Subject IDs below.',
+        '5. chapterId MUST be the exact matching or closest semantic Chapter ID from the provided Chapters catalog below (matching the same subjectId). If no chapter matches reasonably, pick the closest chapter in that subject and set confidence="review".',
+        '6. cleanTitle should be a clean, student-friendly display title without file extension or random hashes.',
+        '',
+        `AVAILABLE SUBJECTS: ${compactSubjects}`,
+        '',
+        'AVAILABLE CHAPTERS (format: chapterId|subjectId|chapterName):',
+        compactChapters,
+        '',
+        'PDF FILENAMES TO CLASSIFY:',
+        ...fileNames.map((fn, idx) => `${idx + 1}. ${fn}`),
+      ].join('\n');
+
+      const ai = getGeminiClient();
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    fileName: { type: Type.STRING },
+                    cleanTitle: { type: Type.STRING },
+                    examTarget: { type: Type.STRING },
+                    classLevel: { type: Type.STRING },
+                    subjectId: { type: Type.STRING },
+                    chapterId: { type: Type.STRING },
+                    resourceType: { type: Type.STRING },
+                    confidence: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                  },
+                  required: [
+                    'fileName',
+                    'cleanTitle',
+                    'examTarget',
+                    'classLevel',
+                    'subjectId',
+                    'chapterId',
+                    'resourceType',
+                    'confidence',
+                    'reason',
+                  ],
+                },
+              },
+            },
+            required: ['items'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        items?: Array<Record<string, unknown>>;
+      };
+
+      const validChapterIds = new Set(chaptersList.map((c) => c.id));
+      const validSubjectIds = new Set(subjectsList.map((s) => s.id));
+      const allowedCategories = new Set([
+        'Formula Sheets',
+        'Short Notes',
+        'Mind Maps',
+        'Chapter PYQs',
+        'Chapter DPPs',
+      ]);
+      const allowedExams = new Set(['JEE', 'NEET', 'JEE+NEET', 'CBSE', 'BSEB', 'UNKNOWN']);
+      const allowedClasses = new Set(['11', '12', 'Dropper', 'Auto']);
+      const allowedConf = new Set(['high', 'medium', 'review']);
+
+      const sanitized = (Array.isArray(parsed.items) ? parsed.items : []).map((row) => {
+        const chapterId = String(row.chapterId ?? '');
+        const subjectId = String(row.subjectId ?? '');
+        const resType = String(row.resourceType ?? 'Short Notes');
+        const examTarget = String(row.examTarget ?? 'UNKNOWN');
+        const classLevel = String(row.classLevel ?? 'Auto');
+        const rawConf = String(row.confidence ?? 'medium');
+
+        const chapterValid = validChapterIds.has(chapterId);
+        const subjectValid = validSubjectIds.has(subjectId);
+
+        return {
+          fileName: String(row.fileName ?? ''),
+          cleanTitle: String(row.cleanTitle ?? '').slice(0, 180),
+          examTarget: allowedExams.has(examTarget) ? examTarget : 'UNKNOWN',
+          classLevel: allowedClasses.has(classLevel) ? classLevel : 'Auto',
+          subjectId: subjectValid ? subjectId : subjectsList[0]?.id ?? 'subj-physics',
+          chapterId: chapterValid ? chapterId : '',
+          resourceType: allowedCategories.has(resType) ? resType : 'Short Notes',
+          confidence:
+            chapterValid && allowedConf.has(rawConf)
+              ? rawConf
+              : 'review',
+          reason: String(row.reason ?? 'AI classified from filename').slice(0, 200),
+        };
+      });
+
+      res.status(200).json({ ok: true, provider: GEMINI_MODEL, items: sanitized });
+    } catch (err) {
+      const { status, message } = formatGeminiError(err);
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  // 4. Preps AI Multi-Provider Fallback + Vision OCR Endpoint (Gemini 2.5 Flash Vision -> Groq Vision qwen/qwen3.8-27b)
+  const prepsAiIpBuckets = new Map<string, number[]>();
+  const checkPrepsAiRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const recent = (prepsAiIpBuckets.get(ip) ?? []).filter((ts) => now - ts < 60_000);
+    if (recent.length >= 10) {
+      prepsAiIpBuckets.set(ip, recent);
+      return false;
+    }
+    recent.push(now);
+    prepsAiIpBuckets.set(ip, recent);
+    return true;
+  };
+
   app.post(['/api/preps-ai', '/api/chat', '/api/gemini/chat'], async (req, res) => {
     try {
+      const clientIp =
+        String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'local')
+          .split(',')[0]
+          .trim();
+      if (!checkPrepsAiRateLimit(clientIp)) {
+        res.status(429).json({
+          ok: false,
+          error: 'Rate limit reached (10 requests / minute). Wait a few seconds before asking again.',
+        });
+        return;
+      }
+
       const body = (req.body ?? {}) as Record<string, unknown>;
+
+      // Optional Cloudflare Turnstile verification if secret key is configured
+      const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
+      const turnstileToken = typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : '';
+      if (turnstileSecret && turnstileToken) {
+        const verifyResp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            secret: turnstileSecret,
+            response: turnstileToken,
+            remoteip: clientIp,
+          }),
+        }).catch(() => null);
+        if (verifyResp?.ok) {
+          const verifyJson = (await verifyResp.json()) as { success?: boolean };
+          if (!verifyJson.success) {
+            res.status(403).json({ ok: false, error: 'Security verification failed. Please retry.' });
+            return;
+          }
+        }
+      }
+
+      // Vision Image-to-Solution OCR Pipeline
+      if (body.mode === 'ocr-solve' || (typeof body.imageBase64 === 'string' && body.imageBase64.length > 100)) {
+        const imageBase64 = String(body.imageBase64 ?? '').trim();
+        const mimeType = String(body.mimeType ?? 'image/webp').trim();
+        const examTrack = String(body.examTrack ?? 'JEE / NEET / Boards').slice(0, 80);
+        const hint = String(body.message ?? 'Solve this question step by step in simple Hinglish with KaTeX math.').slice(0, 400);
+
+        if (!imageBase64 || imageBase64.length > 650_000) {
+          res.status(400).json({
+            ok: false,
+            error: 'Please upload a compressed photo under 400KB.',
+          });
+          return;
+        }
+
+        const normalizeOcrPayload = (raw: Record<string, unknown>) => {
+          const extractedQuestion = String(raw.extractedQuestion || raw.questionText || 'Scanned Question');
+          const examTipHinglish = String(
+            raw.examTipHinglish || raw.examShortcut || 'Units aur sign convention double-check karein.'
+          );
+          const commonMistake = String(
+            raw.commonMistake || raw.commonTrap || 'Formula substitution mein units miss mat karein.'
+          );
+          return {
+            subject: String(raw.subject || 'Physics'),
+            chapter: String(raw.chapter || 'Concept Practice'),
+            topic: String(raw.topic || raw.chapter || 'Core Concept'),
+            difficulty: String(raw.difficulty || 'Moderate'),
+            extractedQuestion,
+            questionText: extractedQuestion,
+            diagramDescription: String(raw.diagramDescription || ''),
+            givenData: Array.isArray(raw.givenData) ? raw.givenData.map(String) : [],
+            formulasUsed: Array.isArray(raw.formulasUsed) ? raw.formulasUsed.map(String) : [],
+            steps: Array.isArray(raw.steps) ? raw.steps.map(String) : [],
+            finalAnswer: String(raw.finalAnswer || 'See final step above.'),
+            examTipHinglish,
+            examShortcut: examTipHinglish,
+            commonMistake,
+            commonTrap: commonMistake,
+          };
+        };
+
+        const ocrInstruction = [
+          `You are Preps AI Vision Tutor for Indian ${examTrack} students (JEE, NEET, CBSE & Bihar Board BSEB).`,
+          `Read the printed or handwritten question and any diagram from the image carefully. Student note: "${hint}".`,
+          'Use LaTeX math wrapped in $...$ where helpful and explain in crisp, friendly Hinglish.',
+          'Return ONLY valid JSON with this exact schema:',
+          '{"subject":"Physics|Chemistry|Mathematics|Biology","chapter":"string","topic":"string","difficulty":"Easy|Moderate|Hard","extractedQuestion":"string","diagramDescription":"string","givenData":["string"],"formulasUsed":["$...$"],"steps":["Step 1...","Step 2..."],"finalAnswer":"string","examTipHinglish":"string","commonMistake":"string"}',
+        ].join('\n');
+
+        // Primary: Gemini 2.5 Flash Vision with strict JSON responseSchema
+        const geminiKey = process.env.GEMINI_API_KEY?.trim();
+        if (geminiKey) {
+          try {
+            const ai = getGeminiClient();
+            const visionResp = await ai.models.generateContent({
+              model: GEMINI_MODEL,
+              contents: {
+                parts: [
+                  { inlineData: { mimeType, data: imageBase64 } },
+                  { text: ocrInstruction },
+                ],
+              },
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    subject: { type: Type.STRING },
+                    chapter: { type: Type.STRING },
+                    topic: { type: Type.STRING },
+                    difficulty: { type: Type.STRING },
+                    extractedQuestion: { type: Type.STRING },
+                    diagramDescription: { type: Type.STRING },
+                    givenData: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    formulasUsed: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    finalAnswer: { type: Type.STRING },
+                    examTipHinglish: { type: Type.STRING },
+                    commonMistake: { type: Type.STRING },
+                  },
+                  required: ['subject', 'chapter', 'extractedQuestion', 'steps', 'finalAnswer'],
+                },
+              },
+            });
+            const parsed = JSON.parse((visionResp.text ?? '{}').trim()) as Record<string, unknown>;
+            if ((typeof parsed.extractedQuestion === 'string' || typeof parsed.questionText === 'string') && Array.isArray(parsed.steps)) {
+              res.status(200).json({ ok: true, provider: GEMINI_MODEL, solution: normalizeOcrPayload(parsed) });
+              return;
+            }
+          } catch {
+            // Fall through to Groq Vision failover
+          }
+        }
+
+        // Failover: Groq Vision (qwen/qwen3.8-27b)
+        const groqKey = process.env.GROQ_API_KEY?.trim();
+        if (groqKey) {
+          try {
+            const groqResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${groqKey}`,
+              },
+              body: JSON.stringify({
+                model: 'qwen/qwen3.8-27b',
+                reasoning_effort: 'low',
+                reasoning_format: 'hidden',
+                response_format: { type: 'json_object' },
+                messages: [
+                  {
+                    role: 'user',
+                    content: [
+                      { type: 'text', text: ocrInstruction },
+                      {
+                        type: 'image_url',
+                        image_url: { url: `data:${mimeType};base64,${imageBase64}` },
+                      },
+                    ],
+                  },
+                ],
+                max_tokens: 1600,
+              }),
+            });
+            if (groqResp.ok) {
+              const gJson = (await groqResp.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const content = gJson.choices?.[0]?.message?.content ?? '{}';
+              const parsed = JSON.parse(content) as Record<string, unknown>;
+              if ((typeof parsed.extractedQuestion === 'string' || typeof parsed.questionText === 'string') && Array.isArray(parsed.steps)) {
+                res.status(200).json({ ok: true, provider: 'groq-vision', solution: normalizeOcrPayload(parsed) });
+                return;
+              }
+            }
+          } catch {
+            // Fall through to helpful error
+          }
+        }
+
+        res.status(503).json({
+          ok: false,
+          error:
+            'Preps AI Vision requires GEMINI_API_KEY or GROQ_API_KEY configured on the server. Type the question in chat or add your key in Settings > Secrets.',
+        });
+        return;
+      }
+
       const normalizedMessages = normalizeMessages(body);
 
       if (normalizedMessages.length === 0) {
@@ -1174,6 +1514,393 @@ async function createApp() {
         error: sanitizeErrorMessage(err) || 'Preps AI encountered an unexpected server error.',
       });
     }
+  });
+
+  // 4b. Server-Verified XP Points Economy & Exam-Wise Leaderboard (IST Daily/Hourly Caps + Lazy ISO-Week Reset + Anti-Cheat)
+  type XpSourceKey = 'cbt_mock' | 'dpp' | 'mistake_recovery' | 'focus_sprint' | 'study_game';
+  const XP_SOURCE_CAPS: Record<XpSourceKey, number> = {
+    cbt_mock: 750,
+    dpp: 400,
+    mistake_recovery: 250,
+    focus_sprint: 200,
+    study_game: 150,
+  };
+  const XP_SOURCE_ALIASES: Record<string, XpSourceKey> = {
+    cbt_mock: 'cbt_mock',
+    dpp: 'dpp',
+    mistake_recovery: 'mistake_recovery',
+    mistake_retest: 'mistake_recovery',
+    focus_sprint: 'focus_sprint',
+    pomodoro_sprint: 'focus_sprint',
+    study_game: 'study_game',
+  };
+  const XP_GLOBAL_DAILY_CAP = 1500;
+  const XP_GLOBAL_HOURLY_CAP = 450;
+
+  interface XpLedgerEntry {
+    uid: string;
+    username: string;
+    displayName: string;
+    track: 'Overall' | 'JEE' | 'NEET' | 'BSEB' | 'CBSE';
+    weeklyXp: number;
+    allTimeXp: number;
+    streakDays: number;
+    accuracyPercent: number;
+    dailyDateIst: string;
+    hourKeyIst: string;
+    weekKeyIst: string;
+    dailyGlobalUsed: number;
+    hourlyGlobalUsed: number;
+    dailySourceUsed: Record<XpSourceKey, number>;
+    recentEventKeys: string[];
+  }
+
+  const xpLedger = new Map<string, XpLedgerEntry>();
+
+  const getIstTimeKeys = (): { istDate: string; hourKey: string; weekKey: string } => {
+    const istMs = Date.now() + 5.5 * 60 * 60 * 1000;
+    const d = new Date(istMs);
+    const istDate = d.toISOString().slice(0, 10);
+    const hourKey = `${istDate}T${String(d.getUTCHours()).padStart(2, '0')}`;
+    const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+    const weekKey = `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+    return { istDate, hourKey, weekKey };
+  };
+
+  const resolveXpTierName = (xp: number): 'Spark' | 'Scholar' | 'Contender' | 'Vanguard' | 'Topper' | 'AIR Legend' => {
+    if (xp >= 35000) return 'AIR Legend';
+    if (xp >= 17500) return 'Topper';
+    if (xp >= 8500) return 'Vanguard';
+    if (xp >= 3500) return 'Contender';
+    if (xp >= 1000) return 'Scholar';
+    return 'Spark';
+  };
+
+  const getNextIstMondayIso = (): string => {
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(Date.now() + istOffsetMs);
+    const day = istNow.getUTCDay();
+    const daysUntilMon = day === 1 ? 7 : (8 - day) % 7;
+    const nextMonIst = Date.UTC(
+      istNow.getUTCFullYear(),
+      istNow.getUTCMonth(),
+      istNow.getUTCDate() + daysUntilMon,
+      0,
+      0,
+      0
+    );
+    return new Date(nextMonIst - istOffsetMs).toISOString();
+  };
+
+  let cachedServerFirebaseJwks: { keys: Array<JsonWebKey & { kid?: string }>; expiresAt: number } | null = null;
+  const verifyExpressFirebaseJwt = async (
+    authHeaderRaw: string | undefined
+  ): Promise<{ provided: boolean; ok: boolean; uid: string | null; error?: string }> => {
+    const authHeader = String(authHeaderRaw ?? '').trim();
+    if (!authHeader) return { provided: false, ok: true, uid: null };
+    if (!authHeader.startsWith('Bearer ')) {
+      return { provided: true, ok: false, uid: null, error: 'Malformed Authorization header.' };
+    }
+    const token = authHeader.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 3) {
+      return { provided: true, ok: false, uid: null, error: 'Invalid Firebase JWT structure.' };
+    }
+    try {
+      const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as {
+        alg?: string;
+        kid?: string;
+      };
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+        sub?: string;
+        user_id?: string;
+        aud?: string;
+        iss?: string;
+        exp?: number;
+      };
+      if (header.alg !== 'RS256' || !header.kid) {
+        return { provided: true, ok: false, uid: null, error: 'Unsupported Firebase JWT header.' };
+      }
+      if (typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000) - 60) {
+        return { provided: true, ok: false, uid: null, error: 'Firebase JWT expired.' };
+      }
+      const sub = String(payload.sub || payload.user_id || '').trim();
+      if (!sub || sub.length > 128) {
+        return { provided: true, ok: false, uid: null, error: 'Firebase JWT missing subject uid.' };
+      }
+      const expectedProject = process.env.FIREBASE_PROJECT_ID?.trim();
+      if (expectedProject) {
+        if (payload.aud !== expectedProject || payload.iss !== `https://securetoken.google.com/${expectedProject}`) {
+          return { provided: true, ok: false, uid: null, error: 'Firebase JWT project mismatch.' };
+        }
+      } else if (payload.iss && !payload.iss.startsWith('https://securetoken.google.com/')) {
+        return { provided: true, ok: false, uid: null, error: 'Untrusted Firebase JWT issuer.' };
+      }
+
+      if (!cachedServerFirebaseJwks || Date.now() >= cachedServerFirebaseJwks.expiresAt) {
+        const resp = await fetch(
+          'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+        ).catch(() => null);
+        if (resp?.ok) {
+          const data = (await resp.json()) as { keys?: Array<JsonWebKey & { kid?: string }> };
+          if (Array.isArray(data.keys)) {
+            cachedServerFirebaseJwks = { keys: data.keys, expiresAt: Date.now() + 30 * 60 * 1000 };
+          }
+        }
+      }
+      if (cachedServerFirebaseJwks) {
+        const jwk = cachedServerFirebaseJwks.keys.find((k) => k.kid === header.kid);
+        if (!jwk) {
+          return { provided: true, ok: false, uid: null, error: 'Unknown Firebase signing key.' };
+        }
+        const keyObj = crypto.createPublicKey({ key: jwk as crypto.JsonWebKey, format: 'jwk' });
+        const valid = crypto.verify(
+          'RSA-SHA256',
+          Buffer.from(`${parts[0]}.${parts[1]}`),
+          keyObj,
+          Buffer.from(parts[2], 'base64url')
+        );
+        if (!valid) {
+          return { provided: true, ok: false, uid: null, error: 'Invalid Firebase JWT signature.' };
+        }
+      }
+      return { provided: true, ok: true, uid: sub };
+    } catch {
+      return { provided: true, ok: false, uid: null, error: 'Invalid Firebase JWT.' };
+    }
+  };
+
+  app.post('/api/xp/award', async (req, res) => {
+    const jwtCheck = await verifyExpressFirebaseJwt(
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
+    );
+    if (jwtCheck.provided && !jwtCheck.ok) {
+      res.status(401).json({ ok: false, error: jwtCheck.error || 'Unauthorized Firebase JWT.' });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const uid = (jwtCheck.uid || String(body.uid ?? '')).trim().slice(0, 96);
+    const username =
+      String(body.username ?? 'aspirant')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 24) || 'aspirant';
+    const displayName = String(body.displayName ?? 'Aspirant').trim().slice(0, 80) || 'Aspirant';
+    const rawTrack = String(body.track ?? body.examTrack ?? 'Overall').trim().toUpperCase();
+    const track: 'Overall' | 'JEE' | 'NEET' | 'BSEB' | 'CBSE' =
+      rawTrack === 'JEE' || rawTrack === 'NEET' || rawTrack === 'BSEB' || rawTrack === 'CBSE'
+        ? rawTrack
+        : 'Overall';
+    const source = XP_SOURCE_ALIASES[String(body.source ?? '').trim()];
+    const requestedXp = Math.max(0, Math.min(750, Math.round(Number(body.requestedXp) || 0)));
+    const elapsedSeconds = Math.max(0, Number(body.elapsedSeconds) || 0);
+    const accuracyPercent = Math.max(0, Math.min(100, Number(body.accuracyPercent ?? 100)));
+    const streakDays = Math.max(0, Math.min(365, Number(body.streakDays ?? 1)));
+    const eventKey = String(body.eventKey ?? body.eventId ?? '').trim().slice(0, 120);
+
+    if (!uid || !source) {
+      res.status(400).json({ ok: false, error: 'Invalid uid or XP source.' });
+      return;
+    }
+
+    const { istDate, hourKey, weekKey } = getIstTimeKeys();
+    let entry = xpLedger.get(uid);
+    if (!entry) {
+      entry = {
+        uid,
+        username,
+        displayName,
+        track,
+        weeklyXp: 0,
+        allTimeXp: 0,
+        streakDays: Math.max(1, streakDays),
+        accuracyPercent,
+        dailyDateIst: istDate,
+        hourKeyIst: hourKey,
+        weekKeyIst: weekKey,
+        dailyGlobalUsed: 0,
+        hourlyGlobalUsed: 0,
+        dailySourceUsed: {
+          cbt_mock: 0,
+          dpp: 0,
+          mistake_recovery: 0,
+          focus_sprint: 0,
+          study_game: 0,
+        },
+        recentEventKeys: [],
+      };
+      xpLedger.set(uid, entry);
+    }
+
+    if (entry.dailyDateIst !== istDate) {
+      entry.dailyDateIst = istDate;
+      entry.dailyGlobalUsed = 0;
+      entry.dailySourceUsed = {
+        cbt_mock: 0,
+        dpp: 0,
+        mistake_recovery: 0,
+        focus_sprint: 0,
+        study_game: 0,
+      };
+    }
+    if (entry.hourKeyIst !== hourKey) {
+      entry.hourKeyIst = hourKey;
+      entry.hourlyGlobalUsed = 0;
+    }
+    if (entry.weekKeyIst !== weekKey) {
+      entry.weekKeyIst = weekKey;
+      entry.weeklyXp = 0;
+    }
+
+    const sourceCap = XP_SOURCE_CAPS[source];
+    const minSecondsBySource: Record<XpSourceKey, number> = {
+      cbt_mock: 60,
+      dpp: 15,
+      mistake_recovery: 12,
+      focus_sprint: 60,
+      study_game: 15,
+    };
+
+    if (elapsedSeconds < minSecondsBySource[source]) {
+      res.status(200).json({
+        awardedXp: 0,
+        warmupMode: false,
+        dailySourceTotal: entry.dailySourceUsed[source],
+        dailySourceCap: sourceCap,
+        dailyGlobalTotal: entry.dailyGlobalUsed,
+        dailyGlobalCap: XP_GLOBAL_DAILY_CAP,
+        allTimeXp: entry.allTimeXp,
+        weeklyXp: entry.weeklyXp,
+        tierName: resolveXpTierName(entry.allTimeXp),
+        reason: 'Completion too fast for XP verification.',
+      });
+      return;
+    }
+
+    if (source === 'study_game' && accuracyPercent < 60) {
+      res.status(200).json({
+        awardedXp: 0,
+        warmupMode: false,
+        dailySourceTotal: entry.dailySourceUsed[source],
+        dailySourceCap: sourceCap,
+        dailyGlobalTotal: entry.dailyGlobalUsed,
+        dailyGlobalCap: XP_GLOBAL_DAILY_CAP,
+        allTimeXp: entry.allTimeXp,
+        weeklyXp: entry.weeklyXp,
+        tierName: resolveXpTierName(entry.allTimeXp),
+        reason: 'Reach at least 60% accuracy to earn Study Game XP.',
+      });
+      return;
+    }
+
+    if (eventKey && entry.recentEventKeys.includes(eventKey)) {
+      res.status(200).json({
+        awardedXp: 0,
+        warmupMode: entry.dailySourceUsed[source] >= sourceCap,
+        dailySourceTotal: entry.dailySourceUsed[source],
+        dailySourceCap: sourceCap,
+        dailyGlobalTotal: entry.dailyGlobalUsed,
+        dailyGlobalCap: XP_GLOBAL_DAILY_CAP,
+        allTimeXp: entry.allTimeXp,
+        weeklyXp: entry.weeklyXp,
+        tierName: resolveXpTierName(entry.allTimeXp),
+        reason: 'Duplicate event ignored.',
+      });
+      return;
+    }
+
+    const multiplier =
+      source === 'study_game'
+        ? 1
+        : streakDays >= 21
+          ? 1.25
+          : streakDays >= 7
+            ? 1.15
+            : streakDays >= 3
+              ? 1.1
+              : 1;
+    const boosted = Math.round(requestedXp * multiplier);
+
+    const globalRemaining = Math.max(0, XP_GLOBAL_DAILY_CAP - entry.dailyGlobalUsed);
+    const hourlyRemaining = Math.max(0, XP_GLOBAL_HOURLY_CAP - entry.hourlyGlobalUsed);
+    const sourceRemaining = Math.max(0, sourceCap - entry.dailySourceUsed[source]);
+    const awardedXp = Math.max(0, Math.min(boosted, globalRemaining, hourlyRemaining, sourceRemaining));
+
+    if (eventKey) {
+      entry.recentEventKeys.push(eventKey);
+      if (entry.recentEventKeys.length > 100) entry.recentEventKeys.shift();
+    }
+
+    entry.username = username;
+    entry.displayName = displayName;
+    entry.track = track;
+    entry.streakDays = Math.max(entry.streakDays, streakDays);
+    entry.accuracyPercent = accuracyPercent;
+    entry.dailyGlobalUsed += awardedXp;
+    entry.hourlyGlobalUsed += awardedXp;
+    entry.dailySourceUsed[source] += awardedXp;
+    entry.weeklyXp += awardedXp;
+    entry.allTimeXp += awardedXp;
+
+    const warmupMode = entry.dailySourceUsed[source] >= sourceCap;
+    res.status(200).json({
+      awardedXp,
+      warmupMode,
+      dailySourceTotal: entry.dailySourceUsed[source],
+      dailySourceCap: sourceCap,
+      dailyGlobalTotal: entry.dailyGlobalUsed,
+      dailyGlobalCap: XP_GLOBAL_DAILY_CAP,
+      allTimeXp: entry.allTimeXp,
+      weeklyXp: entry.weeklyXp,
+      tierName: resolveXpTierName(entry.allTimeXp),
+      reason: warmupMode ? 'Daily cap reached — Warmup Mode active.' : undefined,
+    });
+  });
+
+  app.get('/api/leaderboard', (req, res) => {
+    const rawTrack = String(req.query.track ?? 'Overall').trim();
+    const trackMap: Record<string, 'Overall' | 'JEE' | 'NEET' | 'BSEB' | 'CBSE'> = {
+      overall: 'Overall',
+      jee: 'JEE',
+      neet: 'NEET',
+      bseb: 'BSEB',
+      cbse: 'CBSE',
+    };
+    const track = trackMap[rawTrack.toLowerCase()] ?? 'Overall';
+    const period = String(req.query.period ?? 'weekly') === 'all_time' ? 'all_time' : 'weekly';
+    const boardId = `${track.toLowerCase()}_${period}`;
+
+    const rows = Array.from(xpLedger.values())
+      .filter((r) => track === 'Overall' || r.track === track)
+      .sort((a, b) => (period === 'all_time' ? b.allTimeXp - a.allTimeXp : b.weeklyXp - a.weeklyXp))
+      .slice(0, 100)
+      .map((r, i) => ({
+        rank: i + 1,
+        uid: r.uid,
+        displayName: r.displayName,
+        username: r.username,
+        track: r.track,
+        xp: period === 'all_time' ? r.allTimeXp : r.weeklyXp,
+        tier: resolveXpTierName(r.allTimeXp),
+        streakDays: r.streakDays,
+        accuracyPercent: r.accuracyPercent,
+      }));
+
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60');
+    res.status(200).json({
+      boardId,
+      track,
+      period,
+      updatedAtIso: new Date().toISOString(),
+      nextWeeklyResetIst: getNextIstMondayIso(),
+      entries: rows,
+    });
   });
 
   // 5. Instant AI Performance Report for a Specific CBT / DPP Test Attempt (Auto Multi-Provider Failover)

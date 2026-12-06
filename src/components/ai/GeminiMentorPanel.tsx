@@ -145,24 +145,24 @@ export function GeminiMentorPanel({
           className="flex items-center gap-2"
         >
           <label htmlFor="gemini-mentor-input" className="sr-only">
-            Ask Gemini AI Mentor
+            Ask Preps AI
           </label>
           <input
             id="gemini-mentor-input"
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask Gemini: e.g. Physics Electrostatics ya Rotational pehle karu?"
+            placeholder="Ask Preps AI: e.g. Physics Electrostatics ya Rotational pehle karu?"
             className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
           />
           <button
             type="submit"
             disabled={loading || !question.trim()}
-            aria-label="Ask Gemini Mentor"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 transition-colors shrink-0"
+            aria-label="Ask Preps AI"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E3A8A] disabled:opacity-50 transition-colors shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Ask AI</span>
+            <span className="hidden sm:inline">Ask Preps AI</span>
           </button>
         </form>
       </div>

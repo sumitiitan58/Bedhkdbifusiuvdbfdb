@@ -49,7 +49,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isAdminEmail() || (
+      return (isSignedIn() && request.auth.token.admin == true) ||
+        isAdminEmail() || (
         isVerified() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
@@ -346,13 +347,16 @@ service cloud.firestore {
 
     function isValidCommunityRoom(data, roomId) {
       return data.keys().hasAll(['id', 'name', 'slug', 'category', 'visibility', 'inviteCode', 'createdByUid', 'createdByUsername', 'memberCount', 'messageCount', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'category', 'visibility', 'inviteCode', 'createdByUid', 'createdByUsername', 'memberCount', 'messageCount', 'lastMessagePreview', 'lastMessageAt', 'isDirectMessage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'groupImageUrl', 'category', 'visibility', 'requireApproval', 'frozen', 'inviteCode', 'createdByUid', 'createdByUsername', 'memberCount', 'messageCount', 'lastMessagePreview', 'lastMessageAt', 'isDirectMessage', 'createdAt', 'updatedAt']) &&
         data.id == roomId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 &&
         (!('description' in data) || (data.description is string && data.description.size() <= 240)) &&
+        (!('groupImageUrl' in data) || (data.groupImageUrl is string && data.groupImageUrl.size() <= 90000)) &&
         data.category in ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'General', 'Doubts', 'Study Group', 'Exam Strategy'] &&
         data.visibility in ['public', 'private'] &&
+        (!('requireApproval' in data) || data.requireApproval is bool) &&
+        (!('frozen' in data) || data.frozen is bool) &&
         isValidInviteCode(data.inviteCode) &&
         isValidId(data.createdByUid) &&
         isValidUsername(data.createdByUsername) &&
@@ -360,7 +364,7 @@ service cloud.firestore {
         data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 1000000 &&
         (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 160)) &&
         (!('lastMessageAt' in data) || data.lastMessageAt is timestamp) &&
-        (!('isDirectMessage' in data) || data.isDirectMessage is bool) &&
+        (!('isDirectMessage' in data) || data.isDirectMessage == false) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -404,13 +408,56 @@ service cloud.firestore {
 
     function isValidRoomInviteCodeDoc(data, code) {
       return data.keys().hasAll(['code', 'roomId', 'roomName', 'visibility', 'createdByUid', 'createdAt']) &&
-        data.keys().hasOnly(['code', 'roomId', 'roomName', 'visibility', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'roomId', 'roomName', 'visibility', 'requireApproval', 'createdByUid', 'createdAt']) &&
         data.code == code &&
         isValidInviteCode(data.code) &&
         isValidId(data.roomId) &&
         data.roomName is string && data.roomName.size() >= 2 && data.roomName.size() <= 60 &&
         data.visibility in ['public', 'private'] &&
+        (!('requireApproval' in data) || data.requireApproval is bool) &&
         data.createdByUid == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGroupJoinRequest(data, roomId, applicantUid) {
+      return data.keys().hasAll(['uid', 'roomId', 'username', 'displayName', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'roomId', 'username', 'displayName', 'photoURL', 'inviteCode', 'status', 'createdAt', 'updatedAt']) &&
+        data.uid == applicantUid &&
+        data.roomId == roomId &&
+        isValidUsername(data.username) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 300000)) &&
+        (!('inviteCode' in data) || isValidInviteCode(data.inviteCode)) &&
+        data.status in ['pending', 'approved', 'declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFollowRequest(data, reqId) {
+      return data.keys().hasAll(['id', 'fromUid', 'fromUsername', 'fromDisplayName', 'toUid', 'toUsername', 'toDisplayName', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'fromUid', 'fromUsername', 'fromDisplayName', 'toUid', 'toUsername', 'toDisplayName', 'status', 'createdAt', 'updatedAt']) &&
+        data.id == reqId &&
+        isValidId(data.fromUid) &&
+        isValidUsername(data.fromUsername) &&
+        data.fromDisplayName is string && data.fromDisplayName.size() >= 1 && data.fromDisplayName.size() <= 120 &&
+        isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        isValidUsername(data.toUsername) &&
+        data.toDisplayName is string && data.toDisplayName.size() >= 1 && data.toDisplayName.size() <= 120 &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFollowDoc(data, followId) {
+      return data.keys().hasAll(['id', 'followerUid', 'followerUsername', 'targetUid', 'targetUsername', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'followerUid', 'followerUsername', 'targetUid', 'targetUsername', 'createdAt']) &&
+        data.id == followId &&
+        isValidId(data.followerUid) &&
+        isValidUsername(data.followerUsername) &&
+        isValidId(data.targetUid) &&
+        data.followerUid != data.targetUid &&
+        isValidUsername(data.targetUsername) &&
         data.createdAt is timestamp;
     }
 
@@ -680,7 +727,7 @@ service cloud.firestore {
         (existing().visibility == 'public' || isRoomMember(roomId) || (isSignedIn() && existing().createdByUid == request.auth.uid) || isAdmin());
       allow list: if resource.data.visibility == 'public' ||
         (isSignedIn() && resource.data.createdByUid == request.auth.uid) ||
-        isAdminEmail();
+        isAdmin();
       allow create: if isVerified() && isValidId(roomId) &&
         isValidCommunityRoom(incoming(), roomId) &&
         incoming().createdByUid == request.auth.uid &&
@@ -693,9 +740,9 @@ service cloud.firestore {
         incoming().createdByUsername == existing().createdByUsername &&
         incoming().updatedAt == request.time && (
           isAdmin() ||
-          // Tier 1: Room creator editing room details
+          // Tier 1: Room creator editing room details, avatar, invite code, or approval setting
           (existing().createdByUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'category', 'visibility', 'memberCount', 'messageCount', 'lastMessagePreview', 'lastMessageAt', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'groupImageUrl', 'category', 'visibility', 'requireApproval', 'inviteCode', 'memberCount', 'messageCount', 'lastMessagePreview', 'lastMessageAt', 'updatedAt'])) ||
           // Tier 2: Room member posting a message or joining/leaving updating live counters & last preview
           ((existing().visibility == 'public' || isRoomMember(roomId) || existsAfter(/databases/$(database)/documents/communityRooms/$(roomId)/members/$(request.auth.uid))) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'messageCount', 'lastMessagePreview', 'lastMessageAt', 'updatedAt']))
@@ -703,7 +750,7 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(roomId) &&
         (existing().createdByUid == request.auth.uid || isAdmin());
 
-      // 17a. Room Members Subcollection (Master Gate + Atomic Creation Support)
+      // 17a. Room Members Subcollection (Master Gate + Atomic Creation Support + Admin Approval)
       match /members/{memberUid} {
         allow get: if isValidId(roomId) && isValidId(memberUid) &&
           (get(/databases/$(database)/documents/communityRooms/$(roomId)).data.visibility == 'public' ||
@@ -715,23 +762,26 @@ service cloud.firestore {
             isRoomMember(roomId) ||
             isAdmin());
         allow create: if isVerified() && isValidId(roomId) && isValidId(memberUid) &&
-          isOwner(memberUid) &&
           isValidRoomMember(incoming(), memberUid) &&
           incoming().joinedAt == request.time &&
           existsAfter(/databases/$(database)/documents/communityRooms/$(roomId)) && (
-            // Owner joining own newly created room atomically
-            (getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.createdByUid == request.auth.uid &&
-              incoming().role == 'owner') ||
-            // Joining a public room as member
-            (getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.visibility == 'public' &&
-              incoming().role == 'member') ||
-            // Joining a private room with valid invite code
-            ('joinedViaCode' in incoming() &&
-              incoming().joinedViaCode == getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.inviteCode &&
-              incoming().role == 'member') ||
-            // Joining a private room via direct @username invite
-            (exists(/databases/$(database)/documents/roomInvites/$(roomId + '_' + request.auth.uid)) &&
-              incoming().role == 'member')
+            // Group Admin approving an applicant from the approval queue
+            (isRoomCreator(roomId) && incoming().role == 'member') ||
+            (isOwner(memberUid) && (
+              // Owner joining own newly created room atomically
+              (getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.createdByUid == request.auth.uid &&
+                incoming().role == 'owner') ||
+              // Joining a public room as member
+              (getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.visibility == 'public' &&
+                incoming().role == 'member') ||
+              // Joining a private room with valid invite code
+              ('joinedViaCode' in incoming() &&
+                incoming().joinedViaCode == getAfter(/databases/$(database)/documents/communityRooms/$(roomId)).data.inviteCode &&
+                incoming().role == 'member') ||
+              // Joining a private room via direct @username invite
+              (exists(/databases/$(database)/documents/roomInvites/$(roomId + '_' + request.auth.uid)) &&
+                incoming().role == 'member')
+            ))
           );
         allow update: if isVerified() && isValidId(roomId) && isValidId(memberUid) &&
           isValidRoomMember(incoming(), memberUid) &&
@@ -784,6 +834,100 @@ service cloud.firestore {
         allow delete: if isVerified() && isValidId(roomId) && isValidId(messageId) &&
           (existing().authorUid == request.auth.uid || isRoomCreator(roomId) || isAdmin());
       }
+
+      // 17c. Private Group Approval Queue
+      match /joinRequests/{applicantUid} {
+        allow get: if isValidId(roomId) && isValidId(applicantUid) &&
+          (isOwner(applicantUid) || isRoomCreator(roomId) || isAdmin());
+        allow list: if isValidId(roomId) && (isRoomCreator(roomId) || isAdmin());
+        allow create: if isVerified() && isValidId(roomId) && isValidId(applicantUid) &&
+          isOwner(applicantUid) &&
+          isValidGroupJoinRequest(incoming(), roomId, applicantUid) &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/communityRooms/$(roomId));
+        allow update: if isVerified() && isValidId(roomId) && isValidId(applicantUid) &&
+          isValidGroupJoinRequest(incoming(), roomId, applicantUid) &&
+          incoming().uid == existing().uid &&
+          incoming().roomId == existing().roomId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isRoomCreator(roomId) || isAdmin()) &&
+          incoming().status in ['approved', 'declined'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(roomId) && isValidId(applicantUid) &&
+          (isOwner(applicantUid) || isRoomCreator(roomId) || isAdmin());
+      }
+    }
+
+    // 18. Follow / Accept System (Zero 1-on-1 DMs)
+    match /follow_requests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(reqId) &&
+        isValidFollowRequest(incoming(), reqId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(reqId) &&
+        isValidFollowRequest(incoming(), reqId) &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().status == 'pending' &&
+            existing().toUid == request.auth.uid &&
+            incoming().status in ['accepted', 'declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(reqId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isAdmin());
+    }
+
+    match /follows/{followId} {
+      allow get: if isSignedIn() && isValidId(followId) &&
+        (existing().followerUid == request.auth.uid || existing().targetUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.followerUid == request.auth.uid || resource.data.targetUid == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(followId) &&
+        isValidFollowDoc(incoming(), followId) &&
+        incoming().createdAt == request.time &&
+        (incoming().targetUid == request.auth.uid || isAdmin());
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(followId) &&
+        (existing().followerUid == request.auth.uid || existing().targetUid == request.auth.uid || isAdmin());
+    }
+
+    // 19. Explicit 1-on-1 DM Lockout (Group-Only Community Policy)
+    match /direct_messages/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /dms/{document=**} {
+      allow read, write: if false;
+    }
+
+    // 20. Server-Verified XP Profiles & Leaderboards (Client writes strictly locked)
+    match /xp_profiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /leaderboards/{boardId} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+
+    // 21. Moderation Bans (Admin-only)
+    match /banned_users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, write: if isAdmin();
     }
   }
 }

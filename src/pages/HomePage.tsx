@@ -695,17 +695,16 @@ export function HomePage() {
             {/* LEFT COLUMN: Slogan, Subheadline, CTAs & Stats */}
             <div className="lg:col-span-6 min-w-0 space-y-5">
               {/* Hero Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0B1120]/90 border border-[#00D4FF]/30 text-[#00D4FF] text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(0,212,255,0.12)] max-w-full">
-                <span className="w-2 h-2 rounded-full bg-[#FF7A00] animate-pulse shrink-0" />
-                <span className="truncate">JEE, NEET &amp; Class 9–12 • 100% Free Forever</span>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-[#0B1120]/90 border border-[#2563EB]/25 dark:border-[#00D4FF]/30 text-[#1D4ED8] dark:text-[#00D4FF] text-xs sm:text-sm tracking-wide shadow-sm dark:shadow-[0_0_24px_rgba(0,212,255,0.12)] max-w-full">
+                <span className="truncate font-semibold">JEE, NEET &amp; Class 9–12 · 100% Free Forever</span>
               </div>
 
               {/* Main Hero Slogan */}
-              <h1 className="font-display text-4xl sm:text-[2.75rem] xl:text-[3.1rem] font-bold leading-[1.12] tracking-tight text-[#F8FAFC]">
+              <h1 className="font-display text-4xl sm:text-[2.75rem] xl:text-[3.1rem] font-bold leading-[1.12] tracking-tight text-slate-900 dark:text-[#F8FAFC]">
                 <span className="block xl:whitespace-nowrap">One desk for JEE &amp; NEET.</span>
-                <span className="block text-[#94A3B8]">Zero chaos.</span>
+                <span className="block text-slate-500 dark:text-[#94A3B8]">Zero chaos.</span>
                 <span className="relative inline-block mt-1">
-                  <span className="bg-gradient-to-r from-[#FF7A00] via-[#FF9E3D] to-[#00D4FF] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-[#EA580C] via-[#FF7A00] to-[#2563EB] dark:from-[#FF7A00] dark:via-[#FF9E3D] dark:to-[#00D4FF] bg-clip-text text-transparent">
                     Pure Rank.
                   </span>
                   {/* Custom Hand-Drawn SVG Brush Underline */}
@@ -741,9 +740,9 @@ export function HomePage() {
               </h1>
 
               {/* Subheadline */}
-              <p className="text-base sm:text-lg leading-relaxed text-[#94A3B8] max-w-xl">
+              <p className="text-base sm:text-lg leading-relaxed text-slate-600 dark:text-[#94A3B8] max-w-xl">
                 Handwritten notes, chapter-wise DPPs, authentic NTA CBT mocks, Apex Arena duels, and a live Preps AI
-                whiteboard tutor — all 100% free inside one obsidian workspace.
+                whiteboard tutor — all 100% free inside one focused workspace.
               </p>
 
               {/* Primary & Secondary CTAs (Auth-Aware Primary Action) */}
@@ -753,7 +752,7 @@ export function HomePage() {
                     to="/workspace"
                     onClick={() => playNav()}
                     data-testid="hero-primary-cta"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-white dark:text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap"
                   >
                     <span>Continue Studying</span>
                     <ArrowRight className="w-5 h-5" />
@@ -766,7 +765,7 @@ export function HomePage() {
                       playClick();
                       openOnboardingModal();
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-white dark:text-[#060A14] font-display text-lg font-bold shadow-[0_12px_32px_rgba(255,122,0,0.34)] transition-all hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
                   >
                     <span>Start Free</span>
                     <ArrowRight className="w-5 h-5" />
@@ -776,25 +775,25 @@ export function HomePage() {
                 <a
                   href="#five-spaces"
                   onClick={() => playNav()}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0B1120]/80 hover:bg-[#142038] text-[#F8FAFC] border border-slate-400/20 hover:border-[#00D4FF]/45 font-display text-lg font-bold backdrop-blur-md transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/90 hover:bg-white dark:bg-[#0B1120]/80 dark:hover:bg-[#142038] text-slate-900 dark:text-[#F8FAFC] border border-slate-300/90 dark:border-slate-400/20 hover:border-[#2563EB]/60 dark:hover:border-[#00D4FF]/45 font-display text-lg font-bold backdrop-blur-md transition-all whitespace-nowrap"
                 >
                   <span>See What&apos;s Inside</span>
                 </a>
               </div>
 
               {/* Clean Metric Strip */}
-              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-400/15 max-w-lg">
+              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-400/15 max-w-lg">
                 <div>
-                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#F8FAFC] tabular-nums">1,00,000+</p>
-                  <p className="text-xs sm:text-sm text-[#94A3B8]">Practice Questions</p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F8FAFC] tabular-nums">1,00,000+</p>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#94A3B8]">Practice Questions</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#00D4FF] tabular-nums">3,771</p>
-                  <p className="text-xs sm:text-sm text-[#94A3B8]">Mapped Concepts</p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#2563EB] dark:text-[#00D4FF] tabular-nums">3,771</p>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#94A3B8]">Mapped Concepts</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#FF7A00] tabular-nums">100%</p>
-                  <p className="text-xs sm:text-sm text-[#94A3B8]">Free Forever</p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#EA580C] dark:text-[#FF7A00] tabular-nums">100%</p>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#94A3B8]">Free Forever</p>
                 </div>
               </div>
             </div>

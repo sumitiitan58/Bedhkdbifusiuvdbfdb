@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "dm": {
+      ".read": false,
+      ".write": false
+    },
+    "dms": {
+      ".read": false,
+      ".write": false
+    },
+    "direct_messages": {
+      ".read": false,
+      ".write": false
+    },
+    "group_chats": {
+      "$groupId": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.admin === true"
+        },
+        "messages": {
+          ".indexOn": ["createdAt"],
+          ".read": "auth != null && (auth.token.admin === true || root.child('group_members').child($groupId).child(auth.uid).exists())",
+          "$messageId": {
+            ".write": "auth != null && (auth.token.admin === true || (!data.exists() && newData.exists() && root.child('group_members').child($groupId).child(auth.uid).exists() && root.child('group_chats').child($groupId).child('meta/frozen').val() !== true && newData.child('authorUid').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('authorUid').val() === auth.uid || root.child('group_members').child($groupId).child(auth.uid).val() === 'owner')))",
+            ".validate": "newData.hasChildren(['authorUid', 'authorUsername', 'text', 'createdAt']) && newData.child('authorUid').isString() && newData.child('authorUsername').isString() && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 500 && newData.child('createdAt').isNumber()"
+          }
+        }
+      }
+    },
+    "group_members": {
+      "$groupId": {
+        ".read": "auth != null && (auth.token.admin === true || data.child(auth.uid).exists())",
+        "$uid": {
+          ".write": "auth != null && (auth.token.admin === true || auth.uid === $uid)"
+        }
+      }
+    }
+  }
+}

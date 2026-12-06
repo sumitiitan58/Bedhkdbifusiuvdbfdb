@@ -169,7 +169,7 @@ export function NotificationBellDrawer() {
           playClick();
           setOpen((o) => !o);
         }}
-        className="relative inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-400/[0.14] bg-[#0B1120]/85 text-[#94A3B8] hover:border-[#00D4FF]/50 hover:text-white transition-colors cursor-pointer"
+        className="relative inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-300/80 dark:border-slate-400/[0.16] bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-[#94A3B8] hover:border-blue-500/50 dark:hover:border-[#00D4FF]/50 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -183,19 +183,19 @@ export function NotificationBellDrawer() {
         <div
           role="dialog"
           aria-label="Notifications drawer"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#0B1120] border border-slate-700/80 shadow-2xl overflow-hidden z-50"
+          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden z-50"
         >
-          <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#00D4FF]" />
-              <h3 className="font-display text-sm font-bold text-white">Study Notifications</h3>
+              <Sparkles className="w-4 h-4 text-blue-600 dark:text-[#00D4FF]" />
+              <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">Study Notifications</h3>
             </div>
             <div className="flex items-center gap-1.5">
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={markAllRead}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-[#00D4FF] hover:bg-white/5 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-[#00D4FF] hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   Mark read
@@ -205,14 +205,14 @@ export function NotificationBellDrawer() {
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-slate-800/80">
+          <div className="max-h-96 overflow-y-auto divide-y divide-slate-200/80 dark:divide-slate-800/80">
             {notifications.map((item) => {
               const isUnread = !readIds.includes(item.id);
               return (
@@ -223,20 +223,20 @@ export function NotificationBellDrawer() {
                     markOneRead(item.id);
                     setOpen(false);
                   }}
-                  className={`block px-4 py-3 hover:bg-slate-800/60 transition-colors ${
-                    isUnread ? 'bg-[#2563EB]/8' : ''
+                  className={`block px-4 py-3 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors ${
+                    isUnread ? 'bg-blue-50/70 dark:bg-[#2563EB]/8' : ''
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
                     <div className="mt-0.5">{renderIcon(item.category)}</div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-white truncate">{item.title}</p>
-                        <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{item.title}</p>
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
                           {item.timeLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-300 leading-relaxed">{item.body}</p>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{item.body}</p>
                     </div>
                   </div>
                 </Link>

@@ -5,6 +5,10 @@ import type {
   StudyMaterialRecord,
 } from '../types';
 import { generateCleanSlug } from '../utils/seoHelpers';
+import {
+  JEE_FORMULA_MATERIALS,
+  JEE_FORMULA_SHEETS_CATALOG,
+} from './jeeFormulaSheetsCatalog';
 
 export const FORMULA_SHEETS_SECTION: SectionRecord = {
   id: 'sec-formula-sheets',
@@ -14,18 +18,18 @@ export const FORMULA_SHEETS_SECTION: SectionRecord = {
   scope: 'subjects',
   subjectIds: ['subj-physics', 'subj-chemistry', 'subj-mathematics', 'subj-biology'],
   description:
-    'Rapid-recall chapter-wise and complete Master Formula Sheets for Physics, Chemistry, Mathematics (JEE) & Biology (NEET).',
+    'Rapid-recall chapter-wise Master Formula Sheets for JEE (95 Physics, Chemistry & Mathematics PDFs) and NEET (76 Physics, Chemistry & Biology PDFs).',
 };
 
 type PcmbSubjectId = 'subj-physics' | 'subj-chemistry' | 'subj-mathematics' | 'subj-biology';
 type PcmbSubjectName = 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology';
 
-const PC_11 = ['class-11-jee', 'class-11-neet', 'jee-dropper', 'neet-dropper'];
-const PC_12 = ['class-12-jee', 'class-12-neet', 'jee-dropper', 'neet-dropper'];
-const M_11 = ['class-11-jee', 'jee-dropper'];
-const M_12 = ['class-12-jee', 'jee-dropper'];
-const B_11 = ['class-11-neet', 'neet-dropper'];
-const B_12 = ['class-12-neet', 'neet-dropper'];
+const NEET_11 = ['class-11-neet', 'neet-dropper'];
+const NEET_12 = ['class-12-neet', 'neet-dropper'];
+const PC_11 = NEET_11;
+const PC_12 = NEET_12;
+const B_11 = NEET_11;
+const B_12 = NEET_12;
 
 interface FormulaSheetSpec {
   id: string;
@@ -853,373 +857,6 @@ const FORMULA_SPECS: FormulaSheetSpec[] = [
   },
 
   // =========================================================================
-  // CLASS 11 MATHEMATICS (12 PDFs — JEE ONLY: 11th JEE & JEE Dropper)
-  // =========================================================================
-  {
-    id: 'mat-fs-math-11-master',
-    chapterId: 'chap-fs-math-11-master',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    isMaster: true,
-    title: 'Class 11 Mathematics — Complete Master Formula Sheet (All 11 Chapters)',
-    cohorts: M_11,
-    pdfFile: '00_Class_11_Maths_Master_f2d20baf.pdf',
-    fileName: 'PREPSKM_Class_11_Maths_Master_Formula_Sheet.pdf',
-    fileSizeBytes: 1352159,
-    keywords: 'class 11 maths master formula sheet, jee mathematics formulas, algebra coordinate geometry trigonometry',
-    summary: 'Complete 24-page Class 11 JEE Mathematics master formula book covering Sets, Complex Numbers, Quadratics, Series, P&C, Binomial, Straight Lines, Circles, Conics, Trigonometry & Statistics.',
-    newChapter: {
-      name: '00. Class 11 Mathematics — Master Formula Sheet',
-      order: 0,
-      weightageMarks: 48,
-      difficulty: 'Moderate',
-    },
-  },
-  {
-    id: 'mat-fs-math-11-01',
-    chapterId: 'chap-jee-math-02',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '01. Sets, Relations & Functions — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '01_Sets_Relations_Functions_959bff7f.pdf',
-    fileName: 'PREPSKM_Math11_01_Sets_Relations_Functions_Formula_Sheet.pdf',
-    fileSizeBytes: 242548,
-    keywords: 'sets relations functions formula sheet, cardinality, equivalence relation, domain range, jee maths',
-    summary: 'Inclusion-exclusion cardinality formulas, De Morgan laws, count of reflexive/symmetric/equivalence relations, and functional equation identities.',
-  },
-  {
-    id: 'mat-fs-math-11-02',
-    chapterId: 'chap-jee-math-08',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '02. Complex Numbers — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '02_Complex_Numbers_e693a555.pdf',
-    fileName: 'PREPSKM_Math11_02_Complex_Numbers_Formula_Sheet.pdf',
-    fileSizeBytes: 259202,
-    keywords: 'complex numbers formula sheet, de moivre theorem, cube roots of unity, rotation formula, jee maths',
-    summary: 'Modulus-argument inequalities, Euler & De Moivre forms, cube & nth roots of unity, Coni rotation theorem, and standard Argand plane loci.',
-  },
-  {
-    id: 'mat-fs-math-11-03',
-    chapterId: 'chap-jee-math-04',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '03. Quadratic Equations & Expressions — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '03_Quadratic_Equations_e0019d29.pdf',
-    fileName: 'PREPSKM_Math11_03_Quadratic_Equations_Formula_Sheet.pdf',
-    fileSizeBytes: 236977,
-    keywords: 'quadratic equations formula sheet, location of roots, vieta formulas, common roots, jee maths',
-    summary: 'Vieta relations, symmetric functions of roots, common root condition, range of rational quadratics, location of roots cases, and Newton theorem.',
-  },
-  {
-    id: 'mat-fs-math-11-04',
-    chapterId: 'chap-jee-math-05',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '04. Sequences & Series — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '04_Sequences_Series_467ac3b2.pdf',
-    fileName: 'PREPSKM_Math11_04_Sequences_Series_Formula_Sheet.pdf',
-    fileSizeBytes: 217718,
-    keywords: 'sequences and series formula sheet, ap gp hp agp, telescoping series, am gm inequality, jee maths',
-    summary: 'AP, GP, HP & AGP sums, standard power summations, Vn telescoping difference method, and AM-GM-HM / Cauchy-Schwarz inequalities.',
-  },
-  {
-    id: 'mat-fs-math-11-05',
-    chapterId: 'chap-jee-math-06',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '05. Permutations & Combinations — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '05_Permutations_Combinations_1664caa6.pdf',
-    fileName: 'PREPSKM_Math11_05_Permutations_Combinations_Formula_Sheet.pdf',
-    fileSizeBytes: 216059,
-    keywords: 'permutations combinations formula sheet, stars and bars, derangement, circular permutation, jee maths',
-    summary: 'Fundamental counting, circular & identical arrangements, stars-and-bars integral solutions, grouping/distribution, derangements, and exponent of prime in n!.',
-  },
-  {
-    id: 'mat-fs-math-11-06',
-    chapterId: 'chap-jee-math-07',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '06. Binomial Theorem — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '06_Binomial_Theorem_2540e835.pdf',
-    fileName: 'PREPSKM_Math11_06_Binomial_Theorem_Formula_Sheet.pdf',
-    fileSizeBytes: 246520,
-    keywords: 'binomial theorem formula sheet, binomial series sum, multinomial theorem, remainder tricks, jee maths',
-    summary: 'General & middle term, numerically greatest term, binomial coefficient summation identities, Vandermonde, multinomial expansion, and any-index series.',
-  },
-  {
-    id: 'mat-fs-math-11-07',
-    chapterId: 'chap-jee-math-09',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '07. Straight Lines & Pair of Lines — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '07_Straight_Lines_890014a3.pdf',
-    fileName: 'PREPSKM_Math11_07_Straight_Lines_Formula_Sheet.pdf',
-    fileSizeBytes: 239749,
-    keywords: 'straight lines formula sheet, triangle centres, foot of perpendicular, angle bisectors, jee maths',
-    summary: 'Triangle centres (centroid, incentre, circumcentre, orthocentre), all forms of line equations, foot/image formulas, angle bisectors, and family of lines.',
-  },
-  {
-    id: 'mat-fs-math-11-08',
-    chapterId: 'chap-jee-math-10',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '08. Circles & Family of Circles — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '08_Circles_05efef15.pdf',
-    fileName: 'PREPSKM_Math11_08_Circles_Formula_Sheet.pdf',
-    fileSizeBytes: 228821,
-    keywords: 'circles formula sheet, tangent normal, chord of contact, radical axis, orthogonality, jee maths',
-    summary: 'Standard/diametric circle forms, tangents & length of tangent, chord of contact, director circle, orthogonality condition, common tangents, and radical axis.',
-  },
-  {
-    id: 'mat-fs-math-11-09',
-    chapterId: 'chap-jee-math-11',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '09. Conic Sections (Parabola, Ellipse & Hyperbola) — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '09_Conic_Sections_9682a037.pdf',
-    fileName: 'PREPSKM_Math11_09_Conic_Sections_Formula_Sheet.pdf',
-    fileSizeBytes: 288055,
-    keywords: 'conic sections formula sheet, parabola ellipse hyperbola, focal chord, director circle, asymptotes, jee maths',
-    summary: 'Complete 4-page Conic Sections master comparison: Parabola, Ellipse & Hyperbola standard tables, parametric tangents/normals, focal chords & asymptotes.',
-  },
-  {
-    id: 'mat-fs-math-11-10',
-    chapterId: 'chap-jee-math-03',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '10. Trigonometry & Trigonometric Equations — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '10_Trigonometry_Equations_96217a9a.pdf',
-    fileName: 'PREPSKM_Math11_10_Trigonometry_Formula_Sheet.pdf',
-    fileSizeBytes: 247578,
-    keywords: 'trigonometry formula sheet, compound angles, trigonometric equations, sin cos series, jee maths',
-    summary: 'Compound/multiple/sub-multiple angle identities, product-to-sum formulas, conditional identities, sin/cos AP series sums, and general equation solutions.',
-  },
-  {
-    id: 'mat-fs-math-11-11',
-    chapterId: 'chap-jee-math-14',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 11',
-    trackLabel: 'JEE',
-    title: '11. Statistics & Probability Basics — Formula Sheet',
-    cohorts: M_11,
-    pdfFile: '11_Statistics_Probability_Basics_39c93b91.pdf',
-    fileName: 'PREPSKM_Math11_11_Statistics_Formula_Sheet.pdf',
-    fileSizeBytes: 246609,
-    keywords: 'statistics formula sheet, variance standard deviation, combined variance, mean deviation, jee maths',
-    summary: 'Mean, median, mode, mean deviation, variance & standard deviation shift/scaling properties, combined mean & variance, and basic probability axioms.',
-  },
-
-  // =========================================================================
-  // CLASS 12 MATHEMATICS (11 PDFs — JEE ONLY: 12th JEE & JEE Dropper)
-  // =========================================================================
-  {
-    id: 'mat-fs-math-12-master',
-    chapterId: 'chap-fs-math-12-master',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    isMaster: true,
-    title: 'Class 12 Mathematics — Complete Master Formula Sheet (All 10 Chapters)',
-    cohorts: M_12,
-    pdfFile: '00_Class_12_Maths_Master_efb6579d.pdf',
-    fileName: 'PREPSKM_Class_12_Maths_Master_Formula_Sheet.pdf',
-    fileSizeBytes: 1000048,
-    keywords: 'class 12 maths master formula sheet, calculus vectors 3d matrices probability formulas, jee maths',
-    summary: 'Complete 20-page Class 12 JEE Mathematics master formula book covering Matrices, ITF, Calculus (Limits, AOD, Integration, DE), Vectors, 3D Geometry & Probability.',
-    newChapter: {
-      name: '00. Class 12 Mathematics — Master Formula Sheet',
-      order: 0.5,
-      weightageMarks: 52,
-      difficulty: 'Moderate',
-    },
-  },
-  {
-    id: 'mat-fs-math-12-01',
-    chapterId: 'chap-jee-math-16',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '01. Matrices & Determinants — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '01_Matrices_Determinants_932b3184.pdf',
-    fileName: 'PREPSKM_Math12_01_Matrices_Determinants_Formula_Sheet.pdf',
-    fileSizeBytes: 225277,
-    keywords: 'matrices determinants formula sheet, adjoint inverse, cayley hamilton, cramer rule, jee maths',
-    summary: 'Special matrix types, adjoint & inverse properties, Cayley-Hamilton theorem, determinant factorizations, differentiation of determinants, and Cramer rule.',
-  },
-  {
-    id: 'mat-fs-math-12-02',
-    chapterId: 'chap-jee-math-15',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '02. Inverse Trigonometric Functions (ITF) — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '02_Inverse_Trigonometry_88fe332a.pdf',
-    fileName: 'PREPSKM_Math12_02_Inverse_Trigonometry_Formula_Sheet.pdf',
-    fileSizeBytes: 216343,
-    keywords: 'inverse trigonometry formula sheet, principal branch, arctan addition, itf graphs, jee maths',
-    summary: 'Principal domains & ranges, piecewise f⁻¹(f(x)) identities, negative-argument rules, complementary pairs, and tan⁻¹x ± tan⁻¹y conditional formulas.',
-  },
-  {
-    id: 'mat-fs-math-12-03',
-    chapterId: 'chap-jee-math-18',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '03. Limits, Continuity & Differentiability — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '03_Limits_Continuity_Differentiability_31ed3645.pdf',
-    fileName: 'PREPSKM_Math12_03_Limits_Continuity_Diff_Formula_Sheet.pdf',
-    fileSizeBytes: 214766,
-    keywords: 'limits continuity differentiability formula sheet, taylor series, lhopital, 1 power infinity, jee maths',
-    summary: 'Standard limits, 1^∞ exponential shortcut, Maclaurin/Taylor expansions, L\'Hôpital rule, Sandwich theorem, continuity classification, and LHD/RHD checks.',
-  },
-  {
-    id: 'mat-fs-math-12-04',
-    chapterId: 'chap-jee-math-20',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '04. Application of Derivatives (AOD) — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '04_Application_of_Derivatives_09c45023.pdf',
-    fileName: 'PREPSKM_Math12_04_Application_of_Derivatives_Formula_Sheet.pdf',
-    fileSizeBytes: 226047,
-    keywords: 'application of derivatives aod formula sheet, maxima minima, monotonicity, rolle lagrange mvt, jee maths',
-    summary: 'Tangent/normal & sub-tangent lengths, angle of intersection, monotonicity & concavity tests, maxima-minima criteria, Rolle & Lagrange MVT.',
-  },
-  {
-    id: 'mat-fs-math-12-05',
-    chapterId: 'chap-jee-math-21',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '05. Indefinite Integration — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '05_Indefinite_Integration_a4bb2cf7.pdf',
-    fileName: 'PREPSKM_Math12_05_Indefinite_Integration_Formula_Sheet.pdf',
-    fileSizeBytes: 218043,
-    keywords: 'indefinite integration formula sheet, standard integrals, by parts, partial fractions, jee maths',
-    summary: 'Complete table of standard antiderivatives, key trigonometric & algebraic substitutions, ILATE integration by parts, e^x[f(x)+f\'(x)], and rational forms.',
-  },
-  {
-    id: 'mat-fs-math-12-06',
-    chapterId: 'chap-jee-math-22',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '06. Definite Integration & Area Under Curves — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '06_Definite_Integration_Area_cfc0bb98.pdf',
-    fileName: 'PREPSKM_Math12_06_Definite_Integration_Area_Formula_Sheet.pdf',
-    fileSizeBytes: 214271,
-    keywords: 'definite integration area formula sheet, king property, newton leibniz, walli formula, jee maths',
-    summary: 'King & Queen properties, periodic integrals, Newton-Leibniz rule, Walli reduction formula, limit as a sum, and parabola/ellipse area shortcuts.',
-  },
-  {
-    id: 'mat-fs-math-12-07',
-    chapterId: 'chap-jee-math-24',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '07. Differential Equations — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '07_Differential_Equations_66b543ae.pdf',
-    fileName: 'PREPSKM_Math12_07_Differential_Equations_Formula_Sheet.pdf',
-    fileSizeBytes: 216598,
-    keywords: 'differential equations formula sheet, integrating factor, linear bernoulli, exact differentials, jee maths',
-    summary: 'Order & degree, variable separable, homogeneous & reducible DEs, linear DE integrating factor, Bernoulli equation, exact differentials, and orthogonal trajectories.',
-  },
-  {
-    id: 'mat-fs-math-12-08',
-    chapterId: 'chap-jee-math-25',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '08. Vector Algebra — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '08_Vector_Algebra_4b17d3ab.pdf',
-    fileName: 'PREPSKM_Math12_08_Vector_Algebra_Formula_Sheet.pdf',
-    fileSizeBytes: 226778,
-    keywords: 'vector algebra formula sheet, dot cross product, scalar triple product, vector triple product, jee maths',
-    summary: 'Section formula, dot & cross product identities, projection, area of triangle/parallelogram, scalar triple product (tetrahedron volume), and vector triple product.',
-  },
-  {
-    id: 'mat-fs-math-12-09',
-    chapterId: 'chap-jee-math-26',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '09. 3D Geometry (Lines & Planes) — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '09_3D_Geometry_f4cf1d06.pdf',
-    fileName: 'PREPSKM_Math12_09_3D_Geometry_Formula_Sheet.pdf',
-    fileSizeBytes: 224741,
-    keywords: '3d geometry formula sheet, shortest distance skew lines, foot of perpendicular, plane equation, jee maths',
-    summary: 'Direction cosines/ratios, Cartesian & vector lines, shortest distance between skew/parallel lines, foot & mirror image of a point, and plane equations.',
-  },
-  {
-    id: 'mat-fs-math-12-10',
-    chapterId: 'chap-jee-math-27',
-    subjectId: 'subj-mathematics',
-    subjectName: 'Mathematics',
-    classLevel: 'Class 12',
-    trackLabel: 'JEE',
-    title: '10. Probability, Bayes Theorem & Distributions — Formula Sheet',
-    cohorts: M_12,
-    pdfFile: '10_Probability_Bayes_Theorem_99a6d932.pdf',
-    fileName: 'PREPSKM_Math12_10_Probability_Bayes_Formula_Sheet.pdf',
-    fileSizeBytes: 234147,
-    keywords: 'probability formula sheet, bayes theorem, conditional probability, binomial distribution, jee maths',
-    summary: 'Addition/multiplication laws, conditional & independent events, total probability & Bayes theorem, random variable expectation/variance, and binomial distribution.',
-  },
-
-  // =========================================================================
   // CLASS 11 BIOLOGY (15 PDFs — NEET ONLY: 11th NEET & NEET Dropper)
   // =========================================================================
   {
@@ -1778,7 +1415,7 @@ const FORMULA_SPECS: FormulaSheetSpec[] = [
 
 /**
  * New chapters introduced by the PCMB Formula Sheets catalog:
- * - 8 Subject Master Formula Sheet chapters (Class 11 & 12 P/C/M/B)
+ * - 6 Subject Master Formula Sheet chapters (Class 11 & 12 P/C/B for NEET)
  * - 1 Experimental Physics chapter (Class 12 P)
  * - 24 Complete NEET Class 11 & Class 12 Biology chapters
  */
@@ -1796,9 +1433,8 @@ export const PCMB_FORMULA_CHAPTERS: ChapterRecord[] = FORMULA_SPECS.filter(
 }));
 
 /**
- * Map of existing chapterId -> required additional cohorts so shared Physics & Chemistry
- * chapters (originally JEE-only in JEE_CONCISE_CHAPTERS) also surface cleanly for NEET
- * students browsing their Formula Sheets (while keeping JEE Concise Notes strictly JEE-only).
+ * Map of existing chapterId -> required additional cohorts so shared Physics, Chemistry &
+ * Mathematics chapters surface cleanly across both JEE and NEET Formula Sheets.
  */
 export const PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS: Record<string, string[]> = (() => {
   const map: Record<string, Set<string>> = {};
@@ -1807,6 +1443,10 @@ export const PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS: Record<string, string[]> = 
     if (!map[spec.chapterId]) map[spec.chapterId] = new Set<string>();
     for (const c of spec.cohorts) map[spec.chapterId].add(c);
   }
+  for (const jeeSpec of JEE_FORMULA_SHEETS_CATALOG) {
+    if (!map[jeeSpec.chapterId]) map[jeeSpec.chapterId] = new Set<string>();
+    for (const c of jeeSpec.cohorts) map[jeeSpec.chapterId].add(c);
+  }
   const result: Record<string, string[]> = {};
   for (const [chapId, set] of Object.entries(map)) {
     result[chapId] = Array.from(set);
@@ -1814,13 +1454,7 @@ export const PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS: Record<string, string[]> = 
   return result;
 })();
 
-/**
- * All 99 PCMB Formula Sheet PDFs mapped strictly to:
- * - Physics & Chemistry (50 PDFs): JEE + NEET (respective 11th / 12th + JEE & NEET Droppers)
- * - Mathematics (23 PDFs): JEE ONLY (respective 11th / 12th + JEE Dropper)
- * - Biology (26 PDFs): NEET ONLY (respective 11th / 12th + NEET Dropper)
- */
-export const PCMB_FORMULA_MATERIALS: StudyMaterialRecord[] = FORMULA_SPECS.map((s) => {
+const NEET_FORMULA_MATERIALS: StudyMaterialRecord[] = FORMULA_SPECS.map((s) => {
   const cleanTitleForSlug = s.title.replace(/^\d+\.\s*/, '');
   const slug = generateCleanSlug(
     `${s.subjectName}-${s.classLevel}-${cleanTitleForSlug}-formula-sheet`
@@ -1842,9 +1476,19 @@ export const PCMB_FORMULA_MATERIALS: StudyMaterialRecord[] = FORMULA_SPECS.map((
     slug,
     seoSlug: slug,
     seoKeywords: s.keywords,
-    seoDescription: `Download free ${s.classLevel} ${s.trackLabel} ${s.subjectName} Formula Sheet PDF for ${cleanTitleForSlug} on PREPSKM.IN. ${s.summary}`,
+    seoDescription: `Download free ${s.classLevel} NEET ${s.subjectName} Formula Sheet PDF for ${cleanTitleForSlug} on PREPSKM.IN. ${s.summary}`,
     isPublished: true,
-    description: `${s.classLevel} ${s.trackLabel} Formula Sheet · ${s.summary}`,
+    description: `${s.classLevel} NEET Formula Sheet · ${s.summary}`,
     createdAtIso: s.isMaster ? '2026-11-22T02:00:00.000Z' : '2026-11-22T01:30:00.000Z',
   };
 });
+
+/**
+ * All 171 PCMB Formula Sheet PDFs mapped strictly to their exam tracks:
+ * - JEE (95 dedicated Master Formula Sheets): 32 Physics + 33 Chemistry + 30 Mathematics
+ * - NEET (76 Formula Sheets): 29 Physics + 21 Chemistry + 26 Biology
+ */
+export const PCMB_FORMULA_MATERIALS: StudyMaterialRecord[] = [
+  ...JEE_FORMULA_MATERIALS,
+  ...NEET_FORMULA_MATERIALS,
+];

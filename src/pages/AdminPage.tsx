@@ -27,8 +27,11 @@ import { SeoHead } from '../components/SeoHead';
 import { QuestionPaperBuilder } from '../components/admin/QuestionPaperBuilder';
 import { PdfQuestionExtractorPanel } from '../components/admin/PdfQuestionExtractorPanel';
 import { SupportInboxPanel } from '../components/admin/SupportInboxPanel';
+import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
+import { BulkAiPdfUploaderPanel } from '../components/admin/BulkAiPdfUploaderPanel';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
+import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../utils/cohortSync';
 import { createSeoSlug } from '../utils/weeklySchedule';
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { playClick, playSuccess } from '../utils/soundEffects';
@@ -69,12 +72,14 @@ import type {
 } from '../types';
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
+  { id: 'bulk-ai-upload', label: 'Bulk AI PDF Uploader', description: 'Upload 100+ PDFs with AI auto-sorting' },
+  { id: 'analytics', label: 'Rank & Weightage Analytics', description: 'Percentile, colleges & high-yield map' },
   { id: 'ai-extractor', label: 'AI PDF Question Extractor', description: '4-Stage PDF → DPP / CBT / Arena' },
   { id: 'support-inbox', label: 'Chat Support Inbox', description: 'Student requests & bug queue' },
   { id: 'classes', label: 'Classes & Sub-Classes', description: 'Class 9–12, Board, JEE, NEET' },
   { id: 'subjects', label: 'Subjects & Sections', description: 'Multi-subject & chapter scopes' },
   { id: 'chapters', label: 'Chapter Manager', description: 'Add, edit & tag chapters' },
-  { id: 'uploads', label: 'Materials & Videos', description: 'Instant PDF/Video + Thumbnails' },
+  { id: 'uploads', label: 'Materials & Videos', description: 'Instant PDF/Video + Dropper Sync' },
   { id: 'tests', label: 'CBT / DPP Builder', description: 'Syllabus, instructions & cropper' },
   { id: 'iq', label: 'IQ Score Settings', description: 'Pace thresholds & weights' },
 ];
@@ -94,11 +99,12 @@ export default function AdminPage() {
     chapters,
     materials,
     lectures,
+    attempts,
     iqConfig,
     isUsingStarterCatalog,
   } = usePlatformData();
 
-  const [activeTab, setActiveTab] = useState('ai-extractor');
+  const [activeTab, setActiveTab] = useState('bulk-ai-upload');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [syncingJee, setSyncingJee] = useState(false);
@@ -223,7 +229,9 @@ export default function AdminPage() {
     );
   }
 
-  if (!isAdmin) {
+  const hasAuthorizedAdminGmail = isAdmin && isAuthorizedAdminEmail(firebaseUser?.email);
+
+  if (!hasAuthorizedAdminGmail) {
     return (
       <PageLayout>
         <SeoHead
@@ -770,6 +778,12 @@ export default function AdminPage() {
         `Download free ${matTitle.trim()} (${matSectionName}) for ${resolvedChapName || resolvedSubName} on Prepskm.`
       ).slice(0, 300);
 
+      const targetChapter = chapters.find((c) => c.id === targetChapId);
+      const syncResult = expandWithDropperMirror(
+        matCohorts.length > 0 ? matCohorts : allCohortIds,
+        targetChapter?.cohorts
+      );
+
       await saveMaterial(
         {
           id: editingMaterialId ?? makeSafeDocId('mat'),
@@ -783,7 +797,7 @@ export default function AdminPage() {
           sectionName: matSectionName,
           resourceType: matSectionName,
           mediaType: matMediaType,
-          cohorts: matCohorts.length > 0 ? matCohorts : allCohortIds,
+          cohorts: syncResult.cohorts,
           fileUrl: finalFileUrl,
           thumbnailUrl: finalThumbUrl || undefined,
           storagePath,
@@ -800,11 +814,15 @@ export default function AdminPage() {
       );
 
       playSuccess();
+      const mirrorNote =
+        syncResult.mirroredLabels.length > 0
+          ? ` Auto-mirrored to ${syncResult.mirroredLabels.join(', ')}.`
+          : '';
       setFeedback({
         type: 'ok',
         text: editingMaterialId
-          ? `Updated "${matTitle.trim()}" instantly!`
-          : `Published "${matTitle.trim()}" instantly inside ${matSectionName}!`,
+          ? `Updated "${matTitle.trim()}" instantly!${mirrorNote}`
+          : `Published "${matTitle.trim()}" instantly inside ${matSectionName}!${mirrorNote}`,
       });
       resetMaterialForm();
     } catch (err) {
@@ -2168,6 +2186,20 @@ export default function AdminPage() {
                   </div>
                 </ReusableCard>
               </div>
+            )}
+
+            {/* WORKSPACE BULK-AI: 100+ PDF AI AUTO-CLASSIFIER & BULK UPLOADER */}
+            {activeTab === 'bulk-ai-upload' && (
+              <BulkAiPdfUploaderPanel subjects={subjects} chapters={chapters} />
+            )}
+
+            {/* WORKSPACE 0: RANK PREDICTOR & CHAPTER WEIGHTAGE ANALYTICS */}
+            {activeTab === 'analytics' && (
+              <AdminAnalyticsPanel
+                chapters={chapters}
+                materials={materials}
+                attempts={attempts}
+              />
             )}
 
             {/* WORKSPACE AI-1: PDF-TO-QUESTION AI EXTRACTOR */}

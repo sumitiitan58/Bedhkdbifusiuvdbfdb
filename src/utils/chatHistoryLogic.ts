@@ -13,12 +13,29 @@ export interface ChatDiagramAsset {
   concepts: string[];
 }
 
+export interface ChatVisionSolution {
+  subject: string;
+  chapter: string;
+  topic: string;
+  difficulty: string;
+  extractedQuestion: string;
+  diagramDescription?: string;
+  givenData: string[];
+  formulasUsed: string[];
+  steps: string[];
+  finalAnswer: string;
+  examTipHinglish: string;
+  commonMistake: string;
+}
+
 export interface ChatMessageItem {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   createdAtIso: string;
   diagram?: ChatDiagramAsset;
+  imagePreviewUrl?: string;
+  visionSolution?: ChatVisionSolution;
   mode?: ChatModeId;
   provider?: string;
 }

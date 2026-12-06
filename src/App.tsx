@@ -86,6 +86,7 @@ export default function App() {
                           <Route path="/preps-ai" element={<PrepsAiPage />} />
                           <Route path="/mentors" element={<MentorsPage />} />
                           <Route path="/profile" element={<ProfilePage />} />
+                          <Route path="/settings" element={<Navigate to="/profile?tab=settings" replace />} />
                           <Route path="/about" element={<AboutPage />} />
                           <Route path="/tukka-lab" element={<TukkaLabPage />} />
                           <Route path="/social" element={<SocialSquadsPage />} />

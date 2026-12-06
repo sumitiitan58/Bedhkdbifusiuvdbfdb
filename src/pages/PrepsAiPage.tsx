@@ -4,11 +4,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
+  Camera,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   HelpCircle,
   Image as ImageIcon,
+  ImagePlus,
   LifeBuoy,
   Loader2,
   Menu,
@@ -28,13 +30,19 @@ import {
   TutorWorkspaceStudio,
   type TutorStudioMode,
 } from '../components/ai/TutorWorkspaceStudio';
+import { VisionSolutionCard } from '../components/ai/VisionSolutionCard';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { usePrepskm2 } from '../context/Prepskm2Context';
 import {
   requestEducationalDiagram,
   requestPrepsAiChat,
+  requestPrepsAiImageAnalysis,
 } from '../services/geminiClient';
+import {
+  compressImageForVision,
+  type CompressedVisionImage,
+} from '../utils/visionImageCompress';
 import {
   loadChatThreads,
   saveChatThreads,
@@ -315,10 +323,32 @@ export default function PrepsAiPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [attachedImage, setAttachedImage] = useState<CompressedVisionImage | null>(null);
+  const [compressingImage, setCompressingImage] = useState(false);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSelectImageFile = useCallback(async (file: File | null) => {
+    if (!file) return;
+    setError('');
+    setCompressingImage(true);
+    try {
+      const compressed = await compressImageForVision(file);
+      setAttachedImage(compressed);
+      playClick();
+      inputRef.current?.focus();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not process the selected image. Try another photo.'
+      );
+    } finally {
+      setCompressingImage(false);
+    }
+  }, []);
 
   // Reload user-scoped chat threads on login/logout
   useEffect(() => {
@@ -468,19 +498,24 @@ export default function PrepsAiPage() {
   const handleSend = useCallback(
     async (overrideText?: string, forceDiagram?: boolean) => {
       const text = (overrideText ?? input).trim();
-      if (!text || loading) return;
+      const imagePayload = overrideText ? null : attachedImage;
+      if ((!text && !imagePayload) || loading) return;
 
       playClick();
       setError('');
       setInput('');
+      if (imagePayload) setAttachedImage(null);
       setLoading(true);
 
       const currentThreadId = activeThread.id;
+      const userPromptText =
+        text || 'Analyze this uploaded image, extract the question/data, and solve step-by-step.';
       const userMsg: ChatMessageItem = {
         id: `msg-u-${Date.now()}`,
         role: 'user',
-        text,
+        text: userPromptText,
         createdAtIso: new Date().toISOString(),
+        imagePreviewUrl: imagePayload?.previewDataUrl,
         mode: activeMode,
       };
 
@@ -496,6 +531,47 @@ export default function PrepsAiPage() {
           )
         )
       );
+
+      // Multi-Modal Vision Extraction & Step-by-Step Analysis Pipeline
+      if (imagePayload) {
+        try {
+          const visionRes = await requestPrepsAiImageAnalysis({
+            imageBase64: imagePayload.base64,
+            mimeType: imagePayload.mimeType,
+            message: userPromptText,
+            examTrack: cohortLabel,
+          });
+          const sol = visionRes.solution;
+          const summaryReply = `Visual extraction complete for **${sol.subject} — ${sol.chapter}**. Review the extracted data, formulas, and step-by-step resolution below.`;
+          const assistantMsg: ChatMessageItem = {
+            id: `msg-a-${Date.now()}`,
+            role: 'assistant',
+            text: summaryReply,
+            createdAtIso: new Date().toISOString(),
+            visionSolution: sol,
+            mode: activeMode,
+            provider: visionRes.provider,
+          };
+          setThreads((prev) =>
+            sortThreadsByRecent(
+              prev.map((t) =>
+                t.id === currentThreadId ? appendMessageToThread(t, assistantMsg) : t
+              )
+            )
+          );
+          playAiSparkle();
+        } catch (err) {
+          setAttachedImage(imagePayload);
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Unable to analyze this image right now. Please retry.';
+          setError(message);
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
 
       const wantsDiagram = shouldGenerateDiagram(text, Boolean(forceDiagram ?? diagramMode));
       setLastSubmittedPrompt({ text, wantsDiagram });
@@ -582,7 +658,7 @@ export default function PrepsAiPage() {
         setLoading(false);
       }
     },
-    [activeMode, activeThread.id, activeThread.messages, cohortLabel, diagramMode, input, loading, studentContext]
+    [activeMode, activeThread.id, activeThread.messages, attachedImage, cohortLabel, diagramMode, input, loading, studentContext]
   );
 
   // Pick up route prompt if navigated from another page
@@ -848,10 +924,32 @@ export default function PrepsAiPage() {
                         Hello, {studentName.split(' ')[0]}
                       </h1>
                       <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 mt-1.5 max-w-xl">
-                        Ask any JEE, NEET, or Board concept doubt, request a labeled scientific diagram, or plan your next study sprint.
+                        Ask any JEE, NEET, or Board concept doubt, upload a photo of a handwritten numerical or NCERT diagram for visual extraction, or request a labeled diagram.
                       </p>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-4 sm:mt-7">
+                      {/* Multimodal Photo Upload Quick Actions */}
+                      <div className="flex flex-wrap items-center gap-2.5 mt-4">
+                        <button
+                          type="button"
+                          data-testid="starter-camera-upload-btn"
+                          onClick={() => cameraInputRef.current?.click()}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4" />
+                          Snap Question Photo
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="starter-gallery-upload-btn"
+                          onClick={() => galleryInputRef.current?.click()}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-500 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                        >
+                          <ImagePlus className="w-4 h-4 text-blue-500" />
+                          Upload Image / Diagram
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-4 sm:mt-6">
                         {STARTER_PROMPTS.map((item) => (
                           <button
                             key={item.title}
@@ -896,7 +994,22 @@ export default function PrepsAiPage() {
                                 : 'bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100'
                             }`}
                           >
+                            {msg.imagePreviewUrl && (
+                              <div className="mb-2.5 rounded-xl overflow-hidden border border-white/20 bg-slate-950/60">
+                                <img
+                                  src={msg.imagePreviewUrl}
+                                  alt="Uploaded question for visual analysis"
+                                  className="max-h-64 w-auto object-contain mx-auto"
+                                />
+                              </div>
+                            )}
+
                             <div className="whitespace-pre-wrap">{msg.text}</div>
+
+                            {/* Structured Multimodal Visual Extraction & Step-by-Step Solution */}
+                            {msg.visionSolution && (
+                              <VisionSolutionCard solution={msg.visionSolution} />
+                            )}
 
                             {/* Inline Generated Educational Diagram */}
                             {msg.diagram && (
@@ -1007,9 +1120,72 @@ export default function PrepsAiPage() {
                 </div>
               </div>
 
-              {/* Minimalist Bottom Composer with Compact Gemini-Style Dot Menu */}
+              {/* Minimalist Bottom Composer with Multimodal Camera/Gallery Upload & Dot Menu */}
               <div className="shrink-0 px-4 sm:px-6 pb-4 pt-2 bg-white dark:bg-[#0B0F19]">
                 <div className="max-w-3xl mx-auto">
+                  {/* Hidden Camera & Gallery File Inputs */}
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      e.target.value = '';
+                      void handleSelectImageFile(picked);
+                    }}
+                  />
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      e.target.value = '';
+                      void handleSelectImageFile(picked);
+                    }}
+                  />
+
+                  {attachedImage && (
+                    <div
+                      data-testid="attached-image-preview"
+                      className="mb-2 flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={attachedImage.previewDataUrl}
+                          alt="Selected question preview"
+                          className="w-11 h-11 rounded-lg object-cover border border-blue-400/40 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-blue-900 dark:text-blue-200 truncate">
+                            Image attached for Visual Extraction &amp; Step-by-Step Solve
+                          </p>
+                          <p className="text-[11px] text-blue-700/80 dark:text-blue-300/80">
+                            Compressed to {attachedImage.sizeKb} KB ({attachedImage.mimeType.replace('image/', '').toUpperCase()}) · Tap Send to solve
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Remove attached image"
+                        onClick={() => setAttachedImage(null)}
+                        className="p-1.5 rounded-lg text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900 cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {compressingImage && (
+                    <div className="mb-2 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" />
+                      Optimizing image for visual analysis...
+                    </div>
+                  )}
+
                   {diagramMode && (
                     <div className="mb-2 flex items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300">
                       <span className="inline-flex items-center gap-1.5 font-medium">
@@ -1113,16 +1289,54 @@ export default function PrepsAiPage() {
                       )}
                     </div>
 
+                    <button
+                      type="button"
+                      data-testid="preps-ai-camera-btn"
+                      onClick={() => cameraInputRef.current?.click()}
+                      disabled={loading || compressingImage}
+                      title="Capture question with camera"
+                      aria-label="Capture question photo with camera"
+                      className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-blue-500 transition cursor-pointer shrink-0"
+                    >
+                      <Camera className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="preps-ai-gallery-btn"
+                      onClick={() => galleryInputRef.current?.click()}
+                      disabled={loading || compressingImage}
+                      title="Upload image from gallery"
+                      aria-label="Upload question image from gallery"
+                      className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-blue-500 transition cursor-pointer shrink-0"
+                    >
+                      <ImagePlus className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+
                     <input
                       ref={inputRef}
                       data-testid="preps-ai-input"
                       type="text"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
+                      onPaste={(e) => {
+                        const imgItem = Array.from(e.clipboardData?.items ?? []).find((it) =>
+                          it.type.startsWith('image/')
+                        );
+                        if (imgItem) {
+                          const file = imgItem.getAsFile();
+                          if (file) {
+                            e.preventDefault();
+                            void handleSelectImageFile(file);
+                          }
+                        }
+                      }}
                       placeholder={
-                        diagramMode
-                          ? 'Describe the diagram to draw (e.g. FBD, Benzene mechanism, Cell)...'
-                          : 'Ask Preps AI a question, doubt, or diagram...'
+                        attachedImage
+                          ? 'Optional note (or press Send to extract & solve image)...'
+                          : diagramMode
+                            ? 'Describe the diagram to draw (e.g. FBD, Benzene mechanism, Cell)...'
+                            : 'Ask Preps AI, paste an image, or upload a question photo...'
                       }
                       className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none py-1.5"
                     />
@@ -1130,7 +1344,7 @@ export default function PrepsAiPage() {
                     <button
                       type="submit"
                       data-testid="preps-ai-send-btn"
-                      disabled={loading || !input.trim()}
+                      disabled={loading || compressingImage || (!input.trim() && !attachedImage)}
                       className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white transition cursor-pointer shrink-0"
                       aria-label="Send message"
                     >

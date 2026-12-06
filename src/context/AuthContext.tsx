@@ -69,6 +69,7 @@ export interface AuthContextValue {
   authReady: boolean;
   isGuest: boolean;
   isAdmin: boolean;
+  hasAdminClaim: boolean;
   hasCompletedOnboarding: boolean;
   onboardingModalOpen: boolean;
   openOnboardingModal: () => void;
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [hasAdminClaim, setHasAdminClaim] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [migrationNotice, setMigrationNotice] = useState<string | null>(null);
 
@@ -132,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         setProfile(localGuest);
         setIsAdmin(false);
+        setHasAdminClaim(false);
         setAuthReady(true);
         return;
       }
@@ -342,6 +345,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authReady,
       isGuest: !firebaseUser,
       isAdmin,
+      hasAdminClaim,
       hasCompletedOnboarding,
       onboardingModalOpen,
       openOnboardingModal: () => setOnboardingModalOpen(true),
@@ -362,6 +366,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cohortId,
       authReady,
       isAdmin,
+      hasAdminClaim,
       hasCompletedOnboarding,
       onboardingModalOpen,
       selectCohort,

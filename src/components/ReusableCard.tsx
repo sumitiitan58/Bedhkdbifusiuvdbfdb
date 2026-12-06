@@ -22,9 +22,9 @@ export function ReusableCard({
 }: ReusableCardProps) {
   return (
     <div
-      className={`bg-white/76 dark:bg-[#0D1324]/70 backdrop-blur-xl border border-white/80 dark:border-[#00B4FF]/20 shadow-[0_10px_30px_-14px_rgba(14,35,78,0.12),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_14px_34px_-16px_rgba(0,0,0,0.65)] rounded-2xl transition-all duration-200 ${
+      className={`ui-theme-card backdrop-blur-xl border shadow-[0_10px_28px_-16px_rgba(14,35,78,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_14px_34px_-16px_rgba(0,0,0,0.65)] transition-all duration-200 ${
         interactive
-          ? 'hover:border-sky-300/90 dark:hover:border-[#00B4FF]/45 hover:bg-white/88 dark:hover:bg-[#101830]/80 hover:shadow-[0_16px_38px_-14px_rgba(0,180,255,0.22)] hover:-translate-y-0.5'
+          ? 'ui-theme-card-interactive hover:shadow-[0_16px_38px_-14px_rgba(37,99,235,0.18)] hover:-translate-y-0.5'
           : ''
       } ${PADDING_CLASSES[padding]} ${className}`}
     >

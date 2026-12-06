@@ -28,16 +28,304 @@
 }
 
 @layer base {
+  :root {
+    --ui-font-display: "Kalam", "Caveat", cursive, system-ui, sans-serif;
+    --ui-font-sans: "Patrick Hand", "Kalam", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --ui-canvas: #F8FAFC;
+    --ui-surface: #FFFFFF;
+    --ui-surface-elevated: #F1F5F9;
+    --ui-nav-bg: rgba(255, 255, 255, 0.90);
+    --ui-sidebar-bg: rgba(248, 250, 252, 0.96);
+    --ui-footer-bg: rgba(248, 250, 252, 0.96);
+    --ui-card-bg: rgba(255, 255, 255, 0.92);
+    --ui-card-hover-bg: #FFFFFF;
+    --ui-border: rgba(15, 23, 42, 0.12);
+    --ui-border-strong: rgba(37, 99, 235, 0.32);
+    --ui-text: #0F172A;
+    --ui-text-muted: #475569;
+    --ui-accent: #2563EB;
+    --ui-accent-soft: rgba(37, 99, 235, 0.12);
+    --ui-accent-2: #FF7A00;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px);
+    --ui-canvas-size: 28px 28px;
+  }
+
+  /* 1. Dark Blue Grid (Classic Prepskm Default) */
+  html.dark,
+  html[data-ui-style="dark-blue-grid"] {
+    --ui-font-display: "Kalam", "Caveat", cursive, system-ui, sans-serif;
+    --ui-font-sans: "Patrick Hand", "Kalam", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --ui-canvas: #060A14;
+    --ui-surface: #0B1120;
+    --ui-surface-elevated: #0E1A30;
+    --ui-nav-bg: rgba(6, 10, 20, 0.88);
+    --ui-sidebar-bg: rgba(6, 10, 20, 0.95);
+    --ui-footer-bg: rgba(6, 10, 20, 0.92);
+    --ui-card-bg: rgba(13, 19, 36, 0.78);
+    --ui-card-hover-bg: rgba(16, 24, 48, 0.86);
+    --ui-border: rgba(148, 163, 184, 0.16);
+    --ui-border-strong: rgba(0, 212, 255, 0.36);
+    --ui-text: #F8FAFC;
+    --ui-text-muted: #94A3B8;
+    --ui-accent: #00D4FF;
+    --ui-accent-soft: rgba(0, 212, 255, 0.14);
+    --ui-accent-2: #FF7A00;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 14% 12%, rgba(37, 99, 235, 0.16), transparent 40%),
+      radial-gradient(circle at 86% 16%, rgba(0, 212, 255, 0.09), transparent 42%),
+      radial-gradient(circle at 52% 86%, rgba(29, 78, 216, 0.12), transparent 46%),
+      linear-gradient(rgba(56, 189, 248, 0.065) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 189, 248, 0.065) 1px, transparent 1px);
+    --ui-canvas-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  }
+
+  /* 2. Crisp Daylight (Light) */
+  html[data-ui-style="clean-daylight"] {
+    --ui-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-canvas: #F8FAFC;
+    --ui-surface: #FFFFFF;
+    --ui-surface-elevated: #EFF6FF;
+    --ui-nav-bg: rgba(255, 255, 255, 0.92);
+    --ui-sidebar-bg: rgba(248, 250, 252, 0.96);
+    --ui-footer-bg: rgba(241, 245, 249, 0.95);
+    --ui-card-bg: rgba(255, 255, 255, 0.96);
+    --ui-card-hover-bg: #FFFFFF;
+    --ui-border: rgba(15, 23, 42, 0.11);
+    --ui-border-strong: rgba(37, 99, 235, 0.38);
+    --ui-text: #0F172A;
+    --ui-text-muted: #475569;
+    --ui-accent: #2563EB;
+    --ui-accent-soft: rgba(37, 99, 235, 0.1);
+    --ui-accent-2: #F97316;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.06), transparent 40%),
+      radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+    --ui-canvas-size: 100% 100%, 26px 26px;
+  }
+
+  /* 3. Sepia Notebook (Eye-Care Parchment) */
+  html[data-theme-mode="sepia"],
+  html[data-ui-style="warm-sepia-paper"] {
+    --ui-font-display: "Kalam", "Plus Jakarta Sans", cursive, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #FBF5E6;
+    --ui-surface: #F6EEDB;
+    --ui-surface-elevated: #EFE3C6;
+    --ui-nav-bg: rgba(251, 245, 230, 0.94);
+    --ui-sidebar-bg: rgba(244, 235, 214, 0.96);
+    --ui-footer-bg: rgba(242, 231, 208, 0.95);
+    --ui-card-bg: rgba(246, 238, 219, 0.96);
+    --ui-card-hover-bg: #FBF5E6;
+    --ui-border: rgba(120, 88, 45, 0.22);
+    --ui-border-strong: rgba(180, 83, 9, 0.42);
+    --ui-text: #2C2218;
+    --ui-text-muted: #6B5844;
+    --ui-accent: #B45309;
+    --ui-accent-soft: rgba(180, 83, 9, 0.12);
+    --ui-accent-2: #D97706;
+    --ui-card-radius: 0.9rem;
+    --ui-canvas-pattern:
+      linear-gradient(rgba(161, 128, 82, 0.12) 1px, transparent 1px);
+    --ui-canvas-size: 100% 30px;
+  }
+
+  /* 4. Midnight AMOLED Black */
+  html[data-ui-style="midnight-oled"] {
+    --ui-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #020308;
+    --ui-surface: #090C14;
+    --ui-surface-elevated: #111626;
+    --ui-nav-bg: rgba(2, 3, 8, 0.92);
+    --ui-sidebar-bg: rgba(5, 7, 13, 0.98);
+    --ui-footer-bg: rgba(4, 6, 11, 0.96);
+    --ui-card-bg: rgba(11, 14, 23, 0.92);
+    --ui-card-hover-bg: rgba(17, 22, 38, 0.95);
+    --ui-border: rgba(148, 163, 184, 0.14);
+    --ui-border-strong: rgba(56, 189, 248, 0.42);
+    --ui-text: #F8FAFC;
+    --ui-text-muted: #94A3B8;
+    --ui-accent: #38BDF8;
+    --ui-accent-soft: rgba(56, 189, 248, 0.14);
+    --ui-accent-2: #818CF8;
+    --ui-card-radius: 0.9rem;
+    --ui-canvas-pattern: none;
+    --ui-canvas-size: auto;
+  }
+
+  /* 5. Emerald Bio Lab (Dark) */
+  html[data-ui-style="emerald-bio-lab"] {
+    --ui-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #041416;
+    --ui-surface: #082024;
+    --ui-surface-elevated: #0D2D32;
+    --ui-nav-bg: rgba(4, 20, 22, 0.90);
+    --ui-sidebar-bg: rgba(5, 24, 27, 0.96);
+    --ui-footer-bg: rgba(4, 20, 22, 0.95);
+    --ui-card-bg: rgba(9, 34, 38, 0.84);
+    --ui-card-hover-bg: rgba(13, 45, 50, 0.92);
+    --ui-border: rgba(16, 185, 129, 0.22);
+    --ui-border-strong: rgba(20, 184, 166, 0.48);
+    --ui-text: #ECFDF5;
+    --ui-text-muted: #94B8B4;
+    --ui-accent: #10B981;
+    --ui-accent-soft: rgba(16, 185, 129, 0.15);
+    --ui-accent-2: #14B8A6;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.17), transparent 42%),
+      radial-gradient(circle at 84% 18%, rgba(20, 184, 166, 0.12), transparent 44%),
+      radial-gradient(rgba(52, 211, 153, 0.12) 1px, transparent 1px);
+    --ui-canvas-size: 100% 100%, 100% 100%, 28px 28px;
+  }
+
+  /* 6. Royal Indigo Studio (Dark) */
+  html[data-ui-style="royal-amethyst"] {
+    --ui-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #09081A;
+    --ui-surface: #12102B;
+    --ui-surface-elevated: #1A1740;
+    --ui-nav-bg: rgba(9, 8, 26, 0.90);
+    --ui-sidebar-bg: rgba(12, 10, 33, 0.96);
+    --ui-footer-bg: rgba(9, 8, 26, 0.95);
+    --ui-card-bg: rgba(19, 17, 46, 0.84);
+    --ui-card-hover-bg: rgba(26, 23, 64, 0.92);
+    --ui-border: rgba(139, 92, 246, 0.24);
+    --ui-border-strong: rgba(167, 139, 250, 0.50);
+    --ui-text: #F5F3FF;
+    --ui-text-muted: #A5A3C6;
+    --ui-accent: #8B5CF6;
+    --ui-accent-soft: rgba(139, 92, 246, 0.18);
+    --ui-accent-2: #22D3EE;
+    --ui-card-radius: 1.1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 16% 14%, rgba(139, 92, 246, 0.18), transparent 42%),
+      radial-gradient(circle at 84% 20%, rgba(34, 211, 238, 0.11), transparent 42%),
+      radial-gradient(rgba(167, 139, 250, 0.11) 1px, transparent 1px);
+    --ui-canvas-size: 100% 100%, 100% 100%, 30px 30px;
+  }
+
+  /* 7. Sunset Amber Desk (Warm Dark) */
+  html[data-ui-style="sunset-amber-focus"] {
+    --ui-font-display: "Kalam", "Plus Jakarta Sans", cursive, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #130D0A;
+    --ui-surface: #1F1612;
+    --ui-surface-elevated: #2B1F19;
+    --ui-nav-bg: rgba(19, 13, 10, 0.92);
+    --ui-sidebar-bg: rgba(23, 16, 12, 0.97);
+    --ui-footer-bg: rgba(19, 13, 10, 0.96);
+    --ui-card-bg: rgba(31, 22, 18, 0.88);
+    --ui-card-hover-bg: rgba(43, 31, 25, 0.94);
+    --ui-border: rgba(249, 115, 22, 0.22);
+    --ui-border-strong: rgba(251, 146, 60, 0.48);
+    --ui-text: #FFF7ED;
+    --ui-text-muted: #C2A898;
+    --ui-accent: #F97316;
+    --ui-accent-soft: rgba(249, 115, 22, 0.16);
+    --ui-accent-2: #F59E0B;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 18% 12%, rgba(249, 115, 22, 0.16), transparent 42%),
+      radial-gradient(circle at 82% 82%, rgba(245, 158, 11, 0.10), transparent 44%);
+    --ui-canvas-size: 100% 100%, 100% 100%;
+  }
+
+  /* 8. Mint Botanical Light */
+  html[data-ui-style="mint-meadow-light"] {
+    --ui-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #F1FAF6;
+    --ui-surface: #FFFFFF;
+    --ui-surface-elevated: #E3F5EC;
+    --ui-nav-bg: rgba(241, 250, 246, 0.92);
+    --ui-sidebar-bg: rgba(230, 245, 238, 0.96);
+    --ui-footer-bg: rgba(230, 245, 238, 0.95);
+    --ui-card-bg: rgba(255, 255, 255, 0.95);
+    --ui-card-hover-bg: #FFFFFF;
+    --ui-border: rgba(5, 150, 105, 0.18);
+    --ui-border-strong: rgba(5, 150, 105, 0.42);
+    --ui-text: #0F2922;
+    --ui-text-muted: #3F6358;
+    --ui-accent: #059669;
+    --ui-accent-soft: rgba(5, 150, 105, 0.12);
+    --ui-accent-2: #0D9488;
+    --ui-card-radius: 1rem;
+    --ui-canvas-pattern:
+      radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.08), transparent 42%),
+      radial-gradient(rgba(5, 150, 105, 0.12) 1px, transparent 1px);
+    --ui-canvas-size: 100% 100%, 28px 28px;
+  }
+
+  /* 9. Nordic Minimal Light */
+  html[data-ui-style="nordic-slate-light"] {
+    --ui-font-display: "DM Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #EEF2F7;
+    --ui-surface: #FFFFFF;
+    --ui-surface-elevated: #E4EAF2;
+    --ui-nav-bg: rgba(238, 242, 247, 0.94);
+    --ui-sidebar-bg: rgba(228, 234, 242, 0.96);
+    --ui-footer-bg: rgba(228, 234, 242, 0.95);
+    --ui-card-bg: #FFFFFF;
+    --ui-card-hover-bg: #FFFFFF;
+    --ui-border: rgba(15, 23, 42, 0.12);
+    --ui-border-strong: rgba(29, 78, 216, 0.38);
+    --ui-text: #0F172A;
+    --ui-text-muted: #475569;
+    --ui-accent: #1D4ED8;
+    --ui-accent-soft: rgba(29, 78, 216, 0.10);
+    --ui-accent-2: #0284C7;
+    --ui-card-radius: 0.75rem;
+    --ui-canvas-pattern: none;
+    --ui-canvas-size: auto;
+  }
+
+  /* 10. Graph Paper Terminal (Technical Dark) */
+  html[data-ui-style="cyber-mono-terminal"] {
+    --ui-font-display: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
+    --ui-font-sans: "DM Sans", system-ui, sans-serif;
+    --ui-canvas: #070B0E;
+    --ui-surface: #0D1419;
+    --ui-surface-elevated: #121E26;
+    --ui-nav-bg: rgba(7, 11, 14, 0.92);
+    --ui-sidebar-bg: rgba(10, 16, 20, 0.97);
+    --ui-footer-bg: rgba(7, 11, 14, 0.96);
+    --ui-card-bg: rgba(15, 23, 29, 0.90);
+    --ui-card-hover-bg: rgba(20, 32, 40, 0.95);
+    --ui-border: rgba(6, 182, 212, 0.24);
+    --ui-border-strong: rgba(132, 204, 22, 0.50);
+    --ui-text: #E2F1F5;
+    --ui-text-muted: #8CA6B0;
+    --ui-accent: #06B6D4;
+    --ui-accent-soft: rgba(6, 182, 212, 0.15);
+    --ui-accent-2: #84CC16;
+    --ui-card-radius: 0.65rem;
+    --ui-canvas-pattern:
+      linear-gradient(rgba(6, 182, 212, 0.085) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(6, 182, 212, 0.085) 1px, transparent 1px);
+    --ui-canvas-size: 24px 24px, 24px 24px;
+  }
+
   html {
-    font-family: var(--font-sans);
+    font-family: var(--ui-font-sans);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #060A14;
+    background-color: var(--ui-canvas);
+    color: var(--ui-text);
+    font-size: 16px;
   }
 
   h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+    font-family: var(--ui-font-display);
     font-weight: 700;
     letter-spacing: -0.01em;
   }
@@ -47,17 +335,17 @@
   }
 
   body {
-    background-color: #060A14;
-    background-image:
-      radial-gradient(circle at 14% 12%, rgba(37, 99, 235, 0.14), transparent 38%),
-      radial-gradient(circle at 86% 16%, rgba(0, 212, 255, 0.10), transparent 40%),
-      radial-gradient(circle at 52% 84%, rgba(255, 122, 0, 0.08), transparent 44%),
-      linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    background-color: var(--ui-canvas);
+    background-image: var(--ui-canvas-pattern);
+    background-size: var(--ui-canvas-size);
     background-attachment: fixed;
-    color: #F8FAFC;
+    color: var(--ui-text);
     min-height: 100vh;
+    transition: background-color 220ms ease, color 180ms ease;
+  }
+
+  html[data-lite-mode="1"] body {
+    background-image: none;
   }
 
   button:not(:disabled),
@@ -69,94 +357,139 @@
   }
 
   :focus-visible {
-    outline: 2px solid #00D4FF;
+    outline: 2px solid var(--ui-accent);
     outline-offset: 2px;
   }
 }
 
-/* Deep Obsidian Technical Grid + Airy Radial Glows */
-.preps-obsidian-grid {
-  background-color: #060A14;
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-  background-size: 40px 40px;
+/* Dynamic Typography driven by the active UI Style (overrides Tailwind v4 @layer utilities) */
+.font-display {
+  font-family: var(--ui-font-display);
 }
 
-.preps-hero-gradient,
-.dark .preps-hero-gradient {
-  background-color: #060A14;
-  background-image:
-    radial-gradient(circle at 12% 20%, rgba(255, 122, 0, 0.11), transparent 42%),
-    radial-gradient(circle at 82% 26%, rgba(0, 212, 255, 0.15), transparent 46%),
-    radial-gradient(circle at 50% 90%, rgba(37, 99, 235, 0.12), transparent 48%),
-    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+.font-sans {
+  font-family: var(--ui-font-sans);
+}
+
+/* Adaptive Global Canvas driven by the active UI Style */
+.preps-obsidian-grid {
+  background-color: var(--ui-canvas);
+  background-image: var(--ui-canvas-pattern);
+  background-size: var(--ui-canvas-size);
+  background-attachment: fixed;
+  color: var(--ui-text);
+}
+
+html[data-lite-mode="1"] .preps-obsidian-grid {
+  background-image: none;
+}
+
+.preps-hero-gradient {
+  background-color: var(--ui-canvas);
+  background-image: var(--ui-canvas-pattern);
+  background-size: var(--ui-canvas-size);
 }
 
 .preps-featured-glow {
-  box-shadow: 0 0 0 1px rgba(255, 122, 0, 0.45), 0 14px 36px -10px rgba(255, 122, 0, 0.18);
+  box-shadow: 0 0 0 1px var(--ui-border-strong), 0 12px 30px -10px var(--ui-accent-soft);
 }
 
-/* Glassmorphic Deep Navy Surface Cards */
+/* Semantic Shell Surfaces */
+.ui-shell-navbar {
+  background-color: var(--ui-nav-bg);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-shell-sidebar {
+  background-color: var(--ui-sidebar-bg);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-shell-footer {
+  background-color: var(--ui-footer-bg);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+.ui-theme-card {
+  background-color: var(--ui-card-bg);
+  border-color: var(--ui-border);
+  border-radius: var(--ui-card-radius);
+  color: var(--ui-text);
+}
+
+.ui-theme-card-interactive:hover {
+  background-color: var(--ui-card-hover-bg);
+  border-color: var(--ui-border-strong);
+}
+
+/* Adaptive Surface Cards across all 10 UI Styles */
 .preps-bento-card,
-.dark .preps-bento-card,
 .preps-light-card,
 .obsidian-card {
-  background: rgba(14, 21, 38, 0.78);
+  background: var(--ui-card-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-card-radius);
+  color: var(--ui-text);
+  box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.22);
+}
+
+.dark .preps-bento-card,
+.dark .preps-light-card,
+.dark .obsidian-card {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow: 0 18px 40px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .obsidian-glow-blue {
   background:
-    radial-gradient(circle at 92% 8%, rgba(37, 99, 235, 0.26), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(37, 99, 235, 0.16), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-cyan {
   background:
-    radial-gradient(circle at 92% 8%, rgba(0, 212, 255, 0.22), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(0, 212, 255, 0.15), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-orange {
   background:
-    radial-gradient(circle at 92% 8%, rgba(255, 122, 0, 0.22), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(255, 122, 0, 0.15), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-emerald {
   background:
-    radial-gradient(circle at 92% 8%, rgba(16, 185, 129, 0.22), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(16, 185, 129, 0.15), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-pink {
   background:
-    radial-gradient(circle at 92% 8%, rgba(236, 72, 153, 0.20), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(236, 72, 153, 0.14), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-purple {
   background:
-    radial-gradient(circle at 92% 8%, rgba(139, 92, 246, 0.22), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(139, 92, 246, 0.15), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-amber {
   background:
-    radial-gradient(circle at 92% 8%, rgba(255, 122, 0, 0.22), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(255, 122, 0, 0.15), transparent 56%),
+    var(--ui-card-bg);
 }
 
 .obsidian-glow-lime {
   background:
-    radial-gradient(circle at 92% 8%, rgba(255, 122, 0, 0.20), transparent 56%),
-    rgba(14, 21, 38, 0.78);
+    radial-gradient(circle at 92% 8%, rgba(132, 204, 22, 0.14), transparent 56%),
+    var(--ui-card-bg);
 }
 
 /* Handwritten Marker Underscore Accents */
@@ -788,10 +1121,10 @@
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.11), transparent 40%),
-    radial-gradient(circle at 86% 14%, rgba(16, 185, 129, 0.08), transparent 42%),
-    radial-gradient(circle at 52% 92%, rgba(139, 92, 246, 0.07), transparent 46%),
-    #06070A;
+    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.16), transparent 42%),
+    radial-gradient(circle at 86% 14%, rgba(0, 212, 255, 0.09), transparent 42%),
+    radial-gradient(circle at 52% 92%, rgba(29, 78, 216, 0.12), transparent 46%),
+    #060A14;
   transition: background 420ms ease;
 }
 
@@ -895,11 +1228,6 @@ html.dark[data-backdrop="arctic"] .ambient-backdrop-layer {
    PAPER / E-INK EYE-CARE MODE (LOW-GLARE WARM MARATHON READING)
    ============================================================================ */
 html[data-eyecare="paper"] {
-  filter: sepia(0.24) contrast(0.94) brightness(0.96);
-  background-color: #161411;
-}
-
-html[data-eyecare="paper"] body {
-  background-color: #161411;
+  filter: sepia(0.24) contrast(0.95) brightness(0.97);
 }
 

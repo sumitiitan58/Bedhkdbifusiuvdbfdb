@@ -101,7 +101,7 @@ export default function AboutPage() {
   return (
     <PageLayout>
       <SeoHead
-        title="About Prepskm (@unfiltereddsumit) | JEE & NEET Hub"
+        title="About Prepskm — Free Platform by @unfiltereddsumit"
         description="Meet Sumit (@unfiltereddsumit) and see how PREPSKM.IN combines chapter notes, inline DPPs, NTA CBT mocks, Prep Score (0–100), and AI Mistake Analysis."
         canonicalPath="/about"
         keywords="About Prepskm, prepskm.in, unfiltereddsumit, Prep Score 0-100, JEE Main preparation, NEET UG CBT mock tests, inline Chapter DPPs, AI Mistake Notebook"

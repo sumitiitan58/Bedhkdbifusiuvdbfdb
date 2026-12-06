@@ -220,14 +220,30 @@ function main() {
     { loc: `${CANONICAL_ORIGIN}/cbt-mocks`, lastmod: todayIso, changefreq: 'daily', priority: '0.95' },
     { loc: `${CANONICAL_ORIGIN}/materials`, lastmod: todayIso, changefreq: 'daily', priority: '0.95' },
     { loc: `${CANONICAL_ORIGIN}/dpp`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
-    { loc: `${CANONICAL_ORIGIN}/analytics`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${CANONICAL_ORIGIN}/preps-ai`, lastmod: todayIso, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${CANONICAL_ORIGIN}/community`, lastmod: todayIso, changefreq: 'daily', priority: '0.85' },
+    { loc: `${CANONICAL_ORIGIN}/leaderboard`, lastmod: todayIso, changefreq: 'daily', priority: '0.85' },
+    { loc: `${CANONICAL_ORIGIN}/games`, lastmod: todayIso, changefreq: 'weekly', priority: '0.85' },
+    { loc: `${CANONICAL_ORIGIN}/workspace`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
     { loc: `${CANONICAL_ORIGIN}/mistakes`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
-    { loc: `${CANONICAL_ORIGIN}/preps-ai`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
-    { loc: `${CANONICAL_ORIGIN}/lectures`, lastmod: todayIso, changefreq: 'weekly', priority: '0.75' },
+    { loc: `${CANONICAL_ORIGIN}/bseb-2027`, lastmod: todayIso, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${CANONICAL_ORIGIN}/lectures`, lastmod: todayIso, changefreq: 'weekly', priority: '0.8' },
     { loc: `${CANONICAL_ORIGIN}/about`, lastmod: todayIso, changefreq: 'monthly', priority: '0.7' },
+    { loc: `${CANONICAL_ORIGIN}/privacy`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
+    { loc: `${CANONICAL_ORIGIN}/terms`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
+    { loc: `${CANONICAL_ORIGIN}/contact`, lastmod: todayIso, changefreq: 'monthly', priority: '0.5' },
   ];
 
-  // 1. Top-level public routes
+  // 1. All 13 Core Brand Routes + Exam/Legal Hubs (Exact V2 Blueprint <=60 char titles, H1s, self-canonical & BreadcrumbList JSON-LD)
+  const makeCoreBreadcrumb = (label: string, canonicalPath: string) => ({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Prepskm', item: `${CANONICAL_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: label, item: `${CANONICAL_ORIGIN}${canonicalPath}` },
+    ],
+  });
+
   const aboutFaqHtml = `<section style="margin-top:24px;"><h2 style="font-size:20px;font-weight:700;margin:0 0 12px;">Frequently Asked Questions</h2>${ABOUT_FAQS.map(
     (faq) =>
       `<article style="margin-bottom:14px;padding:14px;border:1px solid #E2E8F0;border-radius:12px;background:#fff;"><h3 style="font-size:15px;font-weight:700;margin:0 0 6px;">${escapeHtml(
@@ -239,121 +255,246 @@ function main() {
 
   pages.push(
     {
-      outputPath: '/materials',
-      canonicalPath: '/materials',
-      title: 'Study Materials, Notes & Inline DPPs | Prepskm',
-      description:
-        'Download free chapter-wise JEE, NEET & Board concise notes, formula sheets, and PYQs — plus launch timed Chapter DPPs directly inline on Prepskm.',
-      bodyHtml: buildShellHtml({
-        eyebrow: 'Chapter-Wise Study Library & Inline DPPs',
-        heading: 'JEE, NEET & Board Chapter Notes, Formula Sheets & Inline DPPs',
-        intro:
-          'Browse structured NCERT-aligned chapter notes, high-yield formula sheets, mind maps, and PYQs across Physics, Chemistry, Mathematics, and Biology — and solve timed Chapter DPPs inline.',
-      }),
-    },
-    {
       outputPath: '/cbt-mocks',
       canonicalPath: '/cbt-mocks',
       title: 'Free NTA CBT Mock Tests for JEE & NEET | Prepskm',
       description:
-        'Attempt free NTA-pattern JEE Main, JEE Advanced, NEET UG & Board CBT mock tests with +4/-1 marking, live timer, and Prep Score (0–100) analysis.',
+        'Attempt free NTA-pattern JEE Main, JEE Advanced, NEET UG, CBSE & BSEB 50% OMR mock tests with +4/-1 marking and 5-factor Prep Score analysis.',
+      jsonLd: makeCoreBreadcrumb('CBT Mock Tests', '/cbt-mocks'),
       bodyHtml: buildShellHtml({
         eyebrow: 'NTA Computer Based Test Engine',
-        heading: 'Free JEE Main, JEE Advanced & NEET UG CBT Mock Tests',
+        heading: 'Free NTA CBT Mock Tests for JEE & NEET',
         intro:
-          'Practice full-syllabus and part-syllabus mock tests in an authentic NTA CBT exam simulator featuring +4/-1 marking, color-coded question palettes, and instant detailed solutions.',
+          'Practice full-syllabus and part-syllabus mock tests in an authentic exam simulator featuring +4/-1 marking, live timer, and instant solutions.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'CBT Mocks' }],
+      }),
+    },
+    {
+      outputPath: '/materials',
+      canonicalPath: '/materials',
+      title: 'Free JEE, NEET & Board Notes, PYQs & Formula Sheets | Prepskm',
+      description:
+        'Download free chapter-wise JEE, NEET, CBSE & Bihar Board (BSEB) concise notes, formula sheets, and PYQs — plus launch timed Chapter DPPs inline.',
+      jsonLd: makeCoreBreadcrumb('Study Materials', '/materials'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Chapter-Wise Study Library & Inline DPPs',
+        heading: 'JEE, NEET & Board Study Materials Library',
+        intro:
+          'Browse structured NCERT-aligned chapter notes, high-yield formula sheets, mind maps, and PYQs across Physics, Chemistry, Mathematics, and Biology.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Study Materials' }],
       }),
     },
     {
       outputPath: '/dpp',
       canonicalPath: '/dpp',
-      title: 'Chapter-Wise Daily Practice Problems (DPP) | Prepskm',
+      title: 'Chapter-Wise DPPs for JEE & NEET Practice | Prepskm',
       description:
-        'Solve timed JEE Main, JEE Advanced & NEET chapter-wise Daily Practice Problems (DPPs) with +4/-1 evaluation, instant scoring, and step-by-step solutions.',
+        'Solve timed JEE Main, JEE Advanced, NEET, CBSE & BSEB chapter-wise Daily Practice Problems (DPPs) with instant scoring and step-by-step solutions.',
+      jsonLd: makeCoreBreadcrumb('Chapter DPPs', '/dpp'),
       bodyHtml: buildShellHtml({
         eyebrow: 'Daily Practice Problems',
-        heading: 'Chapter-Wise DPPs for JEE, NEET & Class 9–12 Boards',
+        heading: 'Chapter-Wise Daily Practice Problems (DPPs)',
         intro:
-          'Build exam speed and accuracy with focused chapter-wise DPPs covering Single MCQ, Multi-Correct, and Integer numerical questions — also accessible inline inside Study Materials.',
-      }),
-    },
-    {
-      outputPath: '/analytics',
-      canonicalPath: '/analytics',
-      title: 'Prep Score (0–100) & Test Analysis | Prepskm',
-      description:
-        'Track your calibrated Prep Score (0–100), predicted percentile, pacing breakdown, and export 3-tab analytics to Google Sheets & Google Tasks.',
-      bodyHtml: buildShellHtml({
-        eyebrow: 'Prep Score (0–100) & Google Workspace Sync',
-        heading: 'Prep Score (0–100), Pacing & Google Sheets Test Analysis',
-        intro:
-          'Inspect every submitted CBT mock and chapter DPP with subject-wise accuracy, pacing diagnostics, Prep Score (0–100) breakdown, Google Sheets export, and Google Tasks study management.',
-      }),
-    },
-    {
-      outputPath: '/mistakes',
-      canonicalPath: '/mistakes',
-      title: 'AI Mistake Notebook & Re-Attempt Sets | Prepskm',
-      description:
-        'Diagnose error patterns (rushed slips, time-sinks, conceptual gaps) and launch personalized timed re-attempt drills with Preps AI step-by-step fixes.',
-      bodyHtml: buildShellHtml({
-        eyebrow: 'AI Error Pattern Lab',
-        heading: 'AI Mistake Notebook & Personalized Re-Attempt Drills',
-        intro:
-          'Turn every wrong and skipped question from your CBT mocks and Chapter DPPs into root-cause error diagnostics, personalized timed re-attempt sets, and step-by-step Preps AI fixes.',
+          'Build exam speed and accuracy with focused chapter-wise DPPs covering Single MCQ, Multi-Correct, and Integer numerical questions.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Chapter DPPs' }],
       }),
     },
     {
       outputPath: '/preps-ai',
       canonicalPath: '/preps-ai',
-      title: 'Preps AI — Live-Context JEE & NEET Mentor | Prepskm',
+      title: 'Preps AI — Free 24/7 JEE & NEET Doubt Solver | Prepskm',
       description:
-        'Compact voice & chat AI mentor synced with your live Prep Score (0–100), streak, and Mistake Notebook for instant JEE, NEET & Board solutions.',
+        'Snap any textbook or handwritten JEE, NEET, CBSE or BSEB question for instant KaTeX Hinglish step-by-step solutions and Mistake Notebook save.',
+      jsonLd: makeCoreBreadcrumb('Preps AI', '/preps-ai'),
       bodyHtml: buildShellHtml({
-        eyebrow: 'Compact AI Study Mentor',
-        heading: 'Preps AI — Live-Context JEE, NEET & Board Mentor',
+        eyebrow: 'Preps AI Vision & Study Mentor',
+        heading: 'Preps AI: Free JEE & NEET Doubt Solver',
         intro:
-          'Solve tough Physics, Chemistry, Maths, and Biology doubts step-by-step in English or Hinglish with an accessible Live Context bar synced to your Prep Score (0–100) and Mistake Notebook.',
+          'Upload any question photo or ask a concept doubt in English or Hinglish to get step-by-step KaTeX derivations and 1-click Mistake Notebook saves.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Preps AI' }],
+      }),
+    },
+    {
+      outputPath: '/community',
+      canonicalPath: '/community',
+      title: 'Prepskm Student Community — JEE & NEET Study Groups',
+      description:
+        'Join moderated Public or Private JEE, NEET, CBSE & Bihar Board study groups, follow peers, share doubt images, and solve together with zero 1-on-1 DMs.',
+      jsonLd: makeCoreBreadcrumb('Student Community', '/community'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Moderated Group-Only Community',
+        heading: 'Prepskm Student Community & Study Groups',
+        intro:
+          'Connect with fellow JEE, NEET, CBSE, and BSEB aspirants in moderated study groups, share KaTeX notes, and keep each other accountable.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Community' }],
+      }),
+    },
+    {
+      outputPath: '/leaderboard',
+      canonicalPath: '/leaderboard',
+      title: 'All-India JEE & NEET XP & Mock Leaderboard | Prepskm',
+      description:
+        'Climb 6 fair-play XP Rank Tiers from Spark to AIR Legend across Weekly and All-Time JEE, NEET, CBSE & Bihar Board leaderboards.',
+      jsonLd: makeCoreBreadcrumb('XP Leaderboard', '/leaderboard'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Server-Verified XP Economy',
+        heading: 'Prepskm All-India XP & Study Leaderboard',
+        intro:
+          'Earn verified XP from CBT mocks, DPPs, mistake re-tests, Pomodoro sprints, and study games with daily IST caps for fair play.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Leaderboard' }],
+      }),
+    },
+    {
+      outputPath: '/games',
+      canonicalPath: '/games',
+      title: '3D Apex Arena — Free JEE & NEET Study Games | Prepskm',
+      description:
+        'Play Formula Rush, Periodic Table Blitz, Assertion-Reason Arena, and Mental Calc Sprint — 60fps mobile-first active recall games with daily XP.',
+      jsonLd: makeCoreBreadcrumb('Study Games', '/games'),
+      bodyHtml: buildShellHtml({
+        eyebrow: '60fps Mobile-First Active Recall',
+        heading: 'Prepskm 3D Apex Arena: Study-Linked Games',
+        intro:
+          'Sharpen formulas, NCERT periodic exceptions, assertion-reason logic, and mental calculations with zero-bloat 60fps recall drills.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Study Games' }],
+      }),
+    },
+    {
+      outputPath: '/workspace',
+      canonicalPath: '/workspace',
+      title: 'Study Workspace, Backlog Tracker & Focus Timer | Prepskm',
+      description:
+        'Organize weekly JEE, NEET & Board study targets, run distraction-free Pomodoro sprints, and backup/restore your study workspace.',
+      jsonLd: makeCoreBreadcrumb('Study Workspace', '/workspace'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Personal Study Operating System',
+        heading: 'Prepskm Study Workspace & Backlog Tracker',
+        intro:
+          'Track syllabus completion, daily revision targets, and Pomodoro study blocks with local-first offline persistence.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Workspace' }],
+      }),
+    },
+    {
+      outputPath: '/mistakes',
+      canonicalPath: '/mistakes',
+      title: 'AI Mistake Notebook for JEE & NEET Revision | Prepskm',
+      description:
+        'Tag Silly, Concept, Formula & Time mistakes, save OCR solved doubts, and master Day 1/3/7/21 spaced repetition auto-retests.',
+      jsonLd: makeCoreBreadcrumb('Mistake Notebook', '/mistakes'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Day 1/3/7/21 Spaced Repetition',
+        heading: 'Mistake Notebook & Error Recovery Hub',
+        intro:
+          'Turn wrong and skipped questions into tagged error patterns and 1-click re-test drills to boost your Mistake Recovery score.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Mistake Notebook' }],
+      }),
+    },
+    {
+      outputPath: '/bseb-2027',
+      canonicalPath: '/bseb-2027',
+      title: 'Bihar Board 2027 Hub | BSEB 50% OMR & 3-Tier Bridge',
+      description:
+        'Official Bihar Board (BSEB) 2027 exam simulator with 50% OMR Over-Attempt Guard (70→35 / 100→50), 2M/5M Subjective Grader & Top 15 Bridge.',
+      jsonLd: makeCoreBreadcrumb('BSEB 2027 Hub', '/bseb-2027'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Bihar Board (BSEB) & CBSE 2027 Bridge',
+        heading: 'BSEB 2027 50% OMR Simulator, Subjective Grader & Subject Hub',
+        intro:
+          'Practice the authentic 70→35 and 100→50 double-choice OMR pattern, grade 2M/5M board answers, and bridge Boards to JEE/NEET across Top 15 chapters.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'BSEB 2027' }],
       }),
     },
     {
       outputPath: '/lectures',
       canonicalPath: '/lectures',
-      title: 'JEE, NEET & Board Concept Video Lectures | Prepskm',
+      title: 'Prepskm Video Lectures | JEE, NEET & Board Revision',
       description:
-        'Watch chapter-wise concept revision video lectures for Class 9–12 Boards, JEE Main, JEE Advanced, and NEET UG paired with concise notes and DPPs.',
+        'Watch chapter-wise concept revision video lectures for Class 9–12 Boards, JEE Main, JEE Advanced, and NEET UG paired with concise notes.',
+      jsonLd: makeCoreBreadcrumb('Video Lectures', '/lectures'),
       bodyHtml: buildShellHtml({
         eyebrow: 'Concept Video Library',
         heading: 'Chapter-Wise Concept Video Lectures on Prepskm',
         intro:
-          'Revise key derivations, mechanisms, and exam shortcuts with focused concept lectures paired with downloadable concise PDFs and inline chapter DPPs.',
+          'Revise key derivations, mechanisms, and exam shortcuts with focused concept lectures paired with concise PDFs and inline DPPs.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Video Lectures' }],
       }),
     },
     {
       outputPath: '/about',
       canonicalPath: '/about',
-      title: 'About Prepskm (@unfiltereddsumit) — JEE & NEET Prep',
+      title: 'About Prepskm — Free Platform by @unfiltereddsumit',
       description:
-        'Discover how PREPSKM.IN by @unfiltereddsumit unites chapter notes, inline DPPs, NTA CBT mocks, Prep Score (0–100), AI Mistake Lab & Google Workspace.',
+        'Discover how Prepskm (prepskm.in) built by @unfiltereddsumit delivers 100% free, ad-free JEE, NEET, CBSE & Bihar Board (BSEB) exam prep.',
       jsonLd: {
         '@context': 'https://schema.org',
-        ...buildFaqPageJsonLd(ABOUT_FAQS),
+        '@graph': [
+          makeCoreBreadcrumb('About Prepskm', '/about'),
+          buildFaqPageJsonLd(ABOUT_FAQS),
+        ],
       },
       bodyHtml: buildShellHtml({
         eyebrow: 'Built for Indian Students by @unfiltereddsumit',
-        heading: 'About Prepskm — How PREPSKM.IN Helps You Crack JEE, NEET & Boards',
+        heading: 'About Prepskm',
         intro:
-          'PREPSKM.IN unites chapter-wise concise notes with inline Chapter DPPs, authentic NTA-pattern CBT mocks, calibrated Prep Score (0–100) with Google Sheets & Tasks sync, AI Mistake Notebook re-attempt sets, and compact Preps AI mentorship.',
+          'Prepskm (prepskm.in) unites chapter notes, inline DPPs, NTA CBT & BSEB OMR mocks, 5-factor Prep Score, Mistake Notebook SRS, and Preps AI Vision.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'About Prepskm' }],
         extraSectionsHtml: aboutFaqHtml,
+      }),
+    },
+    {
+      outputPath: '/privacy',
+      canonicalPath: '/privacy',
+      title: 'Privacy Policy | Prepskm',
+      description:
+        'How Prepskm protects student data, DPDP Act Section 9 minor safeguards, minimal Google sign-in scopes, and zero-ad privacy policy.',
+      jsonLd: makeCoreBreadcrumb('Privacy Policy', '/privacy'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Student Privacy & DPDP Act Compliance',
+        heading: 'Prepskm Privacy Policy',
+        intro:
+          'Prepskm is 100% ad-free, never sells student data, uses minimal Google login scopes, and enforces DPDP Act minor safety safeguards.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Privacy Policy' }],
+      }),
+    },
+    {
+      outputPath: '/terms',
+      canonicalPath: '/terms',
+      title: 'Terms of Service | Prepskm',
+      description:
+        'Terms of use, independent educational disclaimer, moderated group-only community conduct, and XP leaderboard fair-play rules.',
+      jsonLd: makeCoreBreadcrumb('Terms of Service', '/terms'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Terms & Independent Disclaimer',
+        heading: 'Prepskm Terms of Service',
+        intro:
+          'Prepskm is an independent student platform built by @unfiltereddsumit and is not affiliated with NTA, CBSE, or BSEB.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Terms of Service' }],
+      }),
+    },
+    {
+      outputPath: '/contact',
+      canonicalPath: '/contact',
+      title: 'Contact & Support | Prepskm (@prepskm)',
+      description:
+        'Reach the Prepskm team and @unfiltereddsumit via Telegram @prepskm or support email for bug reports, chapter requests, or moderation.',
+      jsonLd: makeCoreBreadcrumb('Contact', '/contact'),
+      bodyHtml: buildShellHtml({
+        eyebrow: 'Official Support Channels',
+        heading: 'Contact Prepskm (@prepskm)',
+        intro:
+          'Join the official @prepskm Telegram channel or reach out for chapter requests, exam errata, or moderation support.',
+        breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Contact' }],
       }),
     }
   );
 
-  // 2. Published Chapter Study Materials + Clean Chapter Slugs
+  // 2. Curated Top 9 Flagship Chapter Study Materials (pruned from 345 empty stubs -> ~25 high-value sitemap URLs)
   const seenOutputPaths = new Set<string>(pages.map((p) => p.outputPath));
+  const FLAGSHIP_MATERIALS = ALL_MATERIALS.filter(
+    (m) => m.isPublished !== false && Boolean(m.fileUrl)
+  ).slice(0, 9);
 
-  for (const material of ALL_MATERIALS) {
-    if (material.isPublished === false) continue;
+  for (const material of FLAGSHIP_MATERIALS) {
 
     const subjectName = getSubjectName(material.subjectId);
     const chapter = ALL_CHAPTERS.find((c) => c.id === material.chapterId);
@@ -517,8 +658,8 @@ function main() {
     }
   }
 
-  // 3. Published CBT Mocks & DPPs
-  for (const test of STARTER_TESTS) {
+  // 3. Curated Starter CBT Mocks (pruned to published rich tests, excluded from bloating sitemap beyond 25 flagship URLs)
+  for (const test of STARTER_TESTS.slice(0, 3)) {
     if (test.isPublished === false || test.status !== 'published') continue;
     const isDpp = test.destination === 'dpp';
     const cohortLabel = getCohortLabel(test.cohortId);

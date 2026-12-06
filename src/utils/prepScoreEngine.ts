@@ -13,7 +13,13 @@ export type PrepReadinessTier =
   | 'AIR Top 1000 Pace';
 
 export interface PrepScoreFactor {
-  id: 'pacing' | 'chapter-weightage' | 'accuracy-control' | 'consistency-recovery';
+  id:
+    | 'pacing'
+    | 'chapter-weightage'
+    | 'accuracy-control'
+    | 'consistency'
+    | 'mistake-recovery'
+    | 'consistency-recovery';
   label: string;
   shortLabel: string;
   weightPercent: number;
@@ -518,19 +524,32 @@ function computeCorePrepScore(input: PrepScoreInput): RawScoreComputation {
         : 'Measures net positive marks relative to attempted questions',
     },
     {
-      id: 'consistency-recovery',
-      label: 'Consistency & Mistake Recovery',
+      id: 'consistency',
+      label: 'Consistency',
+      shortLabel: 'Consistency',
+      weightPercent: 10,
+      score: Math.min(10, streakSubScore),
+      maxScore: 10,
+      percent: Math.round((Math.min(10, streakSubScore) / 10) * 100),
+      summary:
+        streak.currentStreak > 0
+          ? `${streak.currentStreak}-day earned streak · ${activeDaysLast7}/7 days active this week`
+          : 'Complete 1 real task, sprint, or mini-DPP to earn Day-1 streak',
+    },
+    {
+      id: 'mistake-recovery',
+      label: 'Mistake Recovery',
       shortLabel: 'Mistake Recovery',
-      weightPercent: 20,
-      score: consistencyRecoveryScore,
-      maxScore: 20,
-      percent: Math.round((consistencyRecoveryScore / 20) * 100),
+      weightPercent: 10,
+      score: Math.min(10, mistakeSubScore),
+      maxScore: 10,
+      percent: Math.round((Math.min(10, mistakeSubScore) / 10) * 100),
       summary:
         mistakeTotalCount > 0
-          ? `${streak.currentStreak}-day streak · ${mistakeResolvedCount}/${mistakeTotalCount} mastered · ${mistakeTaggedCount} root-cause tagged`
+          ? `${mistakeResolvedCount}/${mistakeTotalCount} mistakes mastered · ${mistakeTaggedCount} error-tagged`
           : mistakeTaggedCount > 0
-            ? `${streak.currentStreak}-day streak · ${mistakeTaggedCount} mistake error-tag${mistakeTaggedCount === 1 ? '' : 's'} logged`
-            : `${streak.currentStreak}-day active streak · ${activeDaysLast7}/7 days active this week`,
+            ? `${mistakeTaggedCount} mistake error-tag${mistakeTaggedCount === 1 ? '' : 's'} logged`
+            : 'Re-test wrong answers from mocks & DPPs to unlock full 10%',
     },
   ];
 

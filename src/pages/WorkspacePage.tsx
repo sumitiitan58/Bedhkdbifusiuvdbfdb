@@ -284,8 +284,8 @@ export default function WorkspacePage() {
   return (
     <PageLayout>
       <SeoHead
-        title="Interactive Study Workspace — Practice, Focus Timer, Mastery & Predictor | Prepskm"
-        description="Dedicated JEE, NEET & Class 9-12 Interactive Study Workspace with 10-second Formula Duels, Verified Pomodoro Focus Timer, 5-Stage Chapter Mastery Tracker, and Live Percentile Predictor."
+        title="Study Workspace, Backlog Tracker & Focus Timer | Prepskm"
+        description="Organize weekly JEE, NEET & Board study targets, run distraction-free Pomodoro sprints, and track 5-stage chapter mastery on Prepskm."
         canonicalPath="/workspace"
       />
 

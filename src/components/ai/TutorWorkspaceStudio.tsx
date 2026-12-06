@@ -1045,22 +1045,12 @@ export function TutorWorkspaceStudio({
                         `${learningPath.chapterName} Learning Path`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#F97316]"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#1D4ED8]"
                   >
                     <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                    Copy for Google Keep
+                    Copy Checklist
                     <Copy className="w-3 h-3 opacity-60" />
                   </button>
-
-                  <a
-                    href="https://keep.google.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold"
-                  >
-                    Open Keep
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
                 </div>
               </div>
 

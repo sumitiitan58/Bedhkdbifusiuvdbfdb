@@ -1247,6 +1247,27 @@ export default function MistakeNotebookPage() {
     entries: MistakeNotebookEntry[];
     label: string;
   } | null>(null);
+  const [selectedErrorTag, setSelectedErrorTag] = useState<
+    'All' | 'Silly' | 'Concept' | 'Formula' | 'Time' | 'Wrong Guess'
+  >('All');
+  const [ocrMistakes, setOcrMistakes] = useState<
+    Array<{
+      id: string;
+      questionText: string;
+      subject: string;
+      chapter: string;
+      finalAnswer: string;
+      steps: string[];
+      savedAtIso: string;
+    }>
+  >(() => {
+    try {
+      const raw = window.localStorage.getItem('prepskm_ocr_mistakes_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const resolvedSet = useMemo(() => new Set(resolvedMistakeIds), [resolvedMistakeIds]);
   const bookmarkSet = useMemo(() => new Set(bookmarkedQuestionIds), [bookmarkedQuestionIds]);
@@ -1468,10 +1489,9 @@ export default function MistakeNotebookPage() {
   return (
     <PageLayout>
       <SeoHead
-        title="Mistake Notebook & AI Error Analysis | PREPSKM.IN"
-        description="Analyze root-cause error patterns, run personalized re-attempt sets, and get step-by-step Preps AI mistake fixes on PREPSKM.IN."
+        title="AI Mistake Notebook for JEE & NEET Revision | Prepskm"
+        description="Tag Silly, Concept, Formula & Time mistakes, save Preps AI OCR doubts, and master Day 1/3/7/21 spaced repetition auto-retests."
         canonicalPath="/mistakes"
-        noIndex
       />
 
       <ResponsiveContainer className="py-6 sm:py-8 space-y-6">
@@ -1479,13 +1499,13 @@ export default function MistakeNotebookPage() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
-              AI Error Analysis &amp; Personalized Re-Attempt Engine
+              AI Error Analysis &amp; Day 1/3/7/21 SRS Auto-Retest
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#0B1B3B] dark:text-white tracking-tight">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#0F172A] dark:text-white tracking-tight">
               Mistake Notebook
             </h1>
             <p className="text-base text-slate-600 dark:text-slate-400">
-              Diagnose conceptual gaps vs. rushed slips and master your highest-risk mistakes through targeted re-attempt sets.
+              Tag errors by cause (Silly, Concept, Formula, Time, Wrong Guess), review Preps AI OCR doubts, and clear Day 1/3/7/21 re-tests.
             </p>
           </div>
 
@@ -1508,6 +1528,86 @@ export default function MistakeNotebookPage() {
               Take CBT Mock
             </ReusableButton>
           </div>
+        </div>
+
+        {/* SRS Day 1 / 3 / 7 / 21 Auto-Retest & Error-Type Tagging Strip */}
+        <div className="rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-[#22D3EE]">
+                SPACED REPETITION ENGINE (DAY 1 → DAY 3 → DAY 7 → DAY 21)
+              </p>
+              <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-400 mt-0.5">
+                {activeMistakesCount > 0
+                  ? `${activeMistakesCount} active mistakes scheduled across Day 1/3/7/21 buckets — launch a focused 1-click re-test.`
+                  : 'Complete a Diagnostic, DPP, or CBT Mock — every mistake auto-schedules for Day 1, 3, 7, and 21 re-tests.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleLaunchReattemptSet(activeMistakesCount === 0)}
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Play className="w-4 h-4" />
+              1-Click Re-test My Mistakes
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+            <span className="text-[11px] font-mono font-bold uppercase text-[#64748B]">Error Tag:</span>
+            {(['All', 'Silly', 'Concept', 'Formula', 'Time', 'Wrong Guess'] as const).map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setSelectedErrorTag(tag)}
+                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  selectedErrorTag === tag
+                    ? 'bg-[#1D4ED8] text-white'
+                    : 'bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300'
+                }`}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+
+          {ocrMistakes.length > 0 && (
+            <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] font-bold uppercase text-[#059669] dark:text-emerald-400">
+                  Saved from Preps AI Photo OCR ({ocrMistakes.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.localStorage.removeItem('prepskm_ocr_mistakes_v1');
+                    setOcrMistakes([]);
+                  }}
+                  className="text-[11px] text-rose-500 hover:underline cursor-pointer"
+                >
+                  Clear OCR Vault
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {ocrMistakes.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 space-y-1"
+                  >
+                    <p className="font-mono text-[10px] font-bold text-[#1D4ED8] dark:text-[#22D3EE]">
+                      {item.subject} · {item.chapter}
+                    </p>
+                    <p className="text-xs font-semibold text-[#0F172A] dark:text-white line-clamp-2">
+                      {item.questionText}
+                    </p>
+                    <p className="text-[11px] text-[#059669] dark:text-emerald-400 font-semibold">
+                      Answer: {item.finalAnswer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Active Inline Personalized Re-Attempt Drill */}

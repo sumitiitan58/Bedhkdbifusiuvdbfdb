@@ -7,6 +7,7 @@ const BLOB_PREFIX = 'prepskm-blob://';
 const MAX_INLINE_DOC_BYTES = 460 * 1024; // ~460 KB -> ~620 KB base64 (safely inside Firestore 750 KB rule)
 
 const resolvedBlobCache = new Map<string, string>();
+const memoryBlobStore = new Map<string, Blob>();
 
 function openAssetDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -14,29 +15,53 @@ function openAssetDb(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            // ignore close errors during browser eviction
+          }
+        };
+        resolve(db);
+      };
+      req.onblocked = () => reject(new Error('IndexedDB open blocked'));
+      req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error('IndexedDB open threw'));
+    }
   });
 }
 
 async function saveBlobToIndexedDb(id: string, blob: Blob): Promise<void> {
-  const db = await openAssetDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, 'readwrite');
-    tx.objectStore(IDB_STORE).put(blob, id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
-  });
+  memoryBlobStore.set(id, blob);
+  try {
+    const db = await openAssetDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(blob, id);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB write failed'));
+    });
+  } catch {
+    // Gracefully rely on memoryBlobStore when browser evicts/blocks IndexedDB
+  }
 }
 
 async function loadBlobFromIndexedDb(id: string): Promise<Blob | null> {
+  const inMemory = memoryBlobStore.get(id);
+  if (inMemory) return inMemory;
+
   try {
     const db = await openAssetDb();
     return await new Promise((resolve, reject) => {

@@ -40,6 +40,7 @@ import {
   CLASS_11_PHYSICS_DPP_TESTS,
 } from '../data/class11PhysicsDppCatalog';
 import { STARTER_CLASS_GROUPS } from '../services/platformRegistry';
+import { cohortMatchesWithDropperSync } from './cohortSync';
 
 function normalizeName(str: string): string {
   return str.trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ');
@@ -100,6 +101,11 @@ export function mergeClassGroups(
 }
 
 const OFFICIAL_CONCISE_MATERIAL_IDS = new Set(JEE_CONCISE_MATERIALS.map((m) => m.id));
+const OFFICIAL_FORMULA_MATERIAL_IDS = new Set(PCMB_FORMULA_MATERIALS.map((m) => m.id));
+const RETIRED_FORMULA_CHAPTER_IDS = new Set([
+  'chap-fs-math-11-master',
+  'chap-fs-math-12-master',
+]);
 
 /**
  * Non-destructively merges Firestore subjects, sections, chapters, and materials
@@ -261,9 +267,16 @@ export function mergeOfficialJeeCatalog(params: {
       (m.id.startsWith('mat-concise-') && !OFFICIAL_CONCISE_MATERIAL_IDS.has(m.id)) ||
       (typeof m.fileUrl === 'string' &&
         /\/assets\/aistudio\/PREPSKM_(?:Phy_|Chem_|\d{2}_)/i.test(m.fileUrl));
-    if (isLegacyReplacedNote) continue;
+    const isLegacyReplacedFormula =
+      (m.id.startsWith('mat-fs-') || m.id.startsWith('mat-jee-fs-')) &&
+      !OFFICIAL_FORMULA_MATERIAL_IDS.has(m.id);
+    if (isLegacyReplacedNote || isLegacyReplacedFormula) continue;
     matById.set(m.id, m);
-    if (!m.id.startsWith('mat-concise-') && !m.id.startsWith('mat-fs-')) {
+    if (
+      !m.id.startsWith('mat-concise-') &&
+      !m.id.startsWith('mat-fs-') &&
+      !m.id.startsWith('mat-jee-fs-')
+    ) {
       customChapterIdsWithMaterials.add(m.chapterId);
     }
   }
@@ -276,41 +289,34 @@ export function mergeOfficialJeeCatalog(params: {
     });
   }
 
-  // Merge all 99 PCMB Formula Sheet PDFs
+  // Always upsert all 171 official Formula Sheet PDFs (95 JEE + 76 NEET) so cached Firestore copies upgrade cleanly
   const formulaSectionName = existingFormulaSection?.name ?? FORMULA_SHEETS_SECTION.name;
   for (const fsMat of PCMB_FORMULA_MATERIALS) {
-    if (!matById.has(fsMat.id)) {
-      matById.set(fsMat.id, {
-        ...fsMat,
-        sectionName: formulaSectionName,
-        subjectId: subjectIdMap.get(fsMat.subjectId) ?? fsMat.subjectId,
-      });
-    } else {
-      // Ensure updated chapterId mapping (e.g. EM Waves -> chap-jee-phy-20) stays in sync
-      const existing = matById.get(fsMat.id)!;
-      if (RETIRED_CONCISE_CHAPTER_IDS.has(existing.chapterId)) {
-        matById.set(fsMat.id, { ...existing, chapterId: fsMat.chapterId });
-      }
-    }
+    matById.set(fsMat.id, {
+      ...fsMat,
+      sectionName: formulaSectionName,
+      subjectId: subjectIdMap.get(fsMat.subjectId) ?? fsMat.subjectId,
+    });
   }
   const mergedMaterials = Array.from(matById.values());
 
   // Merge all official PCMB chapters + Formula Sheet chapters (Master sheets, Experimental Physics, Biology)
   const chapterById = new Map<string, ChapterRecord>();
   for (const ch of params.chapters) {
-    if (RETIRED_CONCISE_CHAPTER_IDS.has(ch.id) && !customChapterIdsWithMaterials.has(ch.id)) {
+    if (
+      (RETIRED_CONCISE_CHAPTER_IDS.has(ch.id) || RETIRED_FORMULA_CHAPTER_IDS.has(ch.id)) &&
+      !customChapterIdsWithMaterials.has(ch.id)
+    ) {
       continue;
     }
     chapterById.set(ch.id, { ...ch, cohorts: [...ch.cohorts] });
   }
   for (const fsCh of PCMB_FORMULA_CHAPTERS) {
-    if (!chapterById.has(fsCh.id)) {
-      chapterById.set(fsCh.id, {
-        ...fsCh,
-        cohorts: [...fsCh.cohorts],
-        subjectId: subjectIdMap.get(fsCh.subjectId) ?? fsCh.subjectId,
-      });
-    }
+    chapterById.set(fsCh.id, {
+      ...fsCh,
+      cohorts: [...fsCh.cohorts],
+      subjectId: subjectIdMap.get(fsCh.subjectId) ?? fsCh.subjectId,
+    });
   }
   // Upsert all 99 official Chapter Notes chapters so updated titles, orders, and JEE+NEET cohorts take effect
   for (const offCh of JEE_CONCISE_CHAPTERS) {
@@ -373,7 +379,7 @@ export function filterChaptersByCohort(
   selectedCohort: string
 ): ChapterRecord[] {
   if (!selectedCohort || selectedCohort === 'all') return chapters;
-  return chapters.filter((ch) => Array.isArray(ch.cohorts) && ch.cohorts.includes(selectedCohort));
+  return chapters.filter((ch) => cohortMatchesWithDropperSync(ch.cohorts, selectedCohort));
 }
 
 export function filterMaterialsByCohort(
@@ -381,7 +387,7 @@ export function filterMaterialsByCohort(
   selectedCohort: string
 ): StudyMaterialRecord[] {
   if (!selectedCohort || selectedCohort === 'all') return materials;
-  return materials.filter((m) => Array.isArray(m.cohorts) && m.cohorts.includes(selectedCohort));
+  return materials.filter((m) => cohortMatchesWithDropperSync(m.cohorts, selectedCohort));
 }
 
 export function getTestCohortIds(
@@ -402,7 +408,7 @@ export function testMatchesCohort(
   selectedCohort: string
 ): boolean {
   if (!selectedCohort || selectedCohort === 'all') return true;
-  return getTestCohortIds(test).includes(selectedCohort);
+  return cohortMatchesWithDropperSync(getTestCohortIds(test), selectedCohort);
 }
 
 export function filterTestsByCohort(

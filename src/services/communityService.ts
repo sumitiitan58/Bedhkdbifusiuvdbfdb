@@ -16,9 +16,12 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase/config';
 import { compressImageToDataUrl } from '../utils/instantUpload';
+import { mirrorRtdbGroupMessage, syncRtdbGroupMembership } from './rtdbGroupChatService';
 
 export const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
 export const INVITE_CODE_REGEX = /^[A-Z0-9-]+$/;
+export const MAX_GROUP_MESSAGE_CHARS = 500;
+export const GROUP_MESSAGE_COOLDOWN_MS = 2000;
 
 export const COMMUNITY_CATEGORIES = [
   'Physics',
@@ -67,8 +70,11 @@ export interface CommunityRoomRecord {
   name: string;
   slug: string;
   description?: string;
+  groupImageUrl?: string;
   category: CommunityRoomCategory;
   visibility: RoomVisibility;
+  requireApproval?: boolean;
+  frozen?: boolean;
   inviteCode: string;
   createdByUid: string;
   createdByUsername: string;
@@ -79,6 +85,39 @@ export interface CommunityRoomRecord {
   isDirectMessage?: boolean;
   createdAtMs: number;
   updatedAtMs: number;
+}
+
+export interface FollowRequestRecord {
+  id: string;
+  fromUid: string;
+  fromUsername: string;
+  fromDisplayName: string;
+  toUid: string;
+  toUsername: string;
+  toDisplayName: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface FollowRecord {
+  id: string;
+  followerUid: string;
+  followerUsername: string;
+  targetUid: string;
+  targetUsername: string;
+  createdAtMs: number;
+}
+
+export interface GroupJoinRequestRecord {
+  uid: string;
+  roomId: string;
+  username: string;
+  displayName: string;
+  photoURL?: string;
+  inviteCode?: string;
+  status: 'pending' | 'approved' | 'declined';
+  createdAtMs: number;
 }
 
 export interface RoomMemberRecord {
@@ -457,8 +496,11 @@ function mapRoom(d: Record<string, unknown>, id: string): CommunityRoomRecord {
     name: String(d.name ?? 'Study Room'),
     slug: String(d.slug ?? '#study-room'),
     description: typeof d.description === 'string' ? d.description : undefined,
+    groupImageUrl: typeof d.groupImageUrl === 'string' ? d.groupImageUrl : undefined,
     category: (d.category as CommunityRoomCategory) ?? 'General',
     visibility: d.visibility === 'private' ? 'private' : 'public',
+    requireApproval: Boolean(d.requireApproval),
+    frozen: Boolean(d.frozen),
     inviteCode: String(d.inviteCode ?? ''),
     createdByUid: String(d.createdByUid ?? ''),
     createdByUsername: String(d.createdByUsername ?? ''),
@@ -683,6 +725,7 @@ export async function createCommunityRoom(params: {
   description?: string;
   category: CommunityRoomCategory;
   visibility: RoomVisibility;
+  requireApproval?: boolean;
   customRoomId?: string;
   isDirectMessage?: boolean;
 }): Promise<CommunityRoomRecord> {
@@ -694,6 +737,7 @@ export async function createCommunityRoom(params: {
   const slug = makeRoomSlug(cleanName);
   const inviteCode = generateInviteCode();
   const cleanDescription = (params.description ?? '').trim().slice(0, 240);
+  const requireApproval = params.visibility === 'private' && Boolean(params.requireApproval);
 
   const batch = writeBatch(db);
   batch.set(doc(db, 'communityRooms', roomId), {
@@ -703,6 +747,8 @@ export async function createCommunityRoom(params: {
     ...(cleanDescription ? { description: cleanDescription } : {}),
     category: params.category,
     visibility: params.visibility,
+    requireApproval,
+    frozen: false,
     inviteCode,
     createdByUid: params.creator.uid,
     createdByUsername: params.creator.username,
@@ -710,7 +756,7 @@ export async function createCommunityRoom(params: {
     messageCount: 0,
     lastMessagePreview: 'Room created — invite peers & start chatting!',
     lastMessageAt: serverTimestamp(),
-    isDirectMessage: Boolean(params.isDirectMessage),
+    isDirectMessage: false,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -728,6 +774,7 @@ export async function createCommunityRoom(params: {
     roomId,
     roomName: cleanName,
     visibility: params.visibility,
+    requireApproval,
     createdByUid: params.creator.uid,
     createdAt: serverTimestamp(),
   });
@@ -743,6 +790,7 @@ export async function createCommunityRoom(params: {
 
   try {
     await batch.commit();
+    void syncRtdbGroupMembership(roomId, params.creator.uid, 'owner');
     return {
       id: roomId,
       name: cleanName,
@@ -750,13 +798,15 @@ export async function createCommunityRoom(params: {
       description: cleanDescription || undefined,
       category: params.category,
       visibility: params.visibility,
+      requireApproval,
+      frozen: false,
       inviteCode,
       createdByUid: params.creator.uid,
       createdByUsername: params.creator.username,
       memberCount: 1,
       messageCount: 0,
       lastMessagePreview: 'Room created — invite peers & start chatting!',
-      isDirectMessage: Boolean(params.isDirectMessage),
+      isDirectMessage: false,
       createdAtMs: Date.now(),
       updatedAtMs: Date.now(),
     };
@@ -805,6 +855,7 @@ export async function joinCommunityRoom(params: {
 
   try {
     await batch.commit();
+    void syncRtdbGroupMembership(params.room.id, params.profile.uid, 'member');
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `communityRooms/${params.room.id}/members/${params.profile.uid}`);
   }
@@ -813,7 +864,7 @@ export async function joinCommunityRoom(params: {
 export async function joinRoomByInviteCode(
   rawCode: string,
   profile: PublicProfileRecord
-): Promise<{ roomId: string; roomName: string }> {
+): Promise<{ roomId: string; roomName: string; pendingApproval?: boolean }> {
   const code = rawCode.trim().toUpperCase();
   if (!INVITE_CODE_REGEX.test(code)) {
     throw new Error('Invalid invite code format. Example: PREPS-7K4M2B');
@@ -834,7 +885,36 @@ export async function joinRoomByInviteCode(
     roomId: string;
     roomName: string;
     visibility: RoomVisibility;
+    requireApproval?: boolean;
   };
+
+  if (codeData.visibility === 'private' && codeData.requireApproval) {
+    const memberSnap = await getDoc(
+      doc(db, 'communityRooms', codeData.roomId, 'members', profile.uid)
+    ).catch(() => null);
+    if (!memberSnap?.exists()) {
+      try {
+        await setDoc(doc(db, 'communityRooms', codeData.roomId, 'joinRequests', profile.uid), {
+          uid: profile.uid,
+          roomId: codeData.roomId,
+          username: profile.username,
+          displayName: profile.displayName.slice(0, 120),
+          ...(profile.photoURL ? { photoURL: profile.photoURL.slice(0, 290000) } : {}),
+          inviteCode: code,
+          status: 'pending',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(
+          err,
+          OperationType.CREATE,
+          `communityRooms/${codeData.roomId}/joinRequests/${profile.uid}`
+        );
+      }
+      return { roomId: codeData.roomId, roomName: codeData.roomName, pendingApproval: true };
+    }
+  }
 
   await joinCommunityRoom({
     room: {
@@ -848,7 +928,7 @@ export async function joinRoomByInviteCode(
     viaCode: code,
   });
 
-  return { roomId: codeData.roomId, roomName: codeData.roomName };
+  return { roomId: codeData.roomId, roomName: codeData.roomName, pendingApproval: false };
 }
 
 export async function leaveCommunityRoom(roomId: string, uid: string): Promise<void> {
@@ -876,6 +956,366 @@ export async function deleteCommunityRoom(room: CommunityRoomRecord, uid: string
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `communityRooms/${room.id}`);
   }
+}
+
+// ==========================================
+// 2b. GROUP ADMIN CONTROLS (<60KB WEBP, ROTATE CODE, APPROVAL QUEUE, KICK)
+// ==========================================
+
+export async function compressGroupAvatarWebp(file: File): Promise<string> {
+  const MAX_BYTES = 58 * 1024;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read group image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas unavailable.'));
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, size, size);
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        const tryEncode = (mime: string, quality: number): string => {
+          try {
+            return canvas.toDataURL(mime, quality);
+          } catch {
+            return '';
+          }
+        };
+
+        let out = '';
+        for (const mime of ['image/webp', 'image/jpeg']) {
+          for (const q of [0.82, 0.7, 0.56, 0.44, 0.34]) {
+            const candidate = tryEncode(mime, q);
+            if (!candidate || (mime === 'image/webp' && !candidate.startsWith('data:image/webp'))) {
+              break;
+            }
+            out = candidate;
+            const approxBytes = Math.ceil(((candidate.length - candidate.indexOf(',') - 1) * 3) / 4);
+            if (approxBytes <= MAX_BYTES) {
+              resolve(candidate);
+              return;
+            }
+          }
+        }
+        if (out) {
+          resolve(out.slice(0, 82000));
+          return;
+        }
+        reject(new Error('Could not compress group avatar under 60KB.'));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function updateGroupDetails(
+  roomId: string,
+  patch: { name?: string; description?: string; groupImageUrl?: string }
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.name !== undefined) {
+    const cleanName = patch.name.trim().slice(0, 60);
+    if (cleanName.length >= 2) {
+      payload.name = cleanName;
+      payload.slug = makeRoomSlug(cleanName);
+    }
+  }
+  if (patch.description !== undefined) {
+    payload.description = patch.description.trim().slice(0, 240);
+  }
+  if (patch.groupImageUrl !== undefined) {
+    payload.groupImageUrl = patch.groupImageUrl.slice(0, 85000);
+  }
+  try {
+    await updateDoc(doc(db, 'communityRooms', roomId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `communityRooms/${roomId}`);
+  }
+}
+
+export async function removeGroupMember(roomId: string, memberUid: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'communityRooms', roomId, 'members', memberUid));
+  batch.update(doc(db, 'communityRooms', roomId), {
+    memberCount: increment(-1),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `communityRooms/${roomId}/members/${memberUid}`);
+  }
+}
+
+export async function regenerateGroupInviteCode(room: CommunityRoomRecord): Promise<string> {
+  const nextCode = generateInviteCode();
+  const batch = writeBatch(db);
+  if (room.inviteCode) {
+    batch.delete(doc(db, 'roomInviteCodes', room.inviteCode));
+  }
+  batch.set(doc(db, 'roomInviteCodes', nextCode), {
+    code: nextCode,
+    roomId: room.id,
+    roomName: room.name.slice(0, 60),
+    visibility: room.visibility,
+    requireApproval: Boolean(room.requireApproval),
+    createdByUid: room.createdByUid,
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'communityRooms', room.id), {
+    inviteCode: nextCode,
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+    return nextCode;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `communityRooms/${room.id}`);
+  }
+}
+
+export function subscribeGroupJoinRequests(
+  roomId: string,
+  onData: (requests: GroupJoinRequestRecord[]) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'communityRooms', roomId, 'joinRequests'),
+    (snap) => {
+      const rows: GroupJoinRequestRecord[] = snap.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            uid: String(data.uid ?? d.id),
+            roomId: String(data.roomId ?? roomId),
+            username: String(data.username ?? ''),
+            displayName: String(data.displayName ?? 'Student'),
+            photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            inviteCode: typeof data.inviteCode === 'string' ? data.inviteCode : undefined,
+            status: (data.status as 'pending' | 'approved' | 'declined') ?? 'pending',
+            createdAtMs: tsToMs(data.createdAt),
+          };
+        })
+        .filter((r) => r.status === 'pending')
+        .sort((a, b) => a.createdAtMs - b.createdAtMs);
+      onData(rows);
+    },
+    (err) => {
+      console.warn(`joinRequests ${roomId} snapshot error:`, err.message);
+      onData([]);
+    }
+  );
+}
+
+export async function respondToGroupJoinRequest(params: {
+  room: CommunityRoomRecord;
+  request: GroupJoinRequestRecord;
+  adminProfile: PublicProfileRecord;
+  approve: boolean;
+}): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'communityRooms', params.room.id, 'joinRequests', params.request.uid), {
+    status: params.approve ? 'approved' : 'declined',
+    updatedAt: serverTimestamp(),
+  });
+
+  if (params.approve) {
+    batch.set(doc(db, 'communityRooms', params.room.id, 'members', params.request.uid), {
+      uid: params.request.uid,
+      username: params.request.username,
+      displayName: params.request.displayName.slice(0, 120),
+      ...(params.request.photoURL ? { photoURL: params.request.photoURL.slice(0, 290000) } : {}),
+      role: 'member',
+      ...(params.request.inviteCode ? { joinedViaCode: params.request.inviteCode.slice(0, 20) } : {}),
+      joinedAt: serverTimestamp(),
+      lastActiveAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'communityRooms', params.room.id), {
+      memberCount: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+    if (params.approve) {
+      void syncRtdbGroupMembership(params.room.id, params.request.uid, 'member');
+    }
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `communityRooms/${params.room.id}/joinRequests/${params.request.uid}`
+    );
+  }
+}
+
+// ==========================================
+// 2c. FOLLOW / ACCEPT SYSTEM (STRICTLY NO 1-ON-1 DMs)
+// ==========================================
+
+export async function sendFollowRequest(params: {
+  fromProfile: PublicProfileRecord;
+  targetPeer: PublicProfileRecord;
+}): Promise<void> {
+  if (params.fromProfile.uid === params.targetPeer.uid) return;
+  const reqId = `${params.fromProfile.uid}_${params.targetPeer.uid}`;
+  try {
+    await setDoc(doc(db, 'follow_requests', reqId), {
+      id: reqId,
+      fromUid: params.fromProfile.uid,
+      fromUsername: params.fromProfile.username,
+      fromDisplayName: params.fromProfile.displayName.slice(0, 120),
+      toUid: params.targetPeer.uid,
+      toUsername: params.targetPeer.username,
+      toDisplayName: params.targetPeer.displayName.slice(0, 120),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `follow_requests/${reqId}`);
+  }
+}
+
+export async function respondToFollowRequest(params: {
+  request: FollowRequestRecord;
+  myProfile: PublicProfileRecord;
+  accept: boolean;
+}): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'follow_requests', params.request.id), {
+    status: params.accept ? 'accepted' : 'declined',
+    updatedAt: serverTimestamp(),
+  });
+  if (params.accept) {
+    const followId = `${params.request.fromUid}_${params.myProfile.uid}`;
+    batch.set(doc(db, 'follows', followId), {
+      id: followId,
+      followerUid: params.request.fromUid,
+      followerUsername: params.request.fromUsername,
+      targetUid: params.myProfile.uid,
+      targetUsername: params.myProfile.username,
+      createdAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `follow_requests/${params.request.id}`);
+  }
+}
+
+export function subscribeIncomingFollowRequests(
+  uid: string,
+  onData: (reqs: FollowRequestRecord[]) => void
+): Unsubscribe {
+  const q = query(collection(db, 'follow_requests'), where('toUid', '==', uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows: FollowRequestRecord[] = snap.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: String(data.id ?? d.id),
+            fromUid: String(data.fromUid ?? ''),
+            fromUsername: String(data.fromUsername ?? ''),
+            fromDisplayName: String(data.fromDisplayName ?? 'Student'),
+            toUid: String(data.toUid ?? ''),
+            toUsername: String(data.toUsername ?? ''),
+            toDisplayName: String(data.toDisplayName ?? 'Student'),
+            status: (data.status as 'pending' | 'accepted' | 'declined') ?? 'pending',
+            createdAtMs: tsToMs(data.createdAt),
+            updatedAtMs: tsToMs(data.updatedAt),
+          };
+        })
+        .filter((r) => r.status === 'pending')
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onData(rows);
+    },
+    (err) => {
+      console.warn('incoming follow_requests snapshot error:', err.message);
+      onData([]);
+    }
+  );
+}
+
+export function subscribeOutgoingFollowRequests(
+  uid: string,
+  onData: (reqs: FollowRequestRecord[]) => void
+): Unsubscribe {
+  const q = query(collection(db, 'follow_requests'), where('fromUid', '==', uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows: FollowRequestRecord[] = snap.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: String(data.id ?? d.id),
+            fromUid: String(data.fromUid ?? ''),
+            fromUsername: String(data.fromUsername ?? ''),
+            fromDisplayName: String(data.fromDisplayName ?? 'Student'),
+            toUid: String(data.toUid ?? ''),
+            toUsername: String(data.toUsername ?? ''),
+            toDisplayName: String(data.toDisplayName ?? 'Student'),
+            status: (data.status as 'pending' | 'accepted' | 'declined') ?? 'pending',
+            createdAtMs: tsToMs(data.createdAt),
+            updatedAtMs: tsToMs(data.updatedAt),
+          };
+        })
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onData(rows);
+    },
+    (err) => {
+      console.warn('outgoing follow_requests snapshot error:', err.message);
+      onData([]);
+    }
+  );
+}
+
+export function subscribeFollowingList(
+  uid: string,
+  onData: (follows: FollowRecord[]) => void
+): Unsubscribe {
+  const q = query(collection(db, 'follows'), where('followerUid', '==', uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows: FollowRecord[] = snap.docs.map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        return {
+          id: String(data.id ?? d.id),
+          followerUid: String(data.followerUid ?? ''),
+          followerUsername: String(data.followerUsername ?? ''),
+          targetUid: String(data.targetUid ?? ''),
+          targetUsername: String(data.targetUsername ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      });
+      onData(rows);
+    },
+    (err) => {
+      console.warn('follows snapshot error:', err.message);
+      onData([]);
+    }
+  );
 }
 
 // ==========================================
@@ -918,39 +1358,7 @@ export async function sendRoomInviteByUsername(params: {
   }
 }
 
-export async function startDirectRoomWithPeer(params: {
-  fromProfile: PublicProfileRecord;
-  peer: PublicProfileRecord;
-}): Promise<CommunityRoomRecord> {
-  const sortedUids = [params.fromProfile.uid, params.peer.uid].sort();
-  const dmId = `dm_${sortedUids[0].slice(0, 20)}_${sortedUids[1].slice(0, 20)}`.replace(/[^a-zA-Z0-9_-]/g, '');
-
-  const existingJoined = await getDoc(doc(db, 'users', params.fromProfile.uid, 'joinedRooms', dmId)).catch(() => null);
-  if (existingJoined?.exists()) {
-    const existingRoom = await getDoc(doc(db, 'communityRooms', dmId)).catch(() => null);
-    if (existingRoom?.exists()) {
-      return mapRoom(existingRoom.data() as Record<string, unknown>, dmId);
-    }
-  }
-
-  const room = await createCommunityRoom({
-    creator: params.fromProfile,
-    name: `@${params.fromProfile.username} & @${params.peer.username}`,
-    description: `Private 1:1 study room between @${params.fromProfile.username} and @${params.peer.username}.`,
-    category: 'Study Group',
-    visibility: 'private',
-    customRoomId: dmId,
-    isDirectMessage: true,
-  });
-
-  await sendRoomInviteByUsername({
-    room,
-    fromProfile: params.fromProfile,
-    targetUsername: params.peer.username,
-  });
-
-  return room;
-}
+// Note: 1-on-1 Direct Messages are intentionally disabled (Group-Only Community policy).
 
 export function subscribeIncomingInvites(
   uid: string,
@@ -1086,7 +1494,10 @@ export async function sendCommunityMessage(params: {
   replyTo?: CommunityMessageRecord | null;
   examTag?: string;
 }): Promise<void> {
-  const cleanText = params.text.trim().slice(0, 2000);
+  if (params.room.frozen) {
+    throw new Error('This study group is currently frozen by a moderator.');
+  }
+  const cleanText = params.text.trim().slice(0, MAX_GROUP_MESSAGE_CHARS);
   const cleanImg = params.imageDataUrl ? params.imageDataUrl.slice(0, 275000) : '';
   if (!cleanText && !cleanImg) return;
 
@@ -1130,6 +1541,14 @@ export async function sendCommunityMessage(params: {
 
   try {
     await batch.commit();
+    if (cleanText) {
+      void mirrorRtdbGroupMessage({
+        groupId: params.room.id,
+        authorUid: params.profile.uid,
+        authorUsername: params.profile.username,
+        text: cleanText,
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `communityRooms/${params.room.id}/messages/${messageId}`);
   }
@@ -1178,7 +1597,7 @@ export async function editCommunityMessage(
   messageId: string,
   newText: string
 ): Promise<void> {
-  const cleanText = newText.trim().slice(0, 2000);
+  const cleanText = newText.trim().slice(0, MAX_GROUP_MESSAGE_CHARS);
   if (!cleanText) return;
   try {
     await updateDoc(doc(db, 'communityRooms', roomId, 'messages', messageId), {

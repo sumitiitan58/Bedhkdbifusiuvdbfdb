@@ -612,9 +612,9 @@ test('mergeOfficialMockTests auto-merges newly added starter DPPs and remaps cus
   assert.equal(merged.questions.filter((q) => q.testId === newStarterDpp.id).length, 1);
 });
 
-test('PCMB Formula Sheets catalog contains all 99 verified PDFs on disk with strict JEE/NEET branch & class isolation', () => {
-  assert.equal(PCMB_FORMULA_MATERIALS.length, 99);
-  assert.equal(PCMB_FORMULA_CHAPTERS.length, 33); // 8 Master + 1 Experimental Physics + 24 Biology
+test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NEET) on disk with strict JEE/NEET branch & class isolation', () => {
+  assert.equal(PCMB_FORMULA_MATERIALS.length, 171);
+  assert.equal(PCMB_FORMULA_CHAPTERS.length, 31); // 6 NEET Master + 1 Experimental Physics + 24 Biology
 
   const seenIds = new Set<string>();
   const seenSlugs = new Set<string>();
@@ -640,10 +640,10 @@ test('PCMB Formula Sheets catalog contains all 99 verified PDFs on disk with str
     assert.equal(mat.fileSizeBytes, size, `File size mismatch for ${mat.fileUrl}`);
   }
 
-  // Exact subject distribution: 29 Physics + 21 Chemistry + 23 Maths + 26 Biology = 99
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-physics').length, 29);
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-chemistry').length, 21);
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-mathematics').length, 23);
+  // Exact subject distribution: 61 Physics (32 JEE + 29 NEET) + 54 Chemistry (33 JEE + 21 NEET) + 30 Maths (JEE) + 26 Biology (NEET) = 171
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-physics').length, 61);
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-chemistry').length, 54);
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-mathematics').length, 30);
   assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-biology').length, 26);
 
   // Strict cohort counts & branch isolation
@@ -654,16 +654,16 @@ test('PCMB Formula Sheets catalog contains all 99 verified PDFs on disk with str
   const neet12 = filterMaterialsByCohort(PCMB_FORMULA_MATERIALS, 'class-12-neet');
   const neetDrop = filterMaterialsByCohort(PCMB_FORMULA_MATERIALS, 'neet-dropper');
 
-  // 11th JEE: 14 Phy + 10 Chem + 12 Math = 36 (0 Bio)
-  assert.equal(jee11.length, 36);
+  // 11th JEE: 18 Phy + 16 Chem + 15 Math = 49 (0 Bio)
+  assert.equal(jee11.length, 49);
   assert.equal(jee11.filter((m) => m.subjectId === 'subj-biology').length, 0);
 
-  // 12th JEE: 15 Phy + 11 Chem + 11 Math = 37 (0 Bio)
-  assert.equal(jee12.length, 37);
+  // 12th JEE: 14 Phy + 17 Chem + 15 Math = 46 (0 Bio)
+  assert.equal(jee12.length, 46);
   assert.equal(jee12.filter((m) => m.subjectId === 'subj-biology').length, 0);
 
-  // JEE Dropper: 29 Phy + 21 Chem + 23 Math = 73 (0 Bio)
-  assert.equal(jeeDrop.length, 73);
+  // JEE Dropper: 32 Phy + 33 Chem + 30 Math = 95 (0 Bio)
+  assert.equal(jeeDrop.length, 95);
   assert.equal(jeeDrop.filter((m) => m.subjectId === 'subj-biology').length, 0);
 
   // 11th NEET: 14 Phy + 10 Chem + 15 Bio = 39 (0 Math)

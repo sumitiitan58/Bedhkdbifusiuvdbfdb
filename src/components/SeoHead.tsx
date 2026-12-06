@@ -70,11 +70,50 @@ export function SeoHead({
 
     const ldId = 'prepskm-route-jsonld';
     const existingScript = document.getElementById(ldId);
-    if (jsonLd) {
+    const breadcrumbNode =
+      normalizedPath !== '/'
+        ? {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Prepskm', item: `${CANONICAL_ORIGIN}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: title.split('|')[0].split('—')[0].trim() || BRAND_CONFIG.name,
+                item: canonicalUrl,
+              },
+            ],
+          }
+        : null;
+
+    let resolvedJsonLd: Record<string, unknown> | null = jsonLd ?? null;
+    if (breadcrumbNode) {
+      if (!resolvedJsonLd) {
+        resolvedJsonLd = { '@context': 'https://schema.org', ...breadcrumbNode };
+      } else {
+        const serialized = JSON.stringify(resolvedJsonLd);
+        if (!serialized.includes('BreadcrumbList')) {
+          if (Array.isArray(resolvedJsonLd['@graph'])) {
+            resolvedJsonLd = {
+              ...resolvedJsonLd,
+              '@graph': [...(resolvedJsonLd['@graph'] as unknown[]), breadcrumbNode],
+            };
+          } else {
+            const { ['@context']: ctx, ...rest } = resolvedJsonLd;
+            resolvedJsonLd = {
+              '@context': ctx ?? 'https://schema.org',
+              '@graph': [rest, breadcrumbNode],
+            };
+          }
+        }
+      }
+    }
+
+    if (resolvedJsonLd) {
       const script = existingScript ?? document.createElement('script');
       script.id = ldId;
       script.setAttribute('type', 'application/ld+json');
-      script.textContent = JSON.stringify(jsonLd);
+      script.textContent = JSON.stringify(resolvedJsonLd);
       if (!existingScript) {
         document.head.appendChild(script);
       }

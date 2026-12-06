@@ -18,8 +18,11 @@ import {
   Maximize2,
   Minimize,
   Minimize2,
+  BookOpenText,
+  Moon,
   RotateCcw,
   ScrollText,
+  Sun,
   Volume2,
   VolumeX,
   ZoomIn,
@@ -581,9 +584,22 @@ export function FullPdfViewer({
         : 'Loading PDF…'
       : formatBookPageLabel(visiblePages, numPages);
 
+  const [pdfTheme, setPdfTheme] = useState<'light' | 'sepia' | 'dark'>('light');
+  const cyclePdfTheme = () => {
+    playClick();
+    setPdfTheme((prev) => (prev === 'light' ? 'sepia' : prev === 'sepia' ? 'dark' : 'light'));
+  };
+
+  const pdfThemeBg =
+    pdfTheme === 'light'
+      ? 'bg-[#F8FAFC] text-[#0F172A]'
+      : pdfTheme === 'sepia'
+        ? 'bg-[#FBF5E6] text-[#2C2218]'
+        : 'bg-[#0B0F19] text-slate-100';
+
   const rootContainerClass = effectiveFullPage
-    ? 'fixed inset-0 z-[9999] w-screen h-[100dvh] flex flex-col bg-[#070D1B] text-slate-100'
-    : 'flex flex-col w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#0B1426] text-slate-100 overflow-hidden shadow-lg';
+    ? `fixed inset-0 z-[9999] w-screen h-[100dvh] flex flex-col ${pdfThemeBg}`
+    : `flex flex-col w-full rounded-2xl border border-slate-200 dark:border-slate-800 ${pdfThemeBg} overflow-hidden shadow-lg`;
 
   const viewerNode = (
     <motion.div
@@ -763,6 +779,20 @@ export function FullPdfViewer({
               )}
             </button>
           )}
+
+          {/* 3-Mode PDF Reading Theme Toggle (Light / Eye-Care Sepia / AMOLED Dark) */}
+          <button
+            type="button"
+            onClick={cyclePdfTheme}
+            aria-label={`PDF reading theme: ${pdfTheme}`}
+            title={`PDF Theme: ${pdfTheme === 'light' ? 'Light (#FFFFFF)' : pdfTheme === 'sepia' ? 'Eye-Care Sepia (#FBF5E6)' : 'AMOLED Dark (#0B0F19)'}`}
+            className="inline-flex items-center gap-1 h-8 px-2 rounded-lg border border-slate-700/80 text-slate-200 hover:bg-slate-800 text-[11px] font-semibold transition-colors whitespace-nowrap"
+          >
+            {pdfTheme === 'light' && <Sun className="w-3.5 h-3.5 text-amber-400" />}
+            {pdfTheme === 'sepia' && <BookOpenText className="w-3.5 h-3.5 text-amber-300" />}
+            {pdfTheme === 'dark' && <Moon className="w-3.5 h-3.5 text-cyan-400" />}
+            <span className="hidden sm:inline capitalize">{pdfTheme}</span>
+          </button>
 
           {/* SFX Toggle */}
           <button

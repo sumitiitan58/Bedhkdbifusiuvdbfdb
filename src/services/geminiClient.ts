@@ -572,3 +572,96 @@ export async function requestEducationalDiagram(payload: {
   return { diagram: data.diagram, provider: data.provider };
 }
 
+export interface PrepsAiVisionSolution {
+  subject: string;
+  chapter: string;
+  topic: string;
+  difficulty: string;
+  extractedQuestion: string;
+  diagramDescription?: string;
+  givenData: string[];
+  formulasUsed: string[];
+  steps: string[];
+  finalAnswer: string;
+  examTipHinglish: string;
+  commonMistake: string;
+}
+
+export async function requestPrepsAiImageAnalysis(payload: {
+  imageBase64: string;
+  mimeType: string;
+  message?: string;
+  examTrack?: string;
+}): Promise<{ solution: PrepsAiVisionSolution; provider?: string }> {
+  const data = await postJson<{
+    solution?: PrepsAiVisionSolution;
+    provider?: string;
+  }>(
+    '/api/preps-ai',
+    {
+      mode: 'ocr-solve',
+      imageBase64: payload.imageBase64,
+      mimeType: payload.mimeType,
+      message: payload.message,
+      examTrack: payload.examTrack,
+    },
+    { timeoutMs: 42_000, maxRetries: 1 }
+  );
+
+  if (!data.solution || !Array.isArray(data.solution.steps)) {
+    throw new ApiHttpError(
+      'Preps AI Vision could not extract structured steps from this image. Try a clearer photo.',
+      502
+    );
+  }
+
+  return {
+    solution: data.solution,
+    provider: data.provider,
+  };
+}
+
+export interface BulkPdfAiClassificationItem {
+  fileName: string;
+  cleanTitle: string;
+  examTarget: 'JEE' | 'NEET' | 'JEE+NEET' | 'CBSE' | 'BSEB' | 'UNKNOWN';
+  classLevel: '11' | '12' | 'Dropper' | 'Auto';
+  subjectId: string;
+  chapterId: string;
+  resourceType: 'Formula Sheets' | 'Short Notes' | 'Mind Maps' | 'Chapter PYQs' | 'Chapter DPPs';
+  confidence: 'high' | 'medium' | 'review';
+  reason: string;
+}
+
+export async function requestBulkPdfClassification(payload: {
+  fileNames: string[];
+  subjects: Array<{ id: string; name: string }>;
+  chapters: Array<{ id: string; name: string; subjectId: string; cohorts?: string[] }>;
+}): Promise<{ items: BulkPdfAiClassificationItem[]; provider?: string }> {
+  const CHUNK_SIZE = 35;
+  const allItems: BulkPdfAiClassificationItem[] = [];
+  let providerName: string | undefined;
+
+  for (let i = 0; i < payload.fileNames.length; i += CHUNK_SIZE) {
+    const chunk = payload.fileNames.slice(i, i + CHUNK_SIZE);
+    const data = await postJson<{
+      items?: BulkPdfAiClassificationItem[];
+      provider?: string;
+    }>(
+      '/api/admin/classify-pdfs',
+      {
+        fileNames: chunk,
+        subjects: payload.subjects,
+        chapters: payload.chapters,
+      },
+      { timeoutMs: 45_000, maxRetries: 1 }
+    );
+    if (Array.isArray(data.items)) {
+      allItems.push(...data.items);
+    }
+    if (data.provider) providerName = data.provider;
+  }
+
+  return { items: allItems, provider: providerName };
+}
+

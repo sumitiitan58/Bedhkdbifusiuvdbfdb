@@ -106,7 +106,7 @@ export default function CbtMocksPage() {
   return (
     <PageLayout>
       <SeoHead
-        title="Free JEE Main & NEET NTA CBT Mock Tests | Prepskm"
+        title="Free NTA CBT Mock Tests for JEE & NEET | Prepskm"
         description="Attempt free full-syllabus NTA-pattern JEE Main (300 marks) and NEET UG (720 marks) CBT mock tests with +4/-1 marking, solutions, and rank analytics."
         canonicalPath="/cbt-mocks"
         keywords="NEET UG mock test free online, NEET 180 questions 720 marks CBT test, JEE Main full mock test NTA pattern, free NEET UG mock test 01 02 03 04 05, PREPSKM CBT mocks"
@@ -140,7 +140,7 @@ export default function CbtMocksPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-xl border border-slate-200 dark:border-white/[0.10] bg-white dark:bg-[#111114] p-1">
+            <div className="inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-white/[0.10] bg-white dark:bg-[#111114] p-1 gap-1">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -157,13 +157,19 @@ export default function CbtMocksPage() {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                     patternFilter === tab.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[#1D4ED8] text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   {tab.label}
                 </button>
               ))}
+              <Link
+                to="/bseb-2027"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 whitespace-nowrap"
+              >
+                BSEB 50% OMR Simulator →
+              </Link>
             </div>
 
             <label htmlFor="cbt-cohort-filter" className="sr-only">

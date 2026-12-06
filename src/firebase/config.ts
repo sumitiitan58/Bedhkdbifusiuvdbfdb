@@ -1,6 +1,22 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  initializeAuth,
+  inMemoryPersistence,
+  type Auth,
+} from 'firebase/auth';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  memoryLocalCache,
+  type Firestore,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -14,31 +30,66 @@ export const app = initializeApp(firebaseConfig);
 const firestoreDatabaseId = (
   firebaseConfig as { firestoreDatabaseId?: string }
 ).firestoreDatabaseId;
-export const db = firestoreDatabaseId
-  ? getFirestore(app, firestoreDatabaseId)
-  : getFirestore(app);
-export const auth = getAuth(app);
+
+/**
+ * Use Firestore memory cache instead of IndexedDB persistentLocalCache to prevent
+ * WebKit/Safari/iframe "Database deleted by request of the user" crashes when
+ * browser storage is cleared or restricted.
+ */
+function createResilientFirestore(): Firestore {
+  try {
+    return firestoreDatabaseId
+      ? initializeFirestore(app, { localCache: memoryLocalCache() }, firestoreDatabaseId)
+      : initializeFirestore(app, { localCache: memoryLocalCache() });
+  } catch {
+    return firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
+  }
+}
+
+/**
+ * Avoid Firebase Auth's default indexedDBLocalPersistence (firebaseLocalStorageDb),
+ * which triggers WebKit "Database deleted by request of the user" errors in Safari/iPadOS
+ * and embedded preview iframes. localStorage -> sessionStorage -> memory preserves logins reliably.
+ */
+function createResilientAuth(): Auth {
+  try {
+    return initializeAuth(app, {
+      persistence: [
+        browserLocalPersistence,
+        browserSessionPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
+export const db = createResilientFirestore();
+export const auth = createResilientAuth();
 export const storage = getStorage(app);
 /**
- * Provisioned Google OAuth 2.0 Workspace scopes unified on the primary Firebase
- * GoogleAuthProvider so a single Google Sign-In grants Firebase Auth + Google
- * Sheets + Google Tasks access seamlessly (SSO).
+ * Primary Firebase GoogleAuthProvider uses basic sign-in scopes ONLY (profile & email)
+ * so login never triggers Google OAuth sensitive-scope verification warnings or 100-user caps.
+ * Optional Google Sheets / Tasks sync uses `workspaceGoogleProvider` only when explicitly requested.
  */
 export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/drive',
-  'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/drive.readonly',
   'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/spreadsheets.readonly',
   'https://www.googleapis.com/auth/tasks',
-  'https://www.googleapis.com/auth/tasks.readonly',
 ] as const;
 
 export const googleProvider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  googleProvider.addScope(scope);
-}
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function createWorkspaceGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  for (const scope of WORKSPACE_SCOPES) {
+    provider.addScope(scope);
+  }
+  provider.setCustomParameters({ prompt: 'consent select_account' });
+  return provider;
+}
 
 export enum OperationType {
   CREATE = 'create',

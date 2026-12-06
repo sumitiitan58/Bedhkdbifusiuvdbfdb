@@ -228,14 +228,14 @@ const TRANSLATIONS: Record<string, TranslationEntry> = {
     id: 'Apex Arena',
   },
   'sidebar.profile': {
-    en: 'Profile & Streaks',
-    hinglish: 'Profile & Heatmap',
-    hi: 'प्रोफ़ाइल व स्ट्रीक',
-    es: 'Perfil y Rachas',
-    ar: 'الملف والسلسلة',
-    fr: 'Profil & Séries',
-    pt: 'Perfil e Sequência',
-    id: 'Profil & Streak',
+    en: 'Profile & Settings',
+    hinglish: 'Profile & Settings',
+    hi: 'प्रोफ़ाइल व सेटिंग्स',
+    es: 'Perfil y Ajustes',
+    ar: 'الملف والإعدادات',
+    fr: 'Profil & Paramètres',
+    pt: 'Perfil e Ajustes',
+    id: 'Profil & Pengaturan',
   },
 
   // Top Bar Controls
