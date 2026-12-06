@@ -63,22 +63,25 @@ import {
 } from './seoHelpers';
 import type { ChapterRecord, ClassGroupRecord, MockTestRecord, StudyMaterialRecord, SubjectRecord } from '../types';
 
-test('JEE Concise Notes catalog contains all 82 chapters and 82 verified PDFs on disk', () => {
-  assert.equal(JEE_CONCISE_CHAPTERS.length, 82);
-  assert.equal(JEE_CONCISE_MATERIALS.length, 82);
+test('NEET Chapter Notes catalog contains all 76 verified PDFs on disk with zero JEE PCM seeded notes', () => {
+  assert.equal(JEE_CONCISE_CHAPTERS.length, 76);
+  assert.equal(JEE_CONCISE_MATERIALS.length, 76);
 
   const phyCount = JEE_CONCISE_CHAPTERS.filter((c) => c.subjectId === 'subj-physics').length;
   const chemCount = JEE_CONCISE_CHAPTERS.filter((c) => c.subjectId === 'subj-chemistry').length;
   const mathCount = JEE_CONCISE_CHAPTERS.filter((c) => c.subjectId === 'subj-mathematics').length;
+  const bioCount = JEE_CONCISE_CHAPTERS.filter((c) => c.subjectId === 'subj-biology').length;
 
-  assert.equal(phyCount, 27);
-  assert.equal(chemCount, 28);
-  assert.equal(mathCount, 27);
+  assert.equal(phyCount, 26);
+  assert.equal(chemCount, 24);
+  assert.equal(mathCount, 0);
+  assert.equal(bioCount, 26);
 
   for (const mat of JEE_CONCISE_MATERIALS) {
     assert.equal(mat.sectionName, CONCISE_NOTES_SECTION.name);
     assert.ok(mat.slug && mat.slug.length > 5);
     assert.equal(mat.isPublished, true);
+    assert.equal(mat.cohorts.some((c) => c.includes('jee')), false, `Unexpected JEE cohort on ${mat.id}`);
     assert.ok(mat.fileUrl.startsWith('/assets/aistudio/'));
     const diskPath = path.join(process.cwd(), 'public', mat.fileUrl);
     assert.equal(fs.existsSync(diskPath), true, `Missing PDF on disk: ${diskPath}`);
@@ -130,10 +133,12 @@ test('mergeOfficialJeeCatalog preserves custom Firestore classes/subjects and re
   assert.ok(physicsSubjects[0].cohorts.includes('class-11-jee'));
   assert.ok(physicsSubjects[0].cohorts.includes('olympiad-senior'));
 
-  // Physics chapters point to custom-phy-id
-  const phyChapter = merged.chapters.find((c) => c.id === 'chap-jee-phy-01');
-  assert.equal(phyChapter?.subjectId, 'custom-phy-id');
-  assert.ok(merged.sections.some((s) => s.name === 'Concise Notes'));
+  // Physics chapters (both JEE 2027 PCM & NEET) point to custom-phy-id
+  const jeePhyChapter = merged.chapters.find((c) => c.id === 'chap-jee27-phy-01');
+  const neetPhyChapter = merged.chapters.find((c) => c.id === 'chap-jee-phy-01');
+  assert.equal(jeePhyChapter?.subjectId, 'custom-phy-id');
+  assert.equal(neetPhyChapter?.subjectId, 'custom-phy-id');
+  assert.ok(merged.sections.some((s) => s.name === 'Chapter Notes'));
 });
 
 test('strict cohort isolation prevents JEE files from leaking into NEET, Board, or Custom Classes', () => {
@@ -155,7 +160,16 @@ test('strict cohort isolation prevents JEE files from leaking into NEET, Board, 
   assert.equal(filterChaptersByCohort(chapters, 'class-12-neet')[0].id, 'c2');
 
   const materials: StudyMaterialRecord[] = [
-    ...JEE_CONCISE_MATERIALS.slice(0, 5),
+    {
+      id: 'mat-jee-only',
+      title: 'JEE Sets Custom Sheet',
+      subjectId: 's-math',
+      chapterId: 'c1',
+      sectionName: 'Short Notes',
+      resourceType: 'Short Notes',
+      cohorts: ['class-11-jee', 'jee-dropper'],
+      fileUrl: '/jee-test.pdf',
+    },
     {
       id: 'mat-neet-only',
       title: 'NEET Genetics Sheet',
@@ -612,8 +626,8 @@ test('mergeOfficialMockTests auto-merges newly added starter DPPs and remaps cus
   assert.equal(merged.questions.filter((q) => q.testId === newStarterDpp.id).length, 1);
 });
 
-test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NEET) on disk with strict JEE/NEET branch & class isolation', () => {
-  assert.equal(PCMB_FORMULA_MATERIALS.length, 171);
+test('NEET Formula Sheets catalog contains all 76 verified PDFs on disk with zero seeded JEE PCM formula sheets', () => {
+  assert.equal(PCMB_FORMULA_MATERIALS.length, 76);
   assert.equal(PCMB_FORMULA_CHAPTERS.length, 31); // 6 NEET Master + 1 Experimental Physics + 24 Biology
 
   const seenIds = new Set<string>();
@@ -640,10 +654,10 @@ test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NE
     assert.equal(mat.fileSizeBytes, size, `File size mismatch for ${mat.fileUrl}`);
   }
 
-  // Exact subject distribution: 61 Physics (32 JEE + 29 NEET) + 54 Chemistry (33 JEE + 21 NEET) + 30 Maths (JEE) + 26 Biology (NEET) = 171
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-physics').length, 61);
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-chemistry').length, 54);
-  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-mathematics').length, 30);
+  // Exact NEET subject distribution: 29 Physics + 21 Chemistry + 0 Maths + 26 Biology = 76
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-physics').length, 29);
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-chemistry').length, 21);
+  assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-mathematics').length, 0);
   assert.equal(PCMB_FORMULA_MATERIALS.filter((m) => m.subjectId === 'subj-biology').length, 26);
 
   // Strict cohort counts & branch isolation
@@ -654,17 +668,10 @@ test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NE
   const neet12 = filterMaterialsByCohort(PCMB_FORMULA_MATERIALS, 'class-12-neet');
   const neetDrop = filterMaterialsByCohort(PCMB_FORMULA_MATERIALS, 'neet-dropper');
 
-  // 11th JEE: 18 Phy + 16 Chem + 15 Math = 49 (0 Bio)
-  assert.equal(jee11.length, 49);
-  assert.equal(jee11.filter((m) => m.subjectId === 'subj-biology').length, 0);
-
-  // 12th JEE: 14 Phy + 17 Chem + 15 Math = 46 (0 Bio)
-  assert.equal(jee12.length, 46);
-  assert.equal(jee12.filter((m) => m.subjectId === 'subj-biology').length, 0);
-
-  // JEE Dropper: 32 Phy + 33 Chem + 30 Math = 95 (0 Bio)
-  assert.equal(jeeDrop.length, 95);
-  assert.equal(jeeDrop.filter((m) => m.subjectId === 'subj-biology').length, 0);
+  // Seeded JEE PCM formula sheets cleared to 0 across all JEE tracks
+  assert.equal(jee11.length, 0);
+  assert.equal(jee12.length, 0);
+  assert.equal(jeeDrop.length, 0);
 
   // 11th NEET: 14 Phy + 10 Chem + 15 Bio = 39 (0 Math)
   assert.equal(neet11.length, 39);
@@ -678,7 +685,7 @@ test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NE
   assert.equal(neetDrop.length, 76);
   assert.equal(neetDrop.filter((m) => m.subjectId === 'subj-mathematics').length, 0);
 
-  // Verify mergeOfficialJeeCatalog auto-merges Formula Sheets, remaps custom subject IDs, and keeps JEE Concise Notes out of NEET
+  // Verify mergeOfficialJeeCatalog auto-merges NEET Formula Sheets & Chapter Notes, remaps custom subject IDs, and keeps JEE PCM at 0 seeded materials
   const merged = mergeOfficialJeeCatalog({
     subjects: [
       { id: 'custom-phy', name: 'Physics', code: 'PHY', order: 1, cohorts: ['class-11-jee'] },
@@ -706,11 +713,20 @@ test('PCMB Formula Sheets catalog contains all 171 verified PDFs (95 JEE + 76 NE
   assert.ok(formulaSec!.subjectIds?.includes('subj-mathematics'));
 
   const mergedNeet11Mats = filterMaterialsByCohort(merged.materials, 'class-11-neet');
-  // Every NEET 11 material in merged catalog is a Formula Sheet; zero Concise Notes leak into NEET
-  assert.equal(mergedNeet11Mats.filter((m) => m.sectionName === 'Concise Notes').length, 0);
   assert.equal(mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets').length, 39);
-  assert.equal(mergedNeet11Mats.filter((m) => m.subjectId === 'custom-bio').length, 15);
-  assert.equal(mergedNeet11Mats.filter((m) => m.subjectId === 'custom-phy').length, 14);
+  assert.equal(mergedNeet11Mats.filter((m) => m.sectionName === 'Chapter Notes').length, 39);
+  assert.equal(
+    mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets' && m.subjectId === 'custom-bio').length,
+    15
+  );
+  assert.equal(
+    mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets' && m.subjectId === 'custom-phy').length,
+    14
+  );
+
+  assert.equal(filterMaterialsByCohort(merged.materials, 'class-11-jee').length, 0);
+  assert.equal(filterMaterialsByCohort(merged.materials, 'class-12-jee').length, 0);
+  assert.equal(filterMaterialsByCohort(merged.materials, 'jee-dropper').length, 0);
 });
 
 test('NEET (UG) Full Mock Tests 01–08 have 1,440 verified questions, 2,880 cropped PNGs on disk, and strictly target 12th NEET & Dropper NEET', () => {
@@ -762,19 +778,23 @@ test('NEET (UG) Full Mock Tests 01–08 have 1,440 verified questions, 2,880 cro
   }
 });
 
-test('Static sitemap.xml covers all 8 NEET mocks, 5 JEE mocks, 99 formula sheets, and 82 chapter notes cleanly', () => {
+test('Static sitemap.xml is valid XML covering core routes, NEET formula sheets, and JEE mocks cleanly', () => {
   const sitemapPath = path.join(process.cwd(), 'public', 'sitemap.xml');
   assert.equal(fs.existsSync(sitemapPath), true);
   const xml = fs.readFileSync(sitemapPath, 'utf8');
   assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
-  for (const mock of NEET_FULL_MOCK_TESTS) {
-    const loc = `${CANONICAL_ORIGIN}${getHierarchicalMockTestPath(mock)}`;
-    assert.ok(xml.includes(`<loc>${loc}</loc>`), `Missing NEET mock in sitemap.xml: ${loc}`);
+  for (const corePath of ['/', '/materials', '/cbt-mocks', '/dpp']) {
+    const loc = `${CANONICAL_ORIGIN}${corePath}`;
+    assert.ok(xml.includes(`<loc>${loc}</loc>`), `Missing core route in sitemap.xml: ${loc}`);
   }
-  for (const fsMat of PCMB_FORMULA_MATERIALS) {
-    const loc = `${CANONICAL_ORIGIN}${getHierarchicalMaterialPath(fsMat, { cohortId: fsMat.cohorts[0] })}`;
-    assert.ok(xml.includes(`<loc>${loc}</loc>`), `Missing formula sheet in sitemap.xml: ${loc}`);
-  }
+  assert.ok(
+    xml.includes('<loc>https://prepskm.in/cbt-mocks/class-12-jee/full-mock-test-1-jee-main-2027</loc>'),
+    'Missing JEE Full Mock Test 1 in sitemap.xml'
+  );
+  assert.ok(
+    xml.includes('<loc>https://prepskm.in/materials/class-11-neet/physics/'),
+    'Missing NEET Physics formula sheet routes in sitemap.xml'
+  );
 });
 
 

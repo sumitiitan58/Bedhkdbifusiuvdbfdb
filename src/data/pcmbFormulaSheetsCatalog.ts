@@ -5,10 +5,6 @@ import type {
   StudyMaterialRecord,
 } from '../types';
 import { generateCleanSlug } from '../utils/seoHelpers';
-import {
-  JEE_FORMULA_MATERIALS,
-  JEE_FORMULA_SHEETS_CATALOG,
-} from './jeeFormulaSheetsCatalog';
 
 export const FORMULA_SHEETS_SECTION: SectionRecord = {
   id: 'sec-formula-sheets',
@@ -18,7 +14,7 @@ export const FORMULA_SHEETS_SECTION: SectionRecord = {
   scope: 'subjects',
   subjectIds: ['subj-physics', 'subj-chemistry', 'subj-mathematics', 'subj-biology'],
   description:
-    'Rapid-recall chapter-wise Master Formula Sheets for JEE (95 Physics, Chemistry & Mathematics PDFs) and NEET (76 Physics, Chemistry & Biology PDFs).',
+    'Rapid-recall chapter-wise Formula Sheets for NEET (Physics, Chemistry & Biology) and admin-uploaded JEE PCM Formula Sheets.',
 };
 
 type PcmbSubjectId = 'subj-physics' | 'subj-chemistry' | 'subj-mathematics' | 'subj-biology';
@@ -1443,10 +1439,6 @@ export const PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS: Record<string, string[]> = 
     if (!map[spec.chapterId]) map[spec.chapterId] = new Set<string>();
     for (const c of spec.cohorts) map[spec.chapterId].add(c);
   }
-  for (const jeeSpec of JEE_FORMULA_SHEETS_CATALOG) {
-    if (!map[jeeSpec.chapterId]) map[jeeSpec.chapterId] = new Set<string>();
-    for (const c of jeeSpec.cohorts) map[jeeSpec.chapterId].add(c);
-  }
   const result: Record<string, string[]> = {};
   for (const [chapId, set] of Object.entries(map)) {
     result[chapId] = Array.from(set);
@@ -1484,11 +1476,7 @@ const NEET_FORMULA_MATERIALS: StudyMaterialRecord[] = FORMULA_SPECS.map((s) => {
 });
 
 /**
- * All 171 PCMB Formula Sheet PDFs mapped strictly to their exam tracks:
- * - JEE (95 dedicated Master Formula Sheets): 32 Physics + 33 Chemistry + 30 Mathematics
- * - NEET (76 Formula Sheets): 29 Physics + 21 Chemistry + 26 Biology
+ * Official NEET Formula Sheet PDFs (76 PDFs: 29 Physics + 21 Chemistry + 26 Biology).
+ * Seeded JEE PCM formula sheets have been cleared so JEE 2027 PCM chapters stay clean for admin uploads.
  */
-export const PCMB_FORMULA_MATERIALS: StudyMaterialRecord[] = [
-  ...JEE_FORMULA_MATERIALS,
-  ...NEET_FORMULA_MATERIALS,
-];
+export const PCMB_FORMULA_MATERIALS: StudyMaterialRecord[] = [...NEET_FORMULA_MATERIALS];

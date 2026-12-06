@@ -280,7 +280,7 @@ export default function AdminPage() {
       playSuccess();
       setFeedback({
         type: 'ok',
-        text: 'Starter curriculum + 82 JEE Concise Notes chapters synced to live Firestore.',
+        text: 'Starter curriculum + all 96 JEE 2027 PCM Master Syllabus chapters synced to live Firestore.',
       });
     } catch (err) {
       setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'Seeding failed.' });
@@ -297,7 +297,7 @@ export default function AdminPage() {
       playSuccess();
       setFeedback({
         type: 'ok',
-        text: 'Synced Concise Notes section + all 82 Class 11 & Class 12 JEE chapters & PDFs to Firestore!',
+        text: 'Synced all 96 JEE 2027 PCM Master Syllabus chapters (Physics: 33 | Chemistry: 33 | Maths: 30) to Firestore!',
       });
     } catch (err) {
       setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'JEE Notes sync failed.' });

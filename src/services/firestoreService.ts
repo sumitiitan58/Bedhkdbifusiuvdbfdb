@@ -38,6 +38,7 @@ import {
   STARTER_TESTS,
 } from './starterCatalog';
 import { STARTER_CLASS_GROUPS } from './platformRegistry';
+import { JEE_2027_PCM_CHAPTERS } from '../data/jee2027PcmSyllabus';
 import {
   CONCISE_NOTES_SECTION,
   JEE_CONCISE_CHAPTERS,
@@ -525,6 +526,13 @@ export async function saveChapter(chapter: Omit<ChapterRecord, 'createdAt' | 'up
   const path = `chapters/${chapter.id}`;
   const syncedCohorts = expandWithDropperMirror(chapter.cohorts).cohorts.slice(0, 30);
   try {
+    const optionalSyllabusFields = {
+      ...(typeof chapter.syllabusNumber === 'number' ? { syllabusNumber: chapter.syllabusNumber } : {}),
+      ...(chapter.classLabel ? { classLabel: chapter.classLabel } : {}),
+      ...(chapter.branch ? { branch: chapter.branch } : {}),
+      ...(chapter.examScope ? { examScope: chapter.examScope } : {}),
+      ...(chapter.topicsSummary ? { topicsSummary: chapter.topicsSummary } : {}),
+    };
     if (isEdit) {
       await updateDoc(doc(db, 'chapters', chapter.id), {
         subjectId: chapter.subjectId,
@@ -533,6 +541,7 @@ export async function saveChapter(chapter: Omit<ChapterRecord, 'createdAt' | 'up
         cohorts: syncedCohorts,
         weightageMarks: chapter.weightageMarks,
         difficulty: chapter.difficulty,
+        ...optionalSyllabusFields,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -544,6 +553,7 @@ export async function saveChapter(chapter: Omit<ChapterRecord, 'createdAt' | 'up
         cohorts: syncedCohorts,
         weightageMarks: chapter.weightageMarks,
         difficulty: chapter.difficulty,
+        ...optionalSyllabusFields,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -824,6 +834,9 @@ export async function saveIqSettings(cfg: IQConfig): Promise<void> {
 export async function syncJeeConciseNotesToFirestore(): Promise<void> {
   try {
     await saveSection(CONCISE_NOTES_SECTION, false);
+    for (const ch of JEE_2027_PCM_CHAPTERS) {
+      await saveChapter(ch, false);
+    }
     for (const ch of JEE_CONCISE_CHAPTERS) {
       await saveChapter(ch, false);
     }

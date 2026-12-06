@@ -38,10 +38,10 @@ interface ChapterNoteSpec {
   summary: string;
 }
 
-const PC_11 = ['class-11-jee', 'class-11-neet', 'jee-dropper', 'neet-dropper'];
-const PC_12 = ['class-12-jee', 'class-12-neet', 'jee-dropper', 'neet-dropper'];
-const M_11 = ['class-11-jee', 'jee-dropper'];
-const M_12 = ['class-12-jee', 'jee-dropper'];
+const PC_11 = ['class-11-neet', 'neet-dropper'];
+const PC_12 = ['class-12-neet', 'neet-dropper'];
+const M_11: string[] = [];
+const M_12: string[] = [];
 const B_11 = ['class-11-neet', 'neet-dropper'];
 const B_12 = ['class-12-neet', 'neet-dropper'];
 
@@ -1781,7 +1781,11 @@ const SPECS: ChapterNoteSpec[] = [
   },
 ];
 
-export const JEE_CONCISE_CHAPTERS: ChapterRecord[] = SPECS.map((s) => ({
+const ACTIVE_NEET_NOTE_SPECS = SPECS.filter(
+  (s) => s.subjectId !== 'subj-mathematics' && s.cohorts.length > 0
+);
+
+export const JEE_CONCISE_CHAPTERS: ChapterRecord[] = ACTIVE_NEET_NOTE_SPECS.map((s) => ({
   id: s.id,
   subjectId: s.subjectId,
   name: s.name,
@@ -1791,9 +1795,9 @@ export const JEE_CONCISE_CHAPTERS: ChapterRecord[] = SPECS.map((s) => ({
   difficulty: s.difficulty,
 }));
 
-export const JEE_CONCISE_MATERIALS: StudyMaterialRecord[] = SPECS.map((s) => {
+export const JEE_CONCISE_MATERIALS: StudyMaterialRecord[] = ACTIVE_NEET_NOTE_SPECS.map((s) => {
   const cleanChapter = s.name.replace(/^\d+\.\s*/, '');
-  const cleanTitle = `${cleanChapter} — ${s.classLevel} ${s.trackLabel} ${s.subjectName} Chapter Notes PDF`;
+  const cleanTitle = `${cleanChapter} — ${s.classLevel} NEET ${s.subjectName} Chapter Notes PDF`;
   const slug = generateCleanSlug(
     `${s.subjectName}-${s.classLevel}-${cleanChapter}-chapter-notes`
   );
@@ -1814,9 +1818,9 @@ export const JEE_CONCISE_MATERIALS: StudyMaterialRecord[] = SPECS.map((s) => {
     slug,
     seoSlug: slug,
     seoKeywords: s.keywords,
-    seoDescription: `Read full-screen & download free ${s.classLevel} ${s.trackLabel} ${s.subjectName} Chapter Notes PDF for ${cleanChapter} (5 pages) on PREPSKM.IN. ${s.summary}`,
+    seoDescription: `Read full-screen & download free ${s.classLevel} NEET ${s.subjectName} Chapter Notes PDF for ${cleanChapter} (5 pages) on PREPSKM.IN. ${s.summary}`,
     isPublished: true,
-    description: `${s.classLevel} ${s.trackLabel} Chapter Notes (5 Pages) · ${s.summary}`,
+    description: `${s.classLevel} NEET Chapter Notes (5 Pages) · ${s.summary}`,
     createdAtIso: '2026-11-23T00:00:00.000Z',
     updatedAt: '2026-11-23',
   };

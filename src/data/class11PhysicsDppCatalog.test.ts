@@ -4,12 +4,12 @@ import {
   CLASS_11_PHYSICS_DPP_QUESTIONS,
   CLASS_11_PHYSICS_DPP_TESTS,
 } from './class11PhysicsDppCatalog';
-import { JEE_CONCISE_CHAPTERS } from './jeeConciseNotesCatalog';
+import { JEE_2027_PCM_CHAPTERS } from './jee2027PcmSyllabus';
 
 describe('class11PhysicsDppCatalog', () => {
   it('provides all 14 published Class 11 Physics chapter-wise DPPs mapped to valid chapters', () => {
     assert.equal(CLASS_11_PHYSICS_DPP_TESTS.length, 14);
-    const validChapterIds = new Set(JEE_CONCISE_CHAPTERS.map((c) => c.id));
+    const validChapterIds = new Set(JEE_2027_PCM_CHAPTERS.map((c) => c.id));
     const seenTestIds = new Set<string>();
 
     for (const test of CLASS_11_PHYSICS_DPP_TESTS) {

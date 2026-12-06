@@ -55,6 +55,7 @@ const CHAPTER_ALIASES: Record<string, string[]> = {
   poc: ['purification', 'characterisation of organic'],
   pnc: ['permutations', 'combinations'],
   aod: ['application of derivatives'],
+  mod: ['method of differentiation'],
   auc: ['area under curves'],
   itf: ['inverse trigonometric'],
   nlm: ['laws of motion', 'friction'],
@@ -77,6 +78,14 @@ const CHAPTER_ALIASES: Record<string, string[]> = {
   alcohol: ['alcohols', 'phenols', 'ethers'],
   haloalkane: ['haloalkanes', 'haloarenes'],
   amine: ['amines'],
+  metallurgy: ['isolation of metals', 'metallurgy'],
+  salt: ['practical chemistry', 'salt analysis'],
+  capacitance: ['capacitance'],
+  circular: ['circular motion'],
+  experimental: ['experimental skills'],
+  logarithm: ['basic mathematics', 'logarithms'],
+  iupac: ['basic principles of organic', 'iupac'],
+  isomerism: ['basic principles of organic', 'isomerism'],
 };
 
 const STOP_WORDS = new Set([

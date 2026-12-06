@@ -5,6 +5,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
@@ -34,6 +35,11 @@ import {
   ChapterAddPdfModal,
   type InlinePdfCategory,
 } from '../components/materials/ChapterAddPdfModal';
+import {
+  Jee2027SyllabusHeader,
+  type ScopeFilterValue,
+} from '../components/materials/Jee2027SyllabusHeader';
+import { isJeeCohort } from '../data/jee2027PcmSyllabus';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
@@ -146,10 +152,35 @@ export default function MaterialsPage() {
   );
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [formulaClassFilter, setFormulaClassFilter] = useState<'all' | 'Class 11' | 'Class 12'>('all');
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilterValue>('all');
   const [searchQuery, setSearchQuery] = useState(queryParam || '');
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<ChapterWorkspaceTabId>('short-notes');
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
+  const [completedChapters, setCompletedChapters] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('prepskm_jee27_completed_chapters_v1');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleChapterDone = (chapterId: string) => {
+    playClick();
+    setCompletedChapters((prev) => {
+      const next = prev.includes(chapterId)
+        ? prev.filter((id) => id !== chapterId)
+        : [...prev, chapterId];
+      try {
+        window.localStorage.setItem('prepskm_jee27_completed_chapters_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   const [activeDpp, setActiveDpp] = useState<MockTestRecord | null>(null);
   const [customDppQuestions, setCustomDppQuestions] = useState<TestQuestionRecord[] | null>(null);
@@ -336,6 +367,7 @@ export default function MaterialsPage() {
       .filter((ch) => {
         if (selectedCohort !== 'all' && !visibleSubjectIds.has(ch.subjectId)) return false;
         if (selectedSubjectId && ch.subjectId !== selectedSubjectId) return false;
+        if (scopeFilter !== 'all' && ch.examScope && ch.examScope !== scopeFilter) return false;
         const chMats = cohortMaterials.filter((m) => m.chapterId === ch.id);
         if (onlyBookmarked && !chMats.some((m) => bookmarkSet.has(m.id))) return false;
         if (q) {
@@ -346,7 +378,13 @@ export default function MaterialsPage() {
               (m.description ?? '').toLowerCase().includes(q) ||
               (m.seoKeywords ?? '').toLowerCase().includes(q)
           );
-          return ch.name.toLowerCase().includes(q) || subName.includes(q) || matchesMaterial;
+          return (
+            ch.name.toLowerCase().includes(q) ||
+            (ch.topicsSummary ?? '').toLowerCase().includes(q) ||
+            (ch.branch ?? '').toLowerCase().includes(q) ||
+            subName.includes(q) ||
+            matchesMaterial
+          );
         }
         return true;
       })
@@ -356,12 +394,25 @@ export default function MaterialsPage() {
     cohortChapters,
     cohortMaterials,
     onlyBookmarked,
+    scopeFilter,
     searchQuery,
     selectedCohort,
     selectedSubjectId,
     subjectMap,
     visibleSubjects,
   ]);
+
+  const completedChapterSet = useMemo(() => new Set(completedChapters), [completedChapters]);
+  const isViewingJeeTrack = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
+  const hasScopedChaptersInSubject = useMemo(
+    () =>
+      cohortChapters.some(
+        (c) =>
+          (!selectedSubjectId || c.subjectId === selectedSubjectId) &&
+          (c.examScope === 'Adv Only' || c.examScope === 'Foundation + Adv')
+      ),
+    [cohortChapters, selectedSubjectId]
+  );
 
   const activeChapter = useMemo(
     () => (activeChapterId ? chapters.find((c) => c.id === activeChapterId) ?? null : null),
@@ -763,14 +814,18 @@ export default function MaterialsPage() {
 
             <ReusableCard className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="space-y-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#F97316]">
                   {activeSubjectName} · {selectedCohortLabel}
+                  {activeChapter.classLabel ? ` · Class ${activeChapter.classLabel}` : ''}
+                  {activeChapter.examScope ? ` · ${activeChapter.examScope}` : ''}
                 </p>
-                <h1 className="font-handwritten text-3xl sm:text-4xl font-bold text-white tracking-wide">
+                <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-wide">
                   <span className="hand-underscore">{stripChapterNumberPrefix(activeChapter.name)}</span>
                 </h1>
-                <p className="font-handwritten text-base sm:text-lg text-slate-300">
-                  All short notes, formula sheets, mind maps, and chapter PYQs for this chapter in one structured workspace.
+                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
+                  {activeChapter.topicsSummary
+                    ? `Key Topics & Scope: ${activeChapter.topicsSummary}`
+                    : 'All short notes, formula sheets, mind maps, and chapter PYQs for this chapter in one structured workspace.'}
                 </p>
               </div>
 
@@ -1090,21 +1145,21 @@ export default function MaterialsPage() {
                             </button>
                           </div>
 
-                          <h2 className="font-handwritten text-xl sm:text-2xl font-bold text-white leading-snug">
+                          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">
                             <Link
                               to={getHierarchicalMaterialPath(mat, {
                                 subjectName: subjectMap.get(mat.subjectId)?.name,
                                 cohortId:
                                   selectedCohort !== 'all' ? selectedCohort : mat.cohorts[0],
                               })}
-                              className="hover:text-sky-400 transition-colors"
+                              className="hover:text-blue-600 dark:hover:text-sky-400 transition-colors"
                             >
                               {mat.title}
                             </Link>
                           </h2>
 
                           {mat.description && (
-                            <p className="font-handwritten text-base text-slate-300 line-clamp-3">
+                            <p className="text-sm text-slate-600 dark:text-slate-300 line-clamp-3">
                               {mat.description}
                             </p>
                           )}
@@ -1190,13 +1245,13 @@ export default function MaterialsPage() {
           <>
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] text-[#C6FF00]">
+                <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] text-blue-600 dark:text-[#C6FF00]">
                   Chapter Library &amp; Inline DPPs · {selectedCohortLabel}
                 </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   <span className="hand-underscore-blue">Study Materials</span>
                 </h1>
-                <p className="text-base text-slate-400 max-w-2xl">
+                <p className="text-base text-slate-600 dark:text-slate-400 max-w-2xl">
                   Revise chapter-wise Short Notes, Formula Sheets, Mind Maps, and PYQs — or switch to Inline Chapter DPPs for timed practice right here.
                 </p>
               </div>
@@ -1440,18 +1495,29 @@ export default function MaterialsPage() {
               )}
             </ReusableCard>
 
+            {isViewingJeeTrack && libraryMode === 'chapters' && (
+              <Jee2027SyllabusHeader
+                completedCount={completedChapters.filter((id) => id.startsWith('chap-jee27-')).length}
+                activeScopeFilter={scopeFilter}
+                onScopeFilterChange={setScopeFilter}
+                showAdvFilter={hasScopedChaptersInSubject}
+              />
+            )}
+
             {libraryMode === 'formula-sheets' ? (
               /* ==============================================================
-                 DEDICATED FORMULA SHEETS LIBRARY (All 95 JEE + NEET Sheets)
+                 DEDICATED FORMULA SHEETS LIBRARY
                  ============================================================== */
               filteredFormulaSheets.length === 0 ? (
                 <ReusableCard className="py-14 text-center space-y-3">
-                  <FileSpreadsheet className="w-10 h-10 text-sky-400 mx-auto" />
-                  <h2 className="font-display text-lg font-bold text-[#0B1B3B] dark:text-white">
-                    No Formula Sheets Found
+                  <FileSpreadsheet className="w-10 h-10 text-blue-500 dark:text-sky-400 mx-auto" />
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                    No Formula Sheets Uploaded Yet
                   </h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Try resetting your search, class filter, or switching to JEE Dropper / All Classes to view all 95 JEE Formula Sheets.
+                  <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+                    {isViewingJeeTrack
+                      ? 'Preloaded PCM notes and formula sheets have been cleared for JEE 2027. Upload your Formula Sheet PDFs from Admin Bulk Uploader or inside any chapter.'
+                      : 'Try resetting your search, class filter, or switching exam tracks to view available Formula Sheets.'}
                   </p>
                   <ReusableButton
                     variant="secondary"
@@ -1735,24 +1801,65 @@ export default function MaterialsPage() {
                         ? 'obsidian-glow-amber'
                         : 'obsidian-glow-blue';
 
+                  const isDone = completedChapterSet.has(ch.id);
+
                   return (
                     <article
                       key={ch.id}
                       data-testid="chapter-play-card"
                       onClick={() => handleSelectChapter(ch.id)}
-                      className={`group relative cursor-pointer text-left rounded-3xl obsidian-card ${cardGlowClass} hover:border-[#C6FF00]/50 p-6 transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_18px_36px_-14px_rgba(198,255,0,0.16)] flex flex-col justify-between gap-5`}
+                      className={`group relative cursor-pointer text-left rounded-3xl obsidian-card ${cardGlowClass} hover:border-blue-500/60 dark:hover:border-[#C6FF00]/50 p-6 transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_18px_36px_-14px_rgba(37,99,235,0.18)] flex flex-col justify-between gap-4`}
                     >
-                      <div className="space-y-3.5">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#C6FF00]/12 border border-[#C6FF00]/30 font-mono text-xs font-bold text-[#C6FF00] tabular-nums">
-                            CH {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          <span className="font-mono text-xs font-medium text-slate-400 tabular-nums">
-                            {ch.weightageMarks} Marks
-                          </span>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600/12 dark:bg-[#C6FF00]/12 border border-blue-600/30 dark:border-[#C6FF00]/30 font-mono text-xs font-bold text-blue-700 dark:text-[#C6FF00] tabular-nums">
+                              {ch.syllabusNumber
+                                ? `#${String(ch.syllabusNumber).padStart(2, '0')}`
+                                : `CH ${String(idx + 1).padStart(2, '0')}`}
+                            </span>
+                            {ch.classLabel && (
+                              <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800/90 text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
+                                {ch.classLabel}
+                              </span>
+                            )}
+                            {ch.examScope === 'Adv Only' && (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300">
+                                Adv Only
+                              </span>
+                            )}
+                            {ch.examScope === 'Foundation + Adv' && (
+                              <span className="px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/35 text-[11px] font-mono font-semibold text-purple-800 dark:text-purple-300">
+                                Foundation + Adv
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                              {ch.weightageMarks} Marks
+                            </span>
+                            <button
+                              type="button"
+                              aria-pressed={isDone}
+                              aria-label={`Mark ${cleanTitle} as ${isDone ? 'incomplete' : 'completed'}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleChapterDone(ch.id);
+                              }}
+                              className={`h-6 w-6 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                                isDone
+                                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                                  : 'border-slate-300 dark:border-slate-700 text-transparent hover:border-emerald-500'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
 
-                        <h2 className="font-handwritten text-2xl font-bold text-[#F8FAFC] group-hover:text-[#C6FF00] transition-colors leading-snug">
+                        <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F8FAFC] group-hover:text-blue-600 dark:group-hover:text-[#C6FF00] transition-colors leading-snug">
                           <Link
                             to={chapterHref}
                             onClick={(e) => {
@@ -1762,36 +1869,46 @@ export default function MaterialsPage() {
                                 handleSelectChapter(ch.id);
                               }
                             }}
-                            className="hover:underline decoration-[#C6FF00]/60 underline-offset-4"
+                            className="hover:underline decoration-blue-500/60 dark:decoration-[#C6FF00]/60 underline-offset-4"
                           >
                             {cleanTitle}
                           </Link>
                         </h2>
 
+                        {ch.topicsSummary && (
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                            {ch.topicsSummary}
+                          </p>
+                        )}
+
                         {/* Slim Progress Bar */}
                         <div className="space-y-1.5 pt-1">
-                          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
+                          <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                             <span>
                               {formulaResourceCount > 0
                                 ? `${formulaResourceCount} Notes & Formulas`
-                                : `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`}
+                                : totalCount > 0
+                                  ? `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`
+                                  : '0 PDFs · Ready for Upload'}
                             </span>
-                            <span className="text-[#C6FF00] font-semibold">{progressPct}%</span>
+                            <span className="text-emerald-600 dark:text-[#C6FF00] font-semibold">
+                              {isDone ? '100%' : `${progressPct}%`}
+                            </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-sky-400 to-[#C6FF00] transition-all duration-300"
-                              style={{ width: `${Math.max(8, progressPct)}%` }}
+                              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 dark:from-sky-400 dark:to-[#C6FF00] transition-all duration-300"
+                              style={{ width: `${isDone ? 100 : Math.max(totalCount > 0 ? 8 : 0, progressPct)}%` }}
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-400/[0.12] flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-400 tabular-nums truncate">
+                      <div className="pt-3 border-t border-slate-200/80 dark:border-slate-400/[0.12] flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate">
                           {summaryParts.length > 0
                             ? summaryParts.slice(0, 2).join(' · ')
-                            : `${totalCount} Resources`}
+                            : 'Open to upload or practice'}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {canInlineUploadPdf && (
@@ -1803,7 +1920,7 @@ export default function MaterialsPage() {
                                 e.stopPropagation();
                                 openInlineAddPdf(ch);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2563EB]/20 border border-[#2563EB]/45 text-xs font-semibold text-sky-300 hover:bg-[#2563EB] hover:text-white transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2563EB]/15 dark:bg-[#2563EB]/20 border border-[#2563EB]/45 text-xs font-semibold text-blue-700 dark:text-sky-300 hover:bg-[#2563EB] hover:text-white transition-colors cursor-pointer"
                             >
                               <FileUp className="w-3.5 h-3.5" />
                               Add PDF
@@ -1818,7 +1935,7 @@ export default function MaterialsPage() {
                                 handleSelectChapter(ch.id);
                               }
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-400/12 border border-sky-400/25 text-xs font-bold text-sky-300 group-hover:bg-sky-400 group-hover:text-[#070B14] transition-colors shrink-0"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/12 dark:bg-sky-400/12 border border-blue-600/25 dark:border-sky-400/25 text-xs font-bold text-blue-700 dark:text-sky-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-sky-400 dark:group-hover:text-[#070B14] transition-colors shrink-0"
                           >
                             Open Chapter
                             <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />

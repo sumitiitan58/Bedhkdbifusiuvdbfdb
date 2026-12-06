@@ -42,7 +42,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch01-units-measurements',
     slug: 'class-11-physics-ch01-units-and-measurements-dpp',
     chapterNumber: 1,
-    chapterId: 'chap-jee-phy-01',
+    chapterId: 'chap-jee27-phy-02',
     chapterDisplayName: 'Units and Measurements',
     title: 'Ch 01: Units & Measurements — Complete JEE Main DPP (100 Qs)',
     seoDescription:
@@ -63,7 +63,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch02-motion-straight-line',
     slug: 'class-11-physics-ch02-motion-in-a-straight-line-dpp',
     chapterNumber: 2,
-    chapterId: 'chap-jee-phy-02',
+    chapterId: 'chap-jee27-phy-03',
     chapterDisplayName: 'Motion in a Straight Line',
     title: 'Ch 02: Motion in a Straight Line — Chapter DPP (30 Qs)',
     seoDescription:
@@ -82,7 +82,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch03-motion-plane',
     slug: 'class-11-physics-ch03-motion-in-a-plane-dpp',
     chapterNumber: 3,
-    chapterId: 'chap-jee-phy-02',
+    chapterId: 'chap-jee27-phy-04',
     chapterDisplayName: 'Motion in a Plane',
     title: 'Ch 03: Motion in a Plane — Chapter DPP (30 Qs)',
     seoDescription:
@@ -100,7 +100,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch04-laws-of-motion',
     slug: 'class-11-physics-ch04-laws-of-motion-dpp',
     chapterNumber: 4,
-    chapterId: 'chap-jee-phy-03',
+    chapterId: 'chap-jee27-phy-05',
     chapterDisplayName: 'Laws of Motion',
     title: 'Ch 04: Laws of Motion — Chapter DPP (30 Qs)',
     seoDescription:
@@ -118,7 +118,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch05-work-energy-power',
     slug: 'class-11-physics-ch05-work-energy-and-power-dpp',
     chapterNumber: 5,
-    chapterId: 'chap-jee-phy-04',
+    chapterId: 'chap-jee27-phy-07',
     chapterDisplayName: 'Work, Energy and Power',
     title: 'Ch 05: Work, Energy & Power — Chapter DPP (25 Qs)',
     seoDescription:
@@ -136,7 +136,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch06-rotational-motion',
     slug: 'class-11-physics-ch06-rotational-motion-dpp',
     chapterNumber: 6,
-    chapterId: 'chap-jee-phy-06',
+    chapterId: 'chap-jee27-phy-09',
     chapterDisplayName: 'System of Particles & Rotational Motion',
     title: 'Ch 06: Rotational Motion — Chapter DPP (20 Qs)',
     seoDescription:
@@ -154,7 +154,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch07-gravitation',
     slug: 'class-11-physics-ch07-gravitation-dpp',
     chapterNumber: 7,
-    chapterId: 'chap-jee-phy-07',
+    chapterId: 'chap-jee27-phy-10',
     chapterDisplayName: 'Gravitation',
     title: 'Ch 07: Gravitation — Chapter DPP (14 Qs)',
     seoDescription:
@@ -172,7 +172,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch08-solids',
     slug: 'class-11-physics-ch08-mechanical-properties-of-solids-dpp',
     chapterNumber: 8,
-    chapterId: 'chap-jee-phy-08',
+    chapterId: 'chap-jee27-phy-11',
     chapterDisplayName: 'Mechanical Properties of Solids',
     title: 'Ch 08: Mechanical Properties of Solids — Chapter DPP (14 Qs)',
     seoDescription:
@@ -190,7 +190,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch09-fluids',
     slug: 'class-11-physics-ch09-mechanical-properties-of-fluids-dpp',
     chapterNumber: 9,
-    chapterId: 'chap-jee-phy-09',
+    chapterId: 'chap-jee27-phy-12',
     chapterDisplayName: 'Mechanical Properties of Fluids',
     title: 'Ch 09: Mechanical Properties of Fluids — Chapter DPP (14 Qs)',
     seoDescription:
@@ -208,7 +208,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch10-thermal-properties',
     slug: 'class-11-physics-ch10-thermal-properties-of-matter-dpp',
     chapterNumber: 10,
-    chapterId: 'chap-jee-phy-10',
+    chapterId: 'chap-jee27-phy-13',
     chapterDisplayName: 'Thermal Properties of Matter',
     title: 'Ch 10: Thermal Properties of Matter — Chapter DPP (14 Qs)',
     seoDescription:
@@ -226,7 +226,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch11-thermodynamics',
     slug: 'class-11-physics-ch11-thermodynamics-dpp',
     chapterNumber: 11,
-    chapterId: 'chap-jee-phy-11',
+    chapterId: 'chap-jee27-phy-16',
     chapterDisplayName: 'Thermodynamics',
     title: 'Ch 11: Thermodynamics — Chapter DPP (14 Qs)',
     seoDescription:
@@ -244,7 +244,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch12-kinetic-theory',
     slug: 'class-11-physics-ch12-kinetic-theory-dpp',
     chapterNumber: 12,
-    chapterId: 'chap-jee-phy-11',
+    chapterId: 'chap-jee27-phy-15',
     chapterDisplayName: 'Kinetic Theory of Gases',
     title: 'Ch 12: Kinetic Theory of Gases — Chapter DPP (14 Qs)',
     seoDescription:
@@ -262,7 +262,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch13-oscillations',
     slug: 'class-11-physics-ch13-oscillations-shm-dpp',
     chapterNumber: 13,
-    chapterId: 'chap-jee-phy-12',
+    chapterId: 'chap-jee27-phy-17',
     chapterDisplayName: 'Oscillations (SHM)',
     title: 'Ch 13: Oscillations (SHM) — Chapter DPP (14 Qs)',
     seoDescription:
@@ -280,7 +280,7 @@ const CHAPTER_SPECS: Class11PhysicsChapterDppSpec[] = [
     id: 'dpp-phy11-ch14-waves',
     slug: 'class-11-physics-ch14-waves-and-sound-dpp',
     chapterNumber: 14,
-    chapterId: 'chap-jee-phy-13',
+    chapterId: 'chap-jee27-phy-18',
     chapterDisplayName: 'Waves & Sound',
     title: 'Ch 14: Waves & Sound — Chapter DPP (14 Qs)',
     seoDescription:

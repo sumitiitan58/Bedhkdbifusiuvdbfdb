@@ -23,7 +23,7 @@ export const DPP_UNITS_DIMENSIONS_75_RECORD: MockTestRecord = {
   cohortId: 'class-11-jee',
   cohortIds: ['class-11-jee', 'jee-dropper'],
   subjectId: 'subj-physics',
-  chapterId: 'chap-jee-phy-01',
+  chapterId: 'chap-jee27-phy-02',
   examCategory: 'Chapter-Wise DPP (JEE Main & Advanced)',
   examType: 'JEE Main',
   syllabus: [

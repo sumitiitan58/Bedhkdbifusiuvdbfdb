@@ -123,6 +123,11 @@ export interface ChapterRecord {
   cohorts: StudentCohortId[];
   weightageMarks: number;
   difficulty: ChapterDifficulty;
+  syllabusNumber?: number;
+  classLabel?: '11th' | '12th' | '11th & 12th';
+  branch?: string;
+  examScope?: 'Main + Adv' | 'Adv Only' | 'Foundation + Adv';
+  topicsSummary?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

@@ -8,6 +8,10 @@ import type {
   TestQuestionRecord,
 } from '../types';
 import {
+  JEE_2027_PCM_CHAPTERS,
+  JEE_COHORT_IDS,
+} from '../data/jee2027PcmSyllabus';
+import {
   CONCISE_NOTES_SECTION,
   JEE_CONCISE_CHAPTERS,
   JEE_CONCISE_MATERIALS,
@@ -258,11 +262,16 @@ export function mergeOfficialJeeCatalog(params: {
   }
   mergedSections.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  // Merge materials first so we know whether any retired chapter ID still holds custom admin uploads
+  // Merge materials first so we know whether any legacy chapter ID still holds custom admin uploads.
+  // Legacy seeded JEE PCM notes, formula sheets, and starter videos are purged cleanly while
+  // preserving all custom admin-uploaded PDFs and all NEET/Board resources.
+  const LEGACY_STARTER_PCM_MATERIAL_IDS = new Set([
+    'mat-phy-electro-video',
+    'mat-chem-bonding-video',
+  ]);
   const matById = new Map<string, StudyMaterialRecord>();
   const customChapterIdsWithMaterials = new Set<string>();
   for (const m of params.materials) {
-    // Drop retired legacy mat-concise-* IDs or legacy PREPSKM_* notes replaced by the 99 new 5-page PDFs
     const isLegacyReplacedNote =
       (m.id.startsWith('mat-concise-') && !OFFICIAL_CONCISE_MATERIAL_IDS.has(m.id)) ||
       (typeof m.fileUrl === 'string' &&
@@ -271,6 +280,15 @@ export function mergeOfficialJeeCatalog(params: {
       (m.id.startsWith('mat-fs-') || m.id.startsWith('mat-jee-fs-')) &&
       !OFFICIAL_FORMULA_MATERIAL_IDS.has(m.id);
     if (isLegacyReplacedNote || isLegacyReplacedFormula) continue;
+
+    // Strip JEE cohorts from legacy starter PCM videos if cached in Firestore
+    if (LEGACY_STARTER_PCM_MATERIAL_IDS.has(m.id)) {
+      const nonJeeCohorts = m.cohorts.filter((c) => !JEE_COHORT_IDS.has(c));
+      if (nonJeeCohorts.length === 0) continue;
+      matById.set(m.id, { ...m, cohorts: nonJeeCohorts });
+      continue;
+    }
+
     matById.set(m.id, m);
     if (
       !m.id.startsWith('mat-concise-') &&
@@ -281,7 +299,7 @@ export function mergeOfficialJeeCatalog(params: {
     }
   }
 
-  // Always upsert all 99 brand-new 5-page Chapter Notes PDFs so stale Firestore copies are replaced
+  // Always upsert official NEET Chapter Notes PDFs so stale Firestore copies upgrade cleanly
   for (const offMat of JEE_CONCISE_MATERIALS) {
     matById.set(offMat.id, {
       ...offMat,
@@ -289,7 +307,7 @@ export function mergeOfficialJeeCatalog(params: {
     });
   }
 
-  // Always upsert all 171 official Formula Sheet PDFs (95 JEE + 76 NEET) so cached Firestore copies upgrade cleanly
+  // Always upsert official NEET Formula Sheet PDFs so cached Firestore copies upgrade cleanly
   const formulaSectionName = existingFormulaSection?.name ?? FORMULA_SHEETS_SECTION.name;
   for (const fsMat of PCMB_FORMULA_MATERIALS) {
     matById.set(fsMat.id, {
@@ -300,17 +318,34 @@ export function mergeOfficialJeeCatalog(params: {
   }
   const mergedMaterials = Array.from(matById.values());
 
-  // Merge all official PCMB chapters + Formula Sheet chapters (Master sheets, Experimental Physics, Biology)
+  // Merge chapters:
+  // 1) Strip JEE cohorts from legacy chap-jee-* / chap-fs-* chapters so JEE tracks show ONLY
+  //    the authoritative 96-chapter JEE 2027 Complete PCM Master Syllabus (unless a custom admin
+  //    upload is still attached to a legacy chapter ID).
   const chapterById = new Map<string, ChapterRecord>();
   for (const ch of params.chapters) {
+    const hasCustomMat = customChapterIdsWithMaterials.has(ch.id);
     if (
       (RETIRED_CONCISE_CHAPTER_IDS.has(ch.id) || RETIRED_FORMULA_CHAPTER_IDS.has(ch.id)) &&
-      !customChapterIdsWithMaterials.has(ch.id)
+      !hasCustomMat
     ) {
+      continue;
+    }
+    const isLegacyJeeId =
+      ch.id.startsWith('chap-jee-phy-') ||
+      ch.id.startsWith('chap-jee-chem-') ||
+      ch.id.startsWith('chap-jee-math-') ||
+      ch.id.startsWith('chap-fs-');
+    if (isLegacyJeeId && !hasCustomMat) {
+      const nonJeeCohorts = ch.cohorts.filter((c) => !JEE_COHORT_IDS.has(c));
+      if (nonJeeCohorts.length === 0) continue;
+      chapterById.set(ch.id, { ...ch, cohorts: nonJeeCohorts });
       continue;
     }
     chapterById.set(ch.id, { ...ch, cohorts: [...ch.cohorts] });
   }
+
+  // 2) Upsert NEET Formula Sheet dedicated chapters (Master sheets, Experimental Physics, Biology)
   for (const fsCh of PCMB_FORMULA_CHAPTERS) {
     chapterById.set(fsCh.id, {
       ...fsCh,
@@ -318,7 +353,8 @@ export function mergeOfficialJeeCatalog(params: {
       subjectId: subjectIdMap.get(fsCh.subjectId) ?? fsCh.subjectId,
     });
   }
-  // Upsert all 99 official Chapter Notes chapters so updated titles, orders, and JEE+NEET cohorts take effect
+
+  // 3) Upsert NEET Chapter Notes chapters (Physics, Chemistry, Biology for NEET tracks only)
   for (const offCh of JEE_CONCISE_CHAPTERS) {
     const existing = chapterById.get(offCh.id);
     const resolvedSubjectId = subjectIdMap.get(offCh.subjectId) ?? offCh.subjectId;
@@ -340,13 +376,28 @@ export function mergeOfficialJeeCatalog(params: {
       });
     }
   }
-  // Expand shared Physics & Chemistry chapters with any additional Formula Sheet cohorts
+
+  // 4) Expand NEET Physics & Chemistry chapters with any additional NEET Formula Sheet cohorts
   for (const [chapId, requiredCohorts] of Object.entries(PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS)) {
     const existingCh = chapterById.get(chapId);
     if (existingCh) {
       existingCh.cohorts = ensureCohorts(existingCh.cohorts, requiredCohorts);
     }
   }
+
+  // 5) Upsert the authoritative 96-chapter JEE 2027 Complete PCM Master Syllabus
+  //    (Physics: 33 | Chemistry: 33 | Mathematics: 30)
+  for (const jeeCh of JEE_2027_PCM_CHAPTERS) {
+    const existing = chapterById.get(jeeCh.id);
+    const resolvedSubjectId = subjectIdMap.get(jeeCh.subjectId) ?? jeeCh.subjectId;
+    chapterById.set(jeeCh.id, {
+      ...(existing ?? {}),
+      ...jeeCh,
+      cohorts: existing ? ensureCohorts(existing.cohorts, jeeCh.cohorts) : [...jeeCh.cohorts],
+      subjectId: resolvedSubjectId,
+    });
+  }
+
   const mergedChapters = Array.from(chapterById.values()).sort((a, b) => {
     if (a.subjectId !== b.subjectId) return a.subjectId.localeCompare(b.subjectId);
     return (a.order ?? 0) - (b.order ?? 0);
