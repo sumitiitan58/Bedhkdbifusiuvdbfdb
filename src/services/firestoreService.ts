@@ -52,11 +52,14 @@ import { instantUploadAsset } from '../utils/instantUpload';
 import {
   deleteFirestorePdfChunks,
   isFirestorePdfUri,
-  uploadPdfChunksToFirestore,
 } from '../utils/firestorePdfStore';
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
-import { deleteServerMaterialIfPresent } from '../utils/serverPdfUpload';
+import {
+  deleteServerMaterialIfPresent,
+  uploadPdfToFirebaseStorage,
+} from '../utils/serverPdfUpload';
+import { assertFirestoreMetadataOnlyPdfPayload } from '../utils/pdfStorageHelpers';
 
 export function makeSafeDocId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -730,7 +733,7 @@ export function buildMaterialFirestorePayload(
     `${safeTitle} — free chapter-wise ${safeSection} PDF & study notes on Prepskm.`
   ).slice(0, 320);
 
-  return {
+  const payload = {
     id: safeId,
     title: safeTitle,
     slug: resolvedSlug,
@@ -768,6 +771,13 @@ export function buildMaterialFirestorePayload(
     ...(mat.description ? { description: mat.description.trim().slice(0, 600) } : {}),
     ...(mat.uploadedBy ? { uploadedBy: mat.uploadedBy.slice(0, 128) } : {}),
   };
+
+  // Enforce strict metadata-only Firestore documents for PDFs (never store raw/base64 PDF binary in Firestore)
+  if (payload.mediaType === 'pdf' || payload.mimeType?.toLowerCase().includes('pdf')) {
+    assertFirestoreMetadataOnlyPdfPayload(payload);
+  }
+
+  return payload;
 }
 
 function withWriteTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -885,8 +895,8 @@ export async function saveMaterialsBatch(
 }
 
 /**
- * Uploads a large PDF (> 460 KB up to 15 MB) into `materials/{id}/pdfChunks/*`
- * AND atomically commits the parent `materials/{id}` doc inside the final chunk batch!
+ * Uploads the PDF binary directly to Firebase Cloud Storage and writes ONLY the
+ * download URL + compact metadata (< 1 KB << 1 MB) to Firestore `materials/{id}`.
  */
 export async function saveLargeMaterialWithPdfChunks(
   mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso' | 'fileUrl'>,
@@ -894,24 +904,28 @@ export async function saveLargeMaterialWithPdfChunks(
   onProgress?: (percent: number) => void
 ): Promise<string> {
   assertAuthorizedAdminSession();
-  const uri = await uploadPdfChunksToFirestore({
-    materialId: mat.id,
+  const { downloadUrl, storagePath } = await uploadPdfToFirebaseStorage({
     file,
+    subjectId: mat.subjectId,
+    chapterId: mat.chapterId,
+    materialId: mat.id,
+    title: mat.title,
     onProgress,
-    attachMaterialDocToFinalBatch: (batch, firestoreUri) => {
-      const payload = buildMaterialFirestorePayload({
-        ...mat,
-        fileUrl: firestoreUri,
-      });
-      batch.set(doc(db, 'materials', mat.id), {
-        ...payload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    },
   });
-  catalogMemoryCache.delete('materials');
-  return uri;
+
+  await saveMaterial(
+    {
+      ...mat,
+      fileUrl: downloadUrl,
+      storagePath,
+      fileName: mat.fileName || file.name,
+      fileSizeBytes: file.size,
+      mimeType: 'application/pdf',
+    },
+    false
+  );
+  onProgress?.(100);
+  return downloadUrl;
 }
 
 export async function deleteMaterialDoc(material: StudyMaterialRecord) {

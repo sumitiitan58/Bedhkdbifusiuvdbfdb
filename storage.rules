@@ -6,7 +6,8 @@ service firebase.storage {
       return request.auth != null &&
         request.auth.token.email_verified == true &&
         (request.auth.token.email == 'saurav586kumar@gmail.com' ||
-         request.auth.token.email == 'rahuldhi638@gmail.com');
+         request.auth.token.email == 'rahuldhi638@gmail.com' ||
+         request.auth.token.email == 'sumitk31207@gmail.com');
     }
 
     // Public read for published educational assets; strictly admin write with MIME & size guards

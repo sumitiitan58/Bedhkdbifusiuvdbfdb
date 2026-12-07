@@ -3,13 +3,11 @@ import { storage } from '../firebase/config';
 import {
   isFirestorePdfUri,
   resolveFirestorePdfUrl,
-  uploadPdfChunksToFirestore,
 } from './firestorePdfStore';
 
 const IDB_NAME = 'prepskm_instant_assets_v1';
 const IDB_STORE = 'blobs';
 const BLOB_PREFIX = 'prepskm-blob://';
-const MAX_INLINE_DOC_BYTES = 460 * 1024; // ~460 KB -> ~620 KB base64 (safely inside Firestore 750 KB rule)
 
 const resolvedBlobCache = new Map<string, string>();
 const memoryBlobStore = new Map<string, Blob>();
@@ -180,14 +178,18 @@ function tryStorageUploadWithTimeout(
   file: File,
   folder: string,
   timeoutMs: number,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  materialId?: string
 ): Promise<{ downloadUrl: string; storagePath: string }> {
   if (storageUnavailableThisSession) {
-    return Promise.reject(new Error('Storage unavailable this session — using Firestore.'));
+    return Promise.reject(
+      new Error('Firebase Cloud Storage is unavailable this session (verify bucket and storage.rules).')
+    );
   }
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storagePath = `${folder}/${Date.now()}_${safeName}`;
+  const safeId = materialId ? `${materialId.replace(/[^a-zA-Z0-9_-]/g, '')}_` : '';
+  const storagePath = `${folder}/${safeId}${Date.now()}_${safeName}`;
   const fileRef = ref(storage, storagePath);
 
   return new Promise((resolve, reject) => {
@@ -206,7 +208,9 @@ function tryStorageUploadWithTimeout(
         } catch {
           // ignore
         }
-        reject(new Error('Storage upload timed out — switching directly to Firestore database.'));
+        reject(
+          new Error('Firebase Cloud Storage upload timed out (verify Storage bucket & storage.rules).')
+        );
       }
     }, timeoutMs);
 
@@ -286,40 +290,20 @@ export async function instantUploadAsset(params: {
     };
   }
 
-  // 2. Documents/PDFs <= 460KB -> Instant Base64 Data URL stored right inside Firestore (<25ms, globally visible!)
-  if (kind === 'document' && file.size <= MAX_INLINE_DOC_BYTES) {
-    const dataUrl = await readFileAsDataUrl(file);
-    onProgress?.(100);
+  // 2. Documents & PDFs -> ALWAYS upload binary to Firebase Cloud Storage (never inline/chunk inside Firestore!)
+  if (kind === 'document' || file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const cloud = await tryStorageUploadWithTimeout(file, folder, 15_000, onProgress, materialId);
     return {
-      downloadUrl: dataUrl,
-      storagePath: '',
+      downloadUrl: cloud.downloadUrl,
+      storagePath: cloud.storagePath,
       fileName: file.name,
       fileSizeBytes: file.size,
       mimeType: file.type || 'application/pdf',
-      mode: 'inline-document',
+      mode: 'cloud-storage',
     };
   }
 
-  // 3. Larger Material PDFs (> 460KB up to 15MB) -> Go DIRECTLY to Firestore pdfChunks (zero Storage stall!)
-  if (kind === 'document' && folder === 'materials') {
-    const targetMaterialId =
-      materialId || `mat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const firestoreUri = await uploadPdfChunksToFirestore({
-      materialId: targetMaterialId,
-      file,
-      onProgress,
-    });
-    return {
-      downloadUrl: firestoreUri,
-      storagePath: '',
-      fileName: file.name,
-      fileSizeBytes: file.size,
-      mimeType: file.type || 'application/pdf',
-      mode: 'firestore-chunked',
-    };
-  }
-
-  // 4. Other large media (videos, etc.) -> Fast Storage check with strict 2s wall-clock guard, then IndexedDB
+  // 3. Other large media (videos, etc.) -> Fast Storage check, then IndexedDB fallback
   try {
     onProgress?.(35);
     const cloud = await tryStorageUploadWithTimeout(file, folder, 2000, onProgress);

@@ -270,12 +270,10 @@ export function BulkAiPdfUploaderPanel({
   };
 
   /**
-   * Reliable Sequential 1-by-1 Firebase Firestore Uploader:
-   * - Uploads EVERY queued PDF strictly ONE-BY-ONE (1, 2, 3... up to 300+) directly to Firebase Firestore
-   *   so Firestore WebChannel NEVER saturates or freezes at 0%.
-   * - PDFs <= 520 KB store inline inside `materials/{id}` (1 write).
-   * - PDFs > 520 KB (up to 24 MB) split into sequential 320 KB chunks in `materials/{id}/pdfChunks/*`
-   *   and atomically commit `materials/{id}` on the final batch.
+   * Reliable Sequential 1-by-1 Firebase Cloud Storage + Metadata-Only Firestore Uploader:
+   * - Uploads EVERY queued PDF strictly ONE-BY-ONE (1, 2, 3... up to 300+) directly to Firebase Cloud Storage.
+   * - Once each PDF upload finishes, saves ONLY the resulting download URL and compact metadata (< 1 KB)
+   *   inside Firestore `materials/{id}`, safely well below the 1 MB Firestore document size limit.
    * - Every published PDF is immediately readable & downloadable by ALL students on ALL devices.
    */
   const publishBatchSequentially = async (queue: ClassifiedPdfPlan[], autoTriggered = false) => {
@@ -755,12 +753,12 @@ export function BulkAiPdfUploaderPanel({
               Single-by-Single Firebase Queue · 300+ PDF Bulk Uploader
             </div>
             <h2 className="font-display text-xl font-bold text-white">
-              Bulk AI PDF Uploader (Direct Firebase Storage)
+              Bulk AI PDF Uploader (Firebase Cloud Storage)
             </h2>
             <p className="text-xs text-slate-400 max-w-2xl">
               Drop 1 to 300+ PDFs (or a <span className="text-emerald-300 font-semibold">.ZIP bundle</span>).
-              Files upload <span className="text-white font-semibold">strictly one-by-one</span> directly into{' '}
-              <span className="text-sky-300 font-semibold">Firebase Firestore</span> so nothing freezes at 0% and every student on every device can view &amp; download them immediately.
+              Each PDF uploads <span className="text-white font-semibold">strictly one-by-one</span> to{' '}
+              <span className="text-sky-300 font-semibold">Firebase Cloud Storage</span>, and only its download URL &amp; metadata (&lt; 1 KB) are saved to Firestore so every student on every device can view &amp; download instantly.
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300 self-start">
@@ -769,14 +767,13 @@ export function BulkAiPdfUploaderPanel({
           </div>
         </div>
 
-        {/* Direct Sequential Firebase Queue Strip */}
+        {/* Direct Sequential Firebase Cloud Storage Queue Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs">
           <div className="flex items-center gap-2 text-emerald-200">
             <Database className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong className="font-bold text-white">1-by-1 Firebase Sync:</strong> Each PDF
-              uploads cleanly one after another (up to 24 MB per PDF) directly into Firebase
-              Firestore with automatic retry &amp; live per-file progress.
+              <strong className="font-bold text-white">Cloud Storage + Metadata-Only Firestore:</strong>{' '}
+              PDFs (up to 50 MB each) upload to Firebase Cloud Storage; only the permanent download URL and metadata stay in Firestore (always well under 1 MB).
             </span>
           </div>
           <label className="inline-flex items-center gap-2 cursor-pointer shrink-0 font-bold text-white">
