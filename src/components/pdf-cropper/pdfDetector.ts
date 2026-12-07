@@ -9,6 +9,12 @@ import type {
   NormalizedRect,
   PageTextToken,
 } from './types';
+import {
+  analyzePageLayoutGeometry,
+  applyHeuristicMetadataRecovery,
+  detectAdaptiveCardRects,
+  type PageLayoutGeometry,
+} from './adaptiveLayout';
 
 export const DEFAULT_SPLIT_RATIO = 0.52;
 
@@ -557,22 +563,54 @@ export function computeCropSubRects(
   };
 }
 
+export interface PageCanvasAnalysisResult {
+  cards: Omit<
+    CroppedQuestionCard,
+    'questionBlob' | 'questionUrl' | 'solutionBlob' | 'solutionUrl' | 'fullCardBlob' | 'fullCardUrl'
+  >[];
+  layout: PageLayoutGeometry;
+  recoveredAnswerCount: number;
+  recoveredIdCount: number;
+  answerKeyTableEntries: number;
+}
+
 /**
- * Browser-side canvas analyzer: scans pixel ink density of a rendered PDF page,
- * detects card bounding boxes and per-card vertical split lines, and extracts text metadata.
+ * Phase 3 Adaptive Canvas Analyzer:
+ * 1) Runs dynamic page layout pre-processing (margins, header/footer rules, multi-column dividers).
+ * 2) Extracts card rects per reading-order column without cross-column slicing.
+ * 3) Runs heuristic metadata recovery (font-size shift QID strip, adjacent column, bottom Answer Key table).
  */
-export function analyzeRenderedPageCanvas(
+export function analyzeRenderedPageCanvasWithDiagnostics(
   canvas: HTMLCanvasElement,
   tokens: PageTextToken[],
   pageNumber: number,
   docMeta: DocumentMetadata,
   startQuestionIndex: number,
   defaultSplitRatio: number = DEFAULT_SPLIT_RATIO
-): Omit<CroppedQuestionCard, 'questionBlob' | 'questionUrl' | 'solutionBlob' | 'solutionUrl' | 'fullCardBlob' | 'fullCardUrl'>[] {
+): PageCanvasAnalysisResult {
   const width = canvas.width;
   const height = canvas.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx || width === 0 || height === 0) return [];
+  const emptyLayout: PageLayoutGeometry = {
+    aspectRatio: width && height ? Number((width / height).toFixed(3)) : 0.707,
+    headerBoundaryY: 0.04,
+    footerBoundaryY: 0.96,
+    marginLeft: 0.03,
+    marginRight: 0.97,
+    columnCount: 1,
+    columnDividers: [],
+    columnRanges: [{ xStart: 0.03, xEnd: 0.97 }],
+    medianFontSize: 11,
+  };
+  if (!ctx || width === 0 || height === 0) {
+    return {
+      cards: [],
+      layout: emptyLayout,
+      recoveredAnswerCount: 0,
+      recoveredIdCount: 0,
+      answerKeyTableEntries: 0,
+    };
+  }
 
   const imgData = ctx.getImageData(0, 0, width, height);
   const data = imgData.data;
@@ -587,10 +625,13 @@ export function analyzeRenderedPageCanvas(
     return r * 0.299 + g * 0.587 + b * 0.114 < 236;
   };
 
-  // Sample horizontal rows (stepX = 2 for blazing speed on 3x DPI pages)
+  // Sample horizontal rows & full-page vertical columns (stride 2 on >1400px for 3x DPI speed)
   const stepX = width > 1400 ? 2 : 1;
+  const stepYFull = height > 1800 ? 2 : 1;
   const rowInkRatio = new Float32Array(height);
+  const colInkRatio = new Float32Array(width);
   const sampledWidth = Math.ceil(width / stepX);
+  const sampledHeight = Math.ceil(height / stepYFull);
 
   for (let y = 0; y < height; y++) {
     let inkCount = 0;
@@ -601,13 +642,52 @@ export function analyzeRenderedPageCanvas(
     rowInkRatio[y] = inkCount / sampledWidth;
   }
 
-  const getHorizontalBounds = (y0: number, y1: number) => {
-    let leftPx = width;
-    let rightPx = 0;
+  for (let x = 0; x < width; x++) {
+    let inkCount = 0;
+    for (let y = 0; y < height; y += stepYFull) {
+      if (isInkPixel((y * width + x) * 4)) inkCount++;
+    }
+    colInkRatio[x] = inkCount / sampledHeight;
+  }
+
+  const layout = analyzePageLayoutGeometry({
+    rowInkRatio,
+    colInkRatio,
+    pageWidth: width,
+    pageHeight: height,
+    tokens,
+  });
+
+  const getRowInkProfileForXRange = (xStartPx: number, xEndPx: number): Float32Array => {
+    if (xStartPx <= width * 0.06 && xEndPx >= width * 0.94) {
+      return rowInkRatio;
+    }
+    const profile = new Float32Array(height);
+    const regionW = Math.max(1, xEndPx - xStartPx + 1);
+    const sampledRegW = Math.ceil(regionW / stepX);
+    for (let y = 0; y < height; y++) {
+      let ink = 0;
+      const rowOffset = y * width * 4;
+      for (let x = xStartPx; x <= xEndPx; x += stepX) {
+        if (isInkPixel(rowOffset + x * 4)) ink++;
+      }
+      profile[y] = ink / sampledRegW;
+    }
+    return profile;
+  };
+
+  const getHorizontalBoundsForRegion = (
+    y0: number,
+    y1: number,
+    colX0: number,
+    colX1: number
+  ) => {
+    let leftPx = colX1;
+    let rightPx = colX0;
     const stepY = Math.max(1, Math.floor((y1 - y0) / 160));
     for (let y = y0; y <= y1; y += stepY) {
       const rowOffset = y * width * 4;
-      for (let x = 0; x < width; x += stepX) {
+      for (let x = colX0; x <= colX1; x += stepX) {
         if (isInkPixel(rowOffset + x * 4)) {
           if (x < leftPx) leftPx = x;
           if (x > rightPx) rightPx = x;
@@ -615,21 +695,22 @@ export function analyzeRenderedPageCanvas(
       }
     }
     if (leftPx >= rightPx) {
-      return { leftPx: Math.floor(width * 0.03), rightPx: Math.floor(width * 0.97) };
+      return { leftPx: colX0, rightPx: colX1 };
     }
     return { leftPx, rightPx };
   };
 
   const filteredTokens = tokens.filter((t) => !isHeaderOrFooterLine(t.text, t.normY));
-  const cardRects = detectCardRectsFromRowDensity(
-    rowInkRatio,
-    getHorizontalBounds,
-    width,
-    height,
-    filteredTokens.map((t) => ({ normY: t.normY, text: t.text }))
-  );
+  const cardRects = detectAdaptiveCardRects({
+    getRowInkProfileForXRange,
+    getHorizontalBoundsForRegion,
+    pageWidth: width,
+    pageHeight: height,
+    tokens: filteredTokens,
+    layout,
+  });
 
-  return cardRects.map((bbox, idx) => {
+  const initialCards = cardRects.map((bbox, idx) => {
     // Compute column ink profile inside this card to find vertical split line
     const x0 = Math.max(0, Math.floor(bbox.x * width));
     const x1 = Math.min(width - 1, Math.ceil((bbox.x + bbox.width) * width));
@@ -640,17 +721,17 @@ export function analyzeRenderedPageCanvas(
     const stepY = cardH > 500 ? 2 : 1;
     const sampledH = Math.ceil(cardH / stepY);
 
-    const colInkRatio = new Float32Array(cardW);
+    const cardColInkRatio = new Float32Array(cardW);
     for (let cx = 0; cx < cardW; cx++) {
       let ink = 0;
       const px = x0 + cx;
       for (let py = y0; py <= y1; py += stepY) {
         if (isInkPixel((py * width + px) * 4)) ink++;
       }
-      colInkRatio[cx] = ink / sampledH;
+      cardColInkRatio[cx] = ink / sampledH;
     }
 
-    const detectedSplit = detectVerticalSplitFromColumnDensity(colInkRatio, defaultSplitRatio);
+    const detectedSplit = detectVerticalSplitFromColumnDensity(cardColInkRatio, defaultSplitRatio);
 
     // Collect text tokens inside this card
     const insideTokens = filteredTokens
@@ -681,13 +762,49 @@ export function analyzeRenderedPageCanvas(
       answer: parsedMeta.answer,
       bbox,
       splitRatio: detectedSplit,
-      detectionSource: 'vector',
+      detectionSource: 'vector' as const,
       confidence: parsedMeta.confidence,
       flagged: parsedMeta.flagged,
       flagReason: parsedMeta.flagReason,
       rawText,
     };
   });
+
+  // Run Phase 3D Heuristic Bounding Box & Answer Key / QID Recovery against ALL page tokens (including bottom key table)
+  const recovery = applyHeuristicMetadataRecovery(initialCards, tokens, layout);
+
+  return {
+    cards: recovery.cards,
+    layout,
+    recoveredAnswerCount: recovery.recoveredAnswerCount,
+    recoveredIdCount: recovery.recoveredIdCount,
+    answerKeyTableEntries: recovery.answerKeyTableEntries,
+  };
+}
+
+/**
+ * Browser-side canvas analyzer: scans pixel ink density of a rendered PDF page,
+ * detects card bounding boxes and per-card vertical split lines, and extracts text metadata.
+ */
+export function analyzeRenderedPageCanvas(
+  canvas: HTMLCanvasElement,
+  tokens: PageTextToken[],
+  pageNumber: number,
+  docMeta: DocumentMetadata,
+  startQuestionIndex: number,
+  defaultSplitRatio: number = DEFAULT_SPLIT_RATIO
+): Omit<
+  CroppedQuestionCard,
+  'questionBlob' | 'questionUrl' | 'solutionBlob' | 'solutionUrl' | 'fullCardBlob' | 'fullCardUrl'
+>[] {
+  return analyzeRenderedPageCanvasWithDiagnostics(
+    canvas,
+    tokens,
+    pageNumber,
+    docMeta,
+    startQuestionIndex,
+    defaultSplitRatio
+  ).cards;
 }
 
 /**

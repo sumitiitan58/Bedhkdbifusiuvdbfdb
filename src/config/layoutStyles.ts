@@ -22,7 +22,7 @@ export interface LayoutStyleDefinition {
 }
 
 export const LAYOUT_STORAGE_KEY = 'prepskm_layout_style';
-export const DEFAULT_LAYOUT_STYLE_ID: LayoutStyleId = 'classic-left';
+export const DEFAULT_LAYOUT_STYLE_ID: LayoutStyleId = 'compact-minimal';
 
 /**
  * 8 distinct switchable UI Shell / Navigation Layout Architectures for prepskm.in.

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Dices, RotateCcw, Search, X } from 'lucide-react';
 import {
-  DEFAULT_THEME_ID,
   THEMES,
   THEME_CATEGORIES,
   filterThemes,
@@ -66,7 +65,14 @@ interface ThemeSelectorGridProps {
 }
 
 export function ThemeSelectorGrid({ compact = false, onSelectTheme }: ThemeSelectorGridProps) {
-  const { activeTheme, activeThemeConfig, setActiveTheme, resetTheme, randomizeTheme } = useTheme();
+  const {
+    activeTheme,
+    activeThemeConfig,
+    siteDefaultTheme,
+    setActiveTheme,
+    resetTheme,
+    randomizeTheme,
+  } = useTheme();
   const [category, setCategory] = useState<ThemeCategoryFilter>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -104,7 +110,7 @@ export function ThemeSelectorGrid({ compact = false, onSelectTheme }: ThemeSelec
   const handleReset = () => {
     playClick();
     resetTheme();
-    onSelectTheme?.(DEFAULT_THEME_ID);
+    onSelectTheme?.(siteDefaultTheme);
   };
 
   return (
@@ -152,7 +158,7 @@ export function ThemeSelectorGrid({ compact = false, onSelectTheme }: ThemeSelec
           <button
             type="button"
             onClick={handleReset}
-            disabled={activeTheme === DEFAULT_THEME_ID}
+            disabled={activeTheme === siteDefaultTheme}
             data-testid="theme-reset-btn"
             className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
           >
@@ -432,7 +438,9 @@ export function ThemeSelectorGrid({ compact = false, onSelectTheme }: ThemeSelec
                     {themeItem.category} · {themeItem.isDark ? 'Dark' : 'Light'}
                   </span>
                   <span className="font-mono text-[10px] truncate opacity-85">
-                    {themeItem.isDefault ? 'Default' : themeItem.fontLabel.split('+')[0].trim()}
+                    {themeItem.id === siteDefaultTheme
+                      ? 'Site Default'
+                      : themeItem.fontLabel.split('+')[0].trim()}
                   </span>
                 </div>
               </button>

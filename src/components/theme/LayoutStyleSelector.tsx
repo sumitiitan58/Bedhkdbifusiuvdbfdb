@@ -1,6 +1,5 @@
 import { Check, LayoutTemplate, RotateCcw } from 'lucide-react';
 import {
-  DEFAULT_LAYOUT_STYLE_ID,
   LAYOUT_STYLES,
   type LayoutStyleDefinition,
   type LayoutStyleId,
@@ -146,7 +145,13 @@ function LayoutWireframe({ style, active }: { style: LayoutStyleDefinition; acti
 }
 
 export function LayoutStyleSelector() {
-  const { layoutStyle, activeLayoutConfig, setLayoutStyle, resetLayoutStyle } = useTheme();
+  const {
+    layoutStyle,
+    activeLayoutConfig,
+    siteDefaultLayoutStyle,
+    setLayoutStyle,
+    resetLayoutStyle,
+  } = useTheme();
 
   const handleSelect = (id: LayoutStyleId) => {
     playClick();
@@ -173,7 +178,7 @@ export function LayoutStyleSelector() {
           </p>
         </div>
 
-        {layoutStyle !== DEFAULT_LAYOUT_STYLE_ID && (
+        {layoutStyle !== siteDefaultLayoutStyle && (
           <button
             type="button"
             onClick={() => {
@@ -210,9 +215,16 @@ export function LayoutStyleSelector() {
 
               <div className="mt-2.5 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-display text-sm font-bold preps-text-primary truncate">
-                    {style.name}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-display text-sm font-bold preps-text-primary truncate">
+                      {style.name}
+                    </p>
+                    {style.id === siteDefaultLayoutStyle && (
+                      <span className="font-mono text-[10px] font-bold preps-text-accent shrink-0">
+                        Default
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] preps-text-secondary line-clamp-2 mt-0.5 leading-snug">
                     {style.tagline}
                   </p>

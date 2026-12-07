@@ -21,6 +21,8 @@ import { ReusableCard } from '../ReusableCard';
 import { ClassSubClassPicker } from '../ClassSubClassPicker';
 import { ThemeSelectorGrid } from '../theme/ThemeSelectorGrid';
 import { LayoutStyleSelector } from '../theme/LayoutStyleSelector';
+import { THEMES, getThemeById, type ThemeId } from '../../config/themes';
+import { LAYOUT_STYLES, getLayoutStyleById, type LayoutStyleId } from '../../config/layoutStyles';
 import { useTheme } from '../../context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -65,7 +67,13 @@ export function ProfileSettingsPanel() {
   const {
     theme,
     setTheme,
+    activeTheme,
     activeThemeConfig,
+    layoutStyle,
+    siteDefaultTheme,
+    siteDefaultLayoutStyle,
+    savingSiteDefaults,
+    saveSiteAppearanceDefaults,
     resetTheme,
     resetLayoutStyle,
     liteMode,
@@ -78,7 +86,7 @@ export function ProfileSettingsPanel() {
     paperEyeCare,
     togglePaperEyeCare,
   } = useLanguage();
-  const { cohortId, selectCohort, isAdmin } = useAuth();
+  const { cohortId, selectCohort, isAdmin, firebaseUser } = useAuth();
   const { allCohorts } = usePlatformData();
   const { setZenMode, sidebarCollapsed, toggleSidebarCollapsed } = usePrepskm2();
 
@@ -86,6 +94,16 @@ export function ProfileSettingsPanel() {
   const [fontScale, setFontScale] = useState<FontScaleOption>(() => readStoredFontScale());
   const [savingTrack, setSavingTrack] = useState(false);
   const [settingsToast, setSettingsToast] = useState<string | null>(null);
+  const [adminPickTheme, setAdminPickTheme] = useState<ThemeId>(siteDefaultTheme);
+  const [adminPickLayout, setAdminPickLayout] = useState<LayoutStyleId>(siteDefaultLayoutStyle);
+
+  useEffect(() => {
+    setAdminPickTheme(siteDefaultTheme);
+  }, [siteDefaultTheme]);
+
+  useEffect(() => {
+    setAdminPickLayout(siteDefaultLayoutStyle);
+  }, [siteDefaultLayoutStyle]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -95,6 +113,26 @@ export function ProfileSettingsPanel() {
       window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, fontScale);
     }
   }, [fontScale]);
+
+  const siteDefaultThemeName = getThemeById(siteDefaultTheme).name;
+  const siteDefaultLayoutName = getLayoutStyleById(siteDefaultLayoutStyle).name;
+
+  const handleSaveAdminGlobalDefaults = async (targetTheme: ThemeId, targetLayout: LayoutStyleId) => {
+    playClick();
+    try {
+      await saveSiteAppearanceDefaults(targetTheme, targetLayout, firebaseUser?.email ?? undefined);
+      playSuccess();
+      setSettingsToast(
+        `Saved global site default in Firebase: ${getThemeById(targetTheme).name} · ${getLayoutStyleById(targetLayout).name}. All new & non-custom visitors will see this style.`
+      );
+    } catch (err) {
+      setSettingsToast(
+        err instanceof Error
+          ? `Could not save global default: ${err.message}`
+          : 'Could not save global default to Firebase.'
+      );
+    }
+  };
 
   const activeCohortLabel =
     allCohorts.find((c) => c.id === cohortId)?.label ?? cohortId;
@@ -122,7 +160,9 @@ export function ProfileSettingsPanel() {
     setSoundOn(true);
     if (paperEyeCare) togglePaperEyeCare();
     if (liteMode) toggleLiteMode();
-    setSettingsToast('All preferences reset to defaults (Neo-Brutalism · Classic Rail · English).');
+    setSettingsToast(
+      `All preferences reset to site defaults (${siteDefaultThemeName} · ${siteDefaultLayoutName} · English).`
+    );
   };
 
   const quickModes: Array<{
@@ -228,6 +268,100 @@ export function ProfileSettingsPanel() {
         </ReusableCard>
       </section>
 
+      {/* ADMIN-ONLY GLOBAL SITE DEFAULT CONTROLLER (Synced in Firebase Firestore) */}
+      {isAdmin && (
+        <section id="settings-admin-defaults" className="scroll-mt-24">
+          <ReusableCard
+            data-testid="admin-site-defaults-card"
+            className="space-y-4 ring-1 ring-[var(--accent-primary)]"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Admin Global Default · Live Firebase Sync</span>
+                </p>
+                <h2 className="font-display text-lg sm:text-xl font-bold preps-text-primary mt-0.5">
+                  Set Site-Wide Default Theme &amp; Layout for Everyone
+                </h2>
+                <p className="text-xs preps-text-secondary mt-0.5">
+                  Current global default:{' '}
+                  <strong className="font-semibold preps-text-primary">
+                    {siteDefaultThemeName}
+                  </strong>{' '}
+                  ·{' '}
+                  <strong className="font-semibold preps-text-primary">
+                    {siteDefaultLayoutName}
+                  </strong>
+                  . Every student gets this look automatically unless they choose their own.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingSiteDefaults}
+                onClick={() => void handleSaveAdminGlobalDefaults(activeTheme, layoutStyle)}
+                data-testid="admin-use-active-as-default"
+                className="px-3.5 py-2 text-xs font-bold preps-btn-primary whitespace-nowrap shrink-0 disabled:opacity-50"
+              >
+                {savingSiteDefaults ? 'Saving...' : 'Set Active Style as Site Default'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <label className="sm:col-span-5 space-y-1">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider preps-text-secondary">
+                  Default Theme (16 Styles)
+                </span>
+                <select
+                  value={adminPickTheme}
+                  onChange={(e) => setAdminPickTheme(e.target.value as ThemeId)}
+                  aria-label="Global default theme"
+                  className="w-full h-10 px-3 text-xs font-semibold preps-surface-subcard preps-text-primary focus:outline-none"
+                  style={{ borderRadius: 'var(--radius-input)' }}
+                >
+                  {THEMES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.isDark ? 'Dark' : 'Light'})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="sm:col-span-4 space-y-1">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider preps-text-secondary">
+                  Default UI Shell (8 Styles)
+                </span>
+                <select
+                  value={adminPickLayout}
+                  onChange={(e) => setAdminPickLayout(e.target.value as LayoutStyleId)}
+                  aria-label="Global default layout style"
+                  className="w-full h-10 px-3 text-xs font-semibold preps-surface-subcard preps-text-primary focus:outline-none"
+                  style={{ borderRadius: 'var(--radius-input)' }}
+                >
+                  {LAYOUT_STYLES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="sm:col-span-3">
+                <button
+                  type="button"
+                  disabled={savingSiteDefaults}
+                  onClick={() => void handleSaveAdminGlobalDefaults(adminPickTheme, adminPickLayout)}
+                  data-testid="admin-save-site-defaults"
+                  className="w-full h-10 px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap disabled:opacity-50"
+                >
+                  {savingSiteDefaults ? 'Saving...' : 'Save Selected Default'}
+                </button>
+              </div>
+            </div>
+          </ReusableCard>
+        </section>
+      )}
+
       {/* SECTION B: 16 STUDENT VISUAL THEMES (Distinct Color Palette per Theme) */}
       <section id="settings-themes" className="scroll-mt-24">
         <ReusableCard className="space-y-5">
@@ -247,7 +381,7 @@ export function ProfileSettingsPanel() {
               <strong className="font-semibold preps-text-primary">
                 {activeThemeConfig.name}
               </strong>{' '}
-              · Default is Neo-Brutalism. Every theme transforms colors, borders, shadows, and typography across all pages.
+              · Site default is {siteDefaultThemeName} ({siteDefaultLayoutName}). Every theme transforms colors, borders, shadows, and typography across all pages.
             </p>
           </div>
 
@@ -576,7 +710,7 @@ export function ProfileSettingsPanel() {
               Reset All Display &amp; App Preferences
             </h2>
             <p className="text-xs preps-text-secondary mt-0.5">
-              Restores Neo-Brutalism default theme, Classic Left Rail layout, Standard text scale, and English interface without touching your study progress.
+              Restores {siteDefaultThemeName} theme, {siteDefaultLayoutName} layout, Standard text scale, and English interface without touching your study progress.
             </p>
           </div>
           <button

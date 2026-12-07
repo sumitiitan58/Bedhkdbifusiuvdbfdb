@@ -56,6 +56,7 @@ import {
   STARTER_TESTS,
 } from './src/services/starterCatalog';
 import { flattenClassGroupsToCohorts, STARTER_CLASS_GROUPS } from './src/services/platformRegistry';
+import { createIngestionRouter } from './server/ingestion/ingestionRouter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -688,7 +689,7 @@ async function createApp() {
   app.use('/api', (req, res, next) => {
     const corsHeaders = resolveCorsHeaders(
       typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
-      'GET, POST, OPTIONS'
+      'GET, POST, PUT, OPTIONS'
     );
     for (const [key, value] of Object.entries(corsHeaders)) {
       if (key.toLowerCase() === 'content-type') continue;
@@ -2446,6 +2447,9 @@ async function createApp() {
       });
     }
   });
+
+  // Phase 1 & 2: Pre-Signed Chunked Upload & Async Pub/Sub Ingestion Worker API
+  app.use('/api/ingestion', createIngestionRouter());
 
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(__dirname, 'dist');

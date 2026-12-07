@@ -705,27 +705,43 @@ export async function deleteChapterDoc(chapterId: string) {
 export function buildMaterialFirestorePayload(
   mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>
 ) {
-  const resolvedSlug = generateCleanSlug(mat.slug?.trim() || mat.seoSlug?.trim() || mat.title, mat.id);
+  const safeId = mat.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || makeSafeDocId('mat');
+  const safeSubjectId =
+    mat.subjectId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || 'subj-physics';
+  const safeChapterId =
+    mat.chapterId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || 'ch-phy-basic-maths';
+  const rawCohorts =
+    Array.isArray(mat.cohorts) && mat.cohorts.length > 0
+      ? mat.cohorts
+      : ['class-11-jee', 'class-12-jee', 'jee-dropper'];
+  const syncedCohorts = expandWithDropperMirror(rawCohorts).cohorts.slice(0, 30);
+  const finalCohorts =
+    syncedCohorts.length > 0 ? syncedCohorts : ['class-11-jee', 'class-12-jee', 'jee-dropper'];
+
+  const safeTitle = (mat.title.trim() || mat.fileName?.replace(/\.pdf$/i, '') || 'Study Material').slice(0, 200);
+  const safeSection = (mat.sectionName?.trim() || 'Short Notes').slice(0, 80);
+  const safeResourceType = (mat.resourceType?.trim() || safeSection).slice(0, 80);
+
+  const resolvedSlug = generateCleanSlug(mat.slug?.trim() || mat.seoSlug?.trim() || safeTitle, safeId);
   const resolvedSeoDesc = (
     mat.seoDescription?.trim() ||
     mat.description?.trim() ||
-    `${mat.title.trim()} — free chapter-wise ${mat.sectionName.trim()} PDF & study notes on Prepskm.`
+    `${safeTitle} — free chapter-wise ${safeSection} PDF & study notes on Prepskm.`
   ).slice(0, 320);
-  const syncedCohorts = expandWithDropperMirror(mat.cohorts).cohorts.slice(0, 30);
 
   return {
-    id: mat.id,
-    title: mat.title.trim().slice(0, 200),
+    id: safeId,
+    title: safeTitle,
     slug: resolvedSlug,
     seoSlug: resolvedSlug,
     seoDescription: resolvedSeoDesc,
     isPublished: mat.isPublished ?? true,
-    subjectId: mat.subjectId,
-    chapterId: mat.chapterId,
-    sectionName: mat.sectionName.trim().slice(0, 80),
-    resourceType: mat.resourceType.trim().slice(0, 80),
+    subjectId: safeSubjectId,
+    chapterId: safeChapterId,
+    sectionName: safeSection,
+    resourceType: safeResourceType,
     mediaType: mat.mediaType ?? 'pdf',
-    cohorts: syncedCohorts,
+    cohorts: finalCohorts,
     fileUrl: mat.fileUrl.trim().slice(0, 740000),
     ...(mat.thumbnailUrl ? { thumbnailUrl: mat.thumbnailUrl.trim().slice(0, 290000) } : {}),
     ...(mat.attachments && mat.attachments.length > 0
@@ -753,31 +769,70 @@ export function buildMaterialFirestorePayload(
   };
 }
 
+function withWriteTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+    promise
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 export async function saveMaterial(
   mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
   isEdit: boolean
 ) {
   assertAuthorizedAdminSession();
-  const path = `materials/${mat.id}`;
   const basePayload = buildMaterialFirestorePayload(mat);
+  const docId = basePayload.id;
+  const path = `materials/${docId}`;
 
-  try {
-    if (isEdit) {
-      await updateDoc(doc(db, 'materials', mat.id), {
-        ...basePayload,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await setDoc(doc(db, 'materials', mat.id), {
-        ...basePayload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= 1; attempt += 1) {
+    try {
+      if (isEdit) {
+        await withWriteTimeout(
+          updateDoc(doc(db, 'materials', docId), {
+            ...basePayload,
+            updatedAt: serverTimestamp(),
+          }),
+          25000,
+          `Updating ${basePayload.title}`
+        );
+      } else {
+        await withWriteTimeout(
+          setDoc(doc(db, 'materials', docId), {
+            ...basePayload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+          25000,
+          `Saving ${basePayload.title}`
+        );
+      }
+      catalogMemoryCache.delete('materials');
+      return;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      // Do not retry permission-denied errors
+      if (msg.includes('permission') || msg.includes('insufficient')) {
+        break;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 450));
+      }
     }
-    catalogMemoryCache.delete('materials');
-  } catch (err) {
-    handleFirestoreError(err, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
   }
+  handleFirestoreError(lastErr, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
 }
 
 /**
@@ -920,8 +975,10 @@ export async function deleteLectureDoc(lec: VideoLectureRecord) {
 export async function saveMockTestWithQuestions(
   test: Omit<MockTestRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
   questions: Omit<TestQuestionRecord, 'createdAt' | 'updatedAt'>[],
-  isEdit: boolean
+  isEdit: boolean,
+  onQuestionSaved?: (savedCount: number, total: number) => void
 ): Promise<void> {
+  assertAuthorizedAdminSession();
   const testRef = doc(db, 'mockTests', test.id);
   const totalQuestions = questions.length;
   const totalMarks = questions.reduce((sum, q) => sum + (q.positiveMarks ?? test.positiveMarks), 0);
@@ -959,30 +1016,43 @@ export async function saveMockTestWithQuestions(
 
   try {
     if (isEdit) {
-      await updateDoc(testRef, { ...testPayload, updatedAt: serverTimestamp() });
+      await withWriteTimeout(
+        updateDoc(testRef, { ...testPayload, updatedAt: serverTimestamp() }),
+        25000,
+        `Updating test ${testPayload.title}`
+      );
     } else {
-      await setDoc(testRef, {
-        ...testPayload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await withWriteTimeout(
+        setDoc(testRef, {
+          ...testPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }),
+        25000,
+        `Creating test ${testPayload.title}`
+      );
     }
 
-    const existingQSnap = await getDocs(
-      query(collection(db, 'questions'), where('testId', '==', test.id))
-    );
-    const keepIds = new Set(questions.map((q) => q.id));
-    const batch = writeBatch(db);
-
-    for (const d of existingQSnap.docs) {
-      if (!keepIds.has(d.id)) {
-        batch.delete(d.ref);
+    const existingIds = new Set<string>();
+    if (isEdit) {
+      const existingQSnap = await getDocs(
+        query(collection(db, 'questions'), where('testId', '==', test.id))
+      );
+      const keepIds = new Set(questions.map((q) => q.id));
+      for (const d of existingQSnap.docs) {
+        if (!keepIds.has(d.id)) {
+          await deleteDoc(d.ref);
+        } else {
+          existingIds.add(d.id);
+        }
       }
     }
 
-    for (const q of questions) {
+    // Save questions strictly ONE-BY-ONE sequentially so large cropped question images
+    // NEVER hit Firestore's 10 MB writeBatch limit or stall on slow networks.
+    for (let idx = 0; idx < questions.length; idx += 1) {
+      const q = questions[idx];
       const qRef = doc(db, 'questions', q.id);
-      const existingDoc = existingQSnap.docs.find((d) => d.id === q.id);
       const qPayload = {
         id: q.id,
         testId: test.id,
@@ -1004,18 +1074,43 @@ export async function saveMockTestWithQuestions(
         testStatus: test.status,
       };
 
-      if (existingDoc) {
-        batch.update(qRef, { ...qPayload, updatedAt: serverTimestamp() });
-      } else {
-        batch.set(qRef, {
-          ...qPayload,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+      let saved = false;
+      let lastQErr: unknown;
+      for (let attempt = 0; attempt <= 1; attempt += 1) {
+        try {
+          if (existingIds.has(q.id)) {
+            await withWriteTimeout(
+              updateDoc(qRef, { ...qPayload, updatedAt: serverTimestamp() }),
+              25000,
+              `Updating Q${q.questionNumber}`
+            );
+          } else {
+            await withWriteTimeout(
+              setDoc(qRef, {
+                ...qPayload,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              }),
+              25000,
+              `Saving Q${q.questionNumber}`
+            );
+          }
+          saved = true;
+          break;
+        } catch (qErr) {
+          lastQErr = qErr;
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 350));
+          }
+        }
       }
+      if (!saved) {
+        throw lastQErr;
+      }
+      onQuestionSaved?.(idx + 1, questions.length);
     }
 
-    await batch.commit();
+    catalogMemoryCache.delete('mockTests');
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `mockTests/${test.id}`);
   }
@@ -1050,6 +1145,59 @@ export async function saveIqSettings(cfg: IQConfig): Promise<void> {
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'platformSettings/iqScoring');
+  }
+}
+
+export interface SiteAppearanceDefaults {
+  defaultThemeId: string;
+  defaultLayoutStyleId: string;
+  updatedBy?: string;
+}
+
+export function subscribeAppearanceDefaults(
+  onData: (defaults: SiteAppearanceDefaults | null) => void
+): () => void {
+  const ref = doc(db, 'platformSettings', 'appearance');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      const data = snap.data() as {
+        defaultThemeId?: string;
+        defaultLayoutStyleId?: string;
+        updatedBy?: string;
+      };
+      if (data.defaultThemeId && data.defaultLayoutStyleId) {
+        onData({
+          defaultThemeId: data.defaultThemeId,
+          defaultLayoutStyleId: data.defaultLayoutStyleId,
+          updatedBy: data.updatedBy,
+        });
+      } else {
+        onData(null);
+      }
+    },
+    () => {
+      onData(null);
+    }
+  );
+}
+
+export async function saveAppearanceDefaults(cfg: SiteAppearanceDefaults): Promise<void> {
+  assertAuthorizedAdminSession();
+  try {
+    await setDoc(doc(db, 'platformSettings', 'appearance'), {
+      id: 'appearance',
+      defaultThemeId: cfg.defaultThemeId.trim().slice(0, 48),
+      defaultLayoutStyleId: cfg.defaultLayoutStyleId.trim().slice(0, 48),
+      ...(cfg.updatedBy ? { updatedBy: cfg.updatedBy.trim().slice(0, 128) } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'platformSettings/appearance');
   }
 }
 

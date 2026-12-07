@@ -20,7 +20,7 @@ import { PdfUploader } from '../components/pdf-cropper/PdfUploader';
 import { CropPreviewGrid } from '../components/pdf-cropper/CropPreviewGrid';
 import { CropAdjustModal } from '../components/pdf-cropper/CropAdjustModal';
 import {
-  analyzeRenderedPageCanvas,
+  analyzeRenderedPageCanvasWithDiagnostics,
   cropCardVariantsFromCanvas,
   DEFAULT_SPLIT_RATIO,
   parseDocumentHeaderMetadata,
@@ -29,6 +29,7 @@ import {
   revokeCardUrls,
   yieldToMainThread,
 } from '../components/pdf-cropper/pdfDetector';
+import { classifyPageExtractionStrategy } from '../components/pdf-cropper/adaptiveLayout';
 import { extractWithPrepsAiFallback } from '../components/pdf-cropper/aiExtractor';
 import {
   buildQuestionsManifest,
@@ -228,7 +229,10 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
 
     const accumulated: CroppedQuestionCard[] = [];
     let activeMeta = { ...docMeta };
+    let vectorPagesCount = 0;
     let aiFallbackUsedPages = 0;
+    let multiColumnPagesCount = 0;
+    let totalRecoveredFields = 0;
     let aiFallbackError: string | null = null;
 
     const offscreenCanvas = document.createElement('canvas');
@@ -254,8 +258,29 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
           });
 
           const page = await pdfDoc.getPage(pageNum);
-          const viewport = page.getViewport({ scale: renderScale });
 
+          // Phase 3B: Inspect native PDF vector text stream BEFORE rasterizing so scanned pages
+          // automatically escalate to 3x Ultra DPI while digital PDFs stay fast & 100% text-accurate!
+          const probeViewport = page.getViewport({ scale: 1 });
+          const tokens = await extractNormalizedTextTokens(page, probeViewport);
+          const strategyDecision = classifyPageExtractionStrategy({
+            tokens,
+            detectionMode,
+            requestedScale: renderScale,
+          });
+          const effectiveScale = strategyDecision.recommendedScale;
+
+          setProgress({
+            phase: 'rendering',
+            currentPage: overallIndex,
+            totalPages: targetPages.length,
+            detectedCount: accumulated.length,
+            message: `Rendering page ${pageNum} (${overallIndex} of ${targetPages.length}) at ${effectiveScale}x${
+              strategyDecision.strategy === 'ultra-dpi-ocr' ? ' Ultra DPI (OCR)' : ' (Vector Stream)'
+            }...`,
+          });
+
+          const viewport = page.getViewport({ scale: effectiveScale });
           offscreenCanvas.width = Math.floor(viewport.width);
           offscreenCanvas.height = Math.floor(viewport.height);
           const ctx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
@@ -265,9 +290,6 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
           ctx.fillRect(0, 0, offscreenCanvas.width, offscreenCanvas.height);
 
           await page.render({ canvasContext: ctx, viewport, canvas: offscreenCanvas }).promise;
-
-          const tokens = await extractNormalizedTextTokens(page, viewport);
-          const totalTextChars = tokens.reduce((sum, t) => sum + t.text.length, 0);
 
           // Update document header metadata on Page 1 if available
           if (pageNum === 1 && tokens.length > 0) {
@@ -283,9 +305,7 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
           }
 
           let pageCards: CroppedQuestionCard[] = [];
-          const needsAiVision =
-            detectionMode === 'ai-vision' ||
-            (detectionMode === 'auto' && totalTextChars < 45);
+          const needsAiVision = strategyDecision.strategy === 'ultra-dpi-ocr';
 
           if (needsAiVision) {
             setProgress({
@@ -293,7 +313,7 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
               currentPage: overallIndex,
               totalPages: targetPages.length,
               detectedCount: accumulated.length,
-              message: `Running Preps AI Vision fallback on page ${pageNum}...`,
+              message: `Running 3x Ultra DPI AI Vision OCR on page ${pageNum}...`,
             });
             try {
               const aiRes = await extractWithPrepsAiFallback({
@@ -352,13 +372,14 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
               }
             } catch (err) {
               aiFallbackError =
-                err instanceof Error ? err.message : 'AI Vision unavailable; used local pixel detector.';
+                err instanceof Error ? err.message : 'AI Vision unavailable; used local adaptive detector.';
             }
           }
 
-          // Vector / Pixel card border detection (primary in Auto/Vector, or graceful fallback if AI failed)
+          // Phase 3 Adaptive Layout + Vector/Pixel card border detection (primary in Auto/Vector, or graceful fallback)
           if (pageCards.length === 0) {
-            const detectedStubs = analyzeRenderedPageCanvas(
+            vectorPagesCount += 1;
+            const analysis = analyzeRenderedPageCanvasWithDiagnostics(
               offscreenCanvas,
               tokens,
               pageNum,
@@ -366,8 +387,12 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
               accumulated.length + 1,
               globalSplitRatio
             );
+            if (analysis.layout.columnCount > 1) {
+              multiColumnPagesCount += 1;
+            }
+            totalRecoveredFields += analysis.recoveredAnswerCount + analysis.recoveredIdCount;
 
-            for (const stub of detectedStubs) {
+            for (const stub of analysis.cards) {
               const blobs = await cropCardVariantsFromCanvas(
                 offscreenCanvas,
                 stub.bbox,
@@ -443,6 +468,15 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
         }
       }
 
+      const summaryParts: string[] = [
+        `Completed ${targetPages.length} page${targetPages.length === 1 ? '' : 's'}`,
+        `Extracted ${accumulated.length} question cards`,
+        `Vector: ${vectorPagesCount}p`,
+      ];
+      if (aiFallbackUsedPages > 0) summaryParts.push(`3x Ultra DPI OCR: ${aiFallbackUsedPages}p`);
+      if (multiColumnPagesCount > 0) summaryParts.push(`Multi-column: ${multiColumnPagesCount}p`);
+      if (totalRecoveredFields > 0) summaryParts.push(`Heuristic recovery: ${totalRecoveredFields} fields`);
+
       setProgress({
         phase: cancelRef.current ? 'idle' : 'done',
         currentPage: targetPages.length,
@@ -450,7 +484,7 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
         detectedCount: accumulated.length,
         message: cancelRef.current
           ? `Stopped early with ${accumulated.length} cropped questions.`
-          : `Completed ${targetPages.length} page${targetPages.length === 1 ? '' : 's'} · Extracted ${accumulated.length} question cards${aiFallbackUsedPages > 0 ? ` (${aiFallbackUsedPages} via AI Vision)` : ''}.`,
+          : summaryParts.join(' · '),
       });
 
       if (aiFallbackError) {

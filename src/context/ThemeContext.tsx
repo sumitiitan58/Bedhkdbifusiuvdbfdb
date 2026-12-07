@@ -7,6 +7,7 @@ import {
   getDefaultThemeForMode,
   getRandomThemeId,
   getThemeById,
+  isValidThemeId,
   parseStoredThemeId,
   type ThemeDefinition,
   type ThemeId,
@@ -15,10 +16,15 @@ import {
   DEFAULT_LAYOUT_STYLE_ID,
   LAYOUT_STORAGE_KEY,
   getLayoutStyleById,
+  isValidLayoutStyleId,
   parseStoredLayoutStyleId,
   type LayoutStyleDefinition,
   type LayoutStyleId,
 } from '../config/layoutStyles';
+import {
+  saveAppearanceDefaults,
+  subscribeAppearanceDefaults,
+} from '../services/firestoreService';
 
 export type BackdropThemeId = 'nebula' | 'emerald' | 'solar' | 'arctic';
 
@@ -38,8 +44,13 @@ const THEME_STORAGE_KEY_V3 = 'prepskm_theme_mode_v3';
 const BACKDROP_STORAGE_KEY = 'prepskm_backdrop_theme_v1';
 const LITE_MODE_STORAGE_KEY = 'prepskm_lite_mode_v1';
 
+const THEME_USER_OVERRIDE_KEY = 'prepskm_theme_user_override';
+const LAYOUT_USER_OVERRIDE_KEY = 'prepskm_layout_user_override';
+const SITE_DEFAULT_THEME_CACHE_KEY = 'prepskm_site_default_theme';
+const SITE_DEFAULT_LAYOUT_CACHE_KEY = 'prepskm_site_default_layout';
+
 export const THEME_MODES: Array<{ id: ThemeMode; label: string; bgHex: string }> = [
-  { id: 'dark', label: 'Dark Mode', bgHex: '#0B0E14' },
+  { id: 'dark', label: 'Dark Mode', bgHex: '#0F102B' },
   { id: 'light', label: 'Light Mode', bgHex: '#FAFAFC' },
   { id: 'sepia', label: 'Paper / Sepia', bgHex: '#FDF9EC' },
 ];
@@ -61,6 +72,16 @@ export interface ThemeContextValue {
   activeLayoutConfig: LayoutStyleDefinition;
   setLayoutStyle: (layoutId: LayoutStyleId) => void;
   resetLayoutStyle: () => void;
+
+  /** Admin-configurable live global site defaults (synced via Firestore platformSettings/appearance) */
+  siteDefaultTheme: ThemeId;
+  siteDefaultLayoutStyle: LayoutStyleId;
+  savingSiteDefaults: boolean;
+  saveSiteAppearanceDefaults: (
+    themeId: ThemeId,
+    layoutId: LayoutStyleId,
+    updatedBy?: string
+  ) => Promise<void>;
 
   /** Backwards-compatible aliases used across existing Prepskm pages */
   theme: ThemeMode;
@@ -84,13 +105,56 @@ interface ThemeProviderProps {
   children: ReactNode;
 }
 
+function getCachedSiteDefaultTheme(): ThemeId {
+  if (typeof window === 'undefined') return DEFAULT_THEME_ID;
+  try {
+    const cached = window.localStorage.getItem(SITE_DEFAULT_THEME_CACHE_KEY);
+    if (isValidThemeId(cached)) return cached;
+  } catch {
+    // ignore
+  }
+  return DEFAULT_THEME_ID;
+}
+
+function getCachedSiteDefaultLayout(): LayoutStyleId {
+  if (typeof window === 'undefined') return DEFAULT_LAYOUT_STYLE_ID;
+  try {
+    const cached = window.localStorage.getItem(SITE_DEFAULT_LAYOUT_CACHE_KEY);
+    if (isValidLayoutStyleId(cached)) return cached;
+  } catch {
+    // ignore
+  }
+  return DEFAULT_LAYOUT_STYLE_ID;
+}
+
+function hasUserThemeOverride(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(THEME_USER_OVERRIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function hasUserLayoutOverride(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(LAYOUT_USER_OVERRIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function getInitialActiveTheme(): ThemeId {
   if (typeof window === 'undefined') return DEFAULT_THEME_ID;
   try {
-    const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const legacyStyle = window.localStorage.getItem(LEGACY_UI_STYLE_KEY);
-    const legacyMode = window.localStorage.getItem(THEME_STORAGE_KEY_V3);
-    return parseStoredThemeId(storedTheme, legacyStyle, legacyMode);
+    if (hasUserThemeOverride()) {
+      const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const legacyStyle = window.localStorage.getItem(LEGACY_UI_STYLE_KEY);
+      const legacyMode = window.localStorage.getItem(THEME_STORAGE_KEY_V3);
+      return parseStoredThemeId(storedTheme, legacyStyle, legacyMode);
+    }
+    return getCachedSiteDefaultTheme();
   } catch {
     return DEFAULT_THEME_ID;
   }
@@ -99,7 +163,10 @@ function getInitialActiveTheme(): ThemeId {
 function getInitialLayoutStyle(): LayoutStyleId {
   if (typeof window === 'undefined') return DEFAULT_LAYOUT_STYLE_ID;
   try {
-    return parseStoredLayoutStyleId(window.localStorage.getItem(LAYOUT_STORAGE_KEY));
+    if (hasUserLayoutOverride()) {
+      return parseStoredLayoutStyleId(window.localStorage.getItem(LAYOUT_STORAGE_KEY));
+    }
+    return getCachedSiteDefaultLayout();
   } catch {
     return DEFAULT_LAYOUT_STYLE_ID;
   }
@@ -132,6 +199,12 @@ function getInitialLiteMode(): boolean {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
+  const [siteDefaultTheme, setSiteDefaultTheme] = useState<ThemeId>(getCachedSiteDefaultTheme);
+  const [siteDefaultLayoutStyle, setSiteDefaultLayoutStyle] = useState<LayoutStyleId>(
+    getCachedSiteDefaultLayout
+  );
+  const [savingSiteDefaults, setSavingSiteDefaults] = useState(false);
+
   const [activeTheme, setActiveThemeState] = useState<ThemeId>(getInitialActiveTheme);
   const [layoutStyle, setLayoutStyleState] = useState<LayoutStyleId>(getInitialLayoutStyle);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState<boolean>(false);
@@ -141,6 +214,38 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const activeThemeConfig = useMemo(() => getThemeById(activeTheme), [activeTheme]);
   const activeLayoutConfig = useMemo(() => getLayoutStyleById(layoutStyle), [layoutStyle]);
   const theme: ThemeMode = activeThemeConfig.baseMode;
+
+  // Live subscription to Admin-configured site-wide defaults in Firestore (platformSettings/appearance)
+  useEffect(() => {
+    const unsub = subscribeAppearanceDefaults((remote) => {
+      const nextTheme: ThemeId =
+        remote && isValidThemeId(remote.defaultThemeId)
+          ? remote.defaultThemeId
+          : DEFAULT_THEME_ID;
+      const nextLayout: LayoutStyleId =
+        remote && isValidLayoutStyleId(remote.defaultLayoutStyleId)
+          ? remote.defaultLayoutStyleId
+          : DEFAULT_LAYOUT_STYLE_ID;
+
+      setSiteDefaultTheme(nextTheme);
+      setSiteDefaultLayoutStyle(nextLayout);
+
+      try {
+        window.localStorage.setItem(SITE_DEFAULT_THEME_CACHE_KEY, nextTheme);
+        window.localStorage.setItem(SITE_DEFAULT_LAYOUT_CACHE_KEY, nextLayout);
+      } catch {
+        // ignore storage quota errors
+      }
+
+      if (!hasUserThemeOverride()) {
+        setActiveThemeState(nextTheme);
+      }
+      if (!hasUserLayoutOverride()) {
+        setLayoutStyleState(nextLayout);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -203,35 +308,97 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, [liteMode]);
 
   const setActiveTheme = useCallback((themeId: ThemeId) => {
-    setActiveThemeState(getThemeById(themeId).id);
+    const resolved = getThemeById(themeId).id;
+    try {
+      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setActiveThemeState(resolved);
   }, []);
 
   const resetTheme = useCallback(() => {
-    setActiveThemeState(DEFAULT_THEME_ID);
-  }, []);
+    try {
+      window.localStorage.removeItem(THEME_USER_OVERRIDE_KEY);
+    } catch {
+      // ignore
+    }
+    setActiveThemeState(siteDefaultTheme);
+  }, [siteDefaultTheme]);
 
   const randomizeTheme = useCallback(() => {
-    let nextId: ThemeId = DEFAULT_THEME_ID;
+    try {
+      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+    } catch {
+      // ignore
+    }
+    let nextId: ThemeId = siteDefaultTheme;
     setActiveThemeState((prev) => {
       nextId = getRandomThemeId(prev);
       return nextId;
     });
     return nextId;
-  }, []);
+  }, [siteDefaultTheme]);
 
   const setLayoutStyle = useCallback((layoutId: LayoutStyleId) => {
-    setLayoutStyleState(getLayoutStyleById(layoutId).id);
+    const resolved = getLayoutStyleById(layoutId).id;
+    try {
+      window.localStorage.setItem(LAYOUT_USER_OVERRIDE_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setLayoutStyleState(resolved);
   }, []);
 
   const resetLayoutStyle = useCallback(() => {
-    setLayoutStyleState(DEFAULT_LAYOUT_STYLE_ID);
-  }, []);
+    try {
+      window.localStorage.removeItem(LAYOUT_USER_OVERRIDE_KEY);
+    } catch {
+      // ignore
+    }
+    setLayoutStyleState(siteDefaultLayoutStyle);
+  }, [siteDefaultLayoutStyle]);
+
+  const saveSiteAppearanceDefaults = useCallback(
+    async (themeId: ThemeId, layoutId: LayoutStyleId, updatedBy?: string) => {
+      const safeTheme = getThemeById(themeId).id;
+      const safeLayout = getLayoutStyleById(layoutId).id;
+      setSavingSiteDefaults(true);
+      try {
+        await saveAppearanceDefaults({
+          defaultThemeId: safeTheme,
+          defaultLayoutStyleId: safeLayout,
+          updatedBy,
+        });
+        setSiteDefaultTheme(safeTheme);
+        setSiteDefaultLayoutStyle(safeLayout);
+        setActiveThemeState(safeTheme);
+        setLayoutStyleState(safeLayout);
+        try {
+          window.localStorage.setItem(SITE_DEFAULT_THEME_CACHE_KEY, safeTheme);
+          window.localStorage.setItem(SITE_DEFAULT_LAYOUT_CACHE_KEY, safeLayout);
+          window.localStorage.removeItem(THEME_USER_OVERRIDE_KEY);
+          window.localStorage.removeItem(LAYOUT_USER_OVERRIDE_KEY);
+        } catch {
+          // ignore
+        }
+      } finally {
+        setSavingSiteDefaults(false);
+      }
+    },
+    []
+  );
 
   const openThemeStudio = useCallback(() => setIsThemeStudioOpen(true), []);
   const closeThemeStudio = useCallback(() => setIsThemeStudioOpen(false), []);
   const toggleThemeStudio = useCallback(() => setIsThemeStudioOpen((v) => !v), []);
 
   const setTheme = useCallback((mode: ThemeMode) => {
+    try {
+      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+    } catch {
+      // ignore
+    }
     setActiveThemeState((prev) => {
       const current = getThemeById(prev);
       if (current.baseMode === mode) return prev;
@@ -240,6 +407,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, []);
 
   const toggleTheme = useCallback(() => {
+    try {
+      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+    } catch {
+      // ignore
+    }
     setActiveThemeState((prev) => {
       const currentMode = getThemeById(prev).baseMode;
       if (currentMode === 'light') return getDefaultThemeForMode('sepia');
@@ -283,6 +455,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       activeLayoutConfig,
       setLayoutStyle,
       resetLayoutStyle,
+      siteDefaultTheme,
+      siteDefaultLayoutStyle,
+      savingSiteDefaults,
+      saveSiteAppearanceDefaults,
       theme,
       setTheme,
       toggleTheme,
@@ -311,6 +487,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       activeLayoutConfig,
       setLayoutStyle,
       resetLayoutStyle,
+      siteDefaultTheme,
+      siteDefaultLayoutStyle,
+      savingSiteDefaults,
+      saveSiteAppearanceDefaults,
       theme,
       setTheme,
       toggleTheme,

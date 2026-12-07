@@ -180,8 +180,8 @@ service cloud.firestore {
         data.keys().hasOnly(['id', 'materialId', 'index', 'totalChunks', 'data', 'mimeType', 'fileName', 'createdAt']) &&
         data.id == chunkId &&
         data.materialId == materialId &&
-        data.index is number && data.index >= 0 && data.index < 60 &&
-        data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 60 &&
+        data.index is number && data.index >= 0 && data.index < 80 &&
+        data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 80 &&
         data.data is string && data.data.size() >= 1 && data.data.size() <= 550000 &&
         data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
         data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
@@ -226,8 +226,8 @@ service cloud.firestore {
         (!('subjectId' in data) || (data.subjectId is string && data.subjectId.size() <= 128)) &&
         (!('chapterId' in data) || (data.chapterId is string && data.chapterId.size() <= 128)) &&
         (!('subjectRanges' in data) || (data.subjectRanges is list && data.subjectRanges.size() <= 10)) &&
-        data.totalQuestions is number && data.totalQuestions >= 0 && data.totalQuestions <= 300 &&
-        data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 1500 &&
+        data.totalQuestions is number && data.totalQuestions >= 0 && data.totalQuestions <= 500 &&
+        data.totalMarks is number && data.totalMarks >= 0 && data.totalMarks <= 2500 &&
         data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 360 &&
         data.positiveMarks is number && data.positiveMarks >= 0 && data.positiveMarks <= 20 &&
         data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 20 &&
@@ -243,19 +243,19 @@ service cloud.firestore {
         data.keys().hasOnly(['id', 'testId', 'questionNumber', 'subjectName', 'chapterName', 'questionType', 'questionText', 'questionImageUrl', 'optionTexts', 'optionImageUrls', 'correctOptionIndices', 'numericalAnswer', 'solutionText', 'solutionImageUrl', 'sourcePageNumber', 'positiveMarks', 'negativeMarks', 'testStatus', 'createdAt', 'updatedAt']) &&
         data.id == questionId &&
         isValidId(data.testId) &&
-        data.questionNumber is number && data.questionNumber >= 1 && data.questionNumber <= 300 &&
+        data.questionNumber is number && data.questionNumber >= 1 && data.questionNumber <= 500 &&
         data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
         (!('chapterName' in data) || (data.chapterName is string && data.chapterName.size() <= 140)) &&
         data.questionType in ['single-mcq', 'multi-mcq', 'integer'] &&
         (!('questionText' in data) || (data.questionText is string && data.questionText.size() <= 3000)) &&
-        (!('questionImageUrl' in data) || (data.questionImageUrl is string && data.questionImageUrl.size() <= 300000)) &&
+        (!('questionImageUrl' in data) || (data.questionImageUrl is string && data.questionImageUrl.size() <= 450000)) &&
         (!('optionTexts' in data) || (data.optionTexts is list && data.optionTexts.size() <= 4)) &&
         (!('optionImageUrls' in data) || (data.optionImageUrls is list && data.optionImageUrls.size() <= 4)) &&
         (!('correctOptionIndices' in data) || (data.correctOptionIndices is list && data.correctOptionIndices.size() <= 4)) &&
         (!('numericalAnswer' in data) || (data.numericalAnswer is string && data.numericalAnswer.size() <= 40)) &&
         (!('solutionText' in data) || (data.solutionText is string && data.solutionText.size() <= 3000)) &&
-        (!('solutionImageUrl' in data) || (data.solutionImageUrl is string && data.solutionImageUrl.size() <= 300000)) &&
-        (!('sourcePageNumber' in data) || (data.sourcePageNumber is number && data.sourcePageNumber >= 1 && data.sourcePageNumber <= 200)) &&
+        (!('solutionImageUrl' in data) || (data.solutionImageUrl is string && data.solutionImageUrl.size() <= 450000)) &&
+        (!('sourcePageNumber' in data) || (data.sourcePageNumber is number && data.sourcePageNumber >= 1 && data.sourcePageNumber <= 1000)) &&
         (!('positiveMarks' in data) || (data.positiveMarks is number && data.positiveMarks >= 0 && data.positiveMarks <= 20)) &&
         (!('negativeMarks' in data) || (data.negativeMarks is number && data.negativeMarks >= 0 && data.negativeMarks <= 20)) &&
         data.testStatus in ['draft', 'published'] &&
@@ -315,6 +315,17 @@ service cloud.firestore {
         data.rushingPenaltyWeight is number && data.rushingPenaltyWeight >= 0 && data.rushingPenaltyWeight <= 20 &&
         data.slowPenaltyWeight is number && data.slowPenaltyWeight >= 0 && data.slowPenaltyWeight <= 20 &&
         data.optimalBonusWeight is number && data.optimalBonusWeight >= 0 && data.optimalBonusWeight <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppearanceSettings(data, settingId) {
+      return settingId == 'appearance' &&
+        data.keys().hasAll(['id', 'defaultThemeId', 'defaultLayoutStyleId', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'defaultThemeId', 'defaultLayoutStyleId', 'updatedBy', 'updatedAt']) &&
+        data.id == 'appearance' &&
+        data.defaultThemeId is string && data.defaultThemeId.size() >= 1 && data.defaultThemeId.size() <= 48 &&
+        data.defaultLayoutStyleId is string && data.defaultLayoutStyleId.size() >= 1 && data.defaultLayoutStyleId.size() <= 48 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
         data.updatedAt is timestamp;
     }
 
@@ -661,12 +672,15 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isAdmin();
     }
 
-    // 12. Platform Settings
+    // 12. Platform Settings (IQ Scoring + Global Default Appearance)
     match /platformSettings/{settingId} {
       allow get: if isValidId(settingId);
       allow list: if true;
       allow create, update: if isValidId(settingId) && isAdmin() &&
-        isValidPlatformSettings(incoming(), settingId) &&
+        (
+          isValidAppearanceSettings(incoming(), settingId) ||
+          isValidPlatformSettings(incoming(), settingId)
+        ) &&
         incoming().updatedAt == request.time;
       allow delete: if isValidId(settingId) && isAdmin();
     }

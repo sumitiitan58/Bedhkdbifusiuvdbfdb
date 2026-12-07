@@ -233,10 +233,14 @@
     },
     "PlatformSettings": {
       "title": "PlatformSettings",
-      "description": "Admin-configurable IQ Score pacing thresholds.",
+      "description": "Admin-configurable IQ Score pacing thresholds or site-wide default appearance settings (platformSettings/appearance).",
       "type": "object",
       "properties": {
-        "id": { "type": "string" }
+        "id": { "type": "string" },
+        "defaultThemeId": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "defaultLayoutStyleId": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id"]
     },
@@ -404,7 +408,7 @@
     "/questions/{questionId}": { "schema": { "$ref": "#/entities/TestQuestion" }, "description": "Test questions" },
     "/testAttempts/{attemptId}": { "schema": { "$ref": "#/entities/TestAttempt" }, "description": "Immutable student attempts" },
     "/userProgress/{userId}": { "schema": { "$ref": "#/entities/UserProgress" }, "description": "Student weekly schedule & study progress" },
-    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "IQ Score parameters" },
+    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "IQ Score parameters and global appearance defaults (platformSettings/appearance)" },
     "/usernames/{username}": { "schema": { "$ref": "#/entities/UsernameClaim" }, "description": "Global unique username reservations" },
     "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "PII-free student community directory profiles" },
     "/communityRooms/{roomId}": { "schema": { "$ref": "#/entities/CommunityRoom" }, "description": "Live public and private study rooms" },

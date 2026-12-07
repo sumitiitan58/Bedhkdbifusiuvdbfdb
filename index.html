@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="neo-brutalism" data-theme-mode="light">
+<html lang="en" class="dark" data-theme="spatial-glass" data-layout-style="compact-minimal" data-theme-mode="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#FFFDF5" />
+    <meta name="theme-color" content="#0F102B" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="shortcut icon" href="/favicon.png" />
@@ -146,28 +146,27 @@
             'nordic-slate-light': 'swiss-editorial',
             'cyber-mono-terminal': 'developer-cli',
           };
+          var userThemeOverride = localStorage.getItem('prepskm_theme_user_override') === '1';
+          var cachedSiteTheme = localStorage.getItem('prepskm_site_default_theme');
           var storedTheme = localStorage.getItem('prepskm_active_theme');
           var storedLegacy = localStorage.getItem('prepskm_ui_style_v1');
-          var legacyMode = localStorage.getItem('prepskm_theme_mode_v3');
 
-          var resolved = 'neo-brutalism';
-          if (storedTheme && themeModes[storedTheme]) {
-            resolved = storedTheme;
-          } else if (storedTheme && legacyMap[storedTheme]) {
-            resolved = legacyMap[storedTheme];
-          } else if (storedLegacy && themeModes[storedLegacy]) {
-            resolved = storedLegacy;
-          } else if (storedLegacy && legacyMap[storedLegacy]) {
-            resolved = legacyMap[storedLegacy];
-          } else if (legacyMode === 'dark') {
-            resolved = 'esports-hud';
-          } else if (legacyMode === 'light') {
-            resolved = 'neo-brutalism';
-          } else if (legacyMode === 'sepia') {
-            resolved = 'academic-notebook';
+          var resolved = 'spatial-glass';
+          if (userThemeOverride) {
+            if (storedTheme && themeModes[storedTheme]) {
+              resolved = storedTheme;
+            } else if (storedTheme && legacyMap[storedTheme]) {
+              resolved = legacyMap[storedTheme];
+            } else if (storedLegacy && themeModes[storedLegacy]) {
+              resolved = storedLegacy;
+            } else if (storedLegacy && legacyMap[storedLegacy]) {
+              resolved = legacyMap[storedLegacy];
+            }
+          } else if (cachedSiteTheme && themeModes[cachedSiteTheme]) {
+            resolved = cachedSiteTheme;
           }
 
-          var mode = themeModes[resolved] || 'light';
+          var mode = themeModes[resolved] || 'dark';
           var root = document.documentElement;
           root.setAttribute('data-theme', resolved);
           root.dataset.uiStyle = resolved;
@@ -182,8 +181,16 @@
             'compact-minimal': true,
             'dual-studio': true,
           };
+          var userLayoutOverride = localStorage.getItem('prepskm_layout_user_override') === '1';
+          var cachedSiteLayout = localStorage.getItem('prepskm_site_default_layout');
           var savedLayout = localStorage.getItem('prepskm_layout_style');
-          root.setAttribute('data-layout-style', savedLayout && validLayouts[savedLayout] ? savedLayout : 'classic-left');
+          var resolvedLayout = 'compact-minimal';
+          if (userLayoutOverride && savedLayout && validLayouts[savedLayout]) {
+            resolvedLayout = savedLayout;
+          } else if (cachedSiteLayout && validLayouts[cachedSiteLayout]) {
+            resolvedLayout = cachedSiteLayout;
+          }
+          root.setAttribute('data-layout-style', resolvedLayout);
           if (mode === 'dark') {
             root.classList.add('dark');
             root.style.colorScheme = 'dark';
@@ -202,12 +209,12 @@
             root.style.fontSize = '106%';
           }
         } catch (e) {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.setAttribute('data-theme', 'neo-brutalism');
-          document.documentElement.setAttribute('data-layout-style', 'classic-left');
-          document.documentElement.dataset.themeMode = 'light';
-          document.documentElement.dataset.uiStyle = 'neo-brutalism';
-          document.documentElement.style.colorScheme = 'light';
+          document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-theme', 'spatial-glass');
+          document.documentElement.setAttribute('data-layout-style', 'compact-minimal');
+          document.documentElement.dataset.themeMode = 'dark';
+          document.documentElement.dataset.uiStyle = 'spatial-glass';
+          document.documentElement.style.colorScheme = 'dark';
         }
       })();
     </script>

@@ -31,6 +31,11 @@ export interface ClassifiedPdfPlan {
   selected: boolean;
   status: 'ready' | 'uploading' | 'published' | 'error';
   errorMessage?: string;
+  preUploadedAssetUrl?: string;
+  preUploadedAssetId?: string;
+  preUploadedSizeBytes?: number;
+  preUploadedPageCount?: number;
+  workerJobId?: string;
 }
 
 export interface AiPdfClassificationRow {

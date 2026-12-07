@@ -845,7 +845,7 @@ export default function LearnHub() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                 {predictorSubjects.map((subj) => (
                   <button
                     key={subj}
@@ -854,7 +854,7 @@ export default function LearnHub() {
                       playClick();
                       setPredictorSubject(subj);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                       predictorSubject === subj
                         ? 'bg-[#0B1F3A] dark:bg-[#22D3EE] text-white dark:text-[#070B14] border-transparent'
                         : 'bg-[#F4F8FF] dark:bg-[#162033] border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]'

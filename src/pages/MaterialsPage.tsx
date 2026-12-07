@@ -1241,11 +1241,12 @@ export default function MaterialsPage() {
 
             {/* Subject Tabs + Clean Search & Track Bar */}
             <ReusableCard className="space-y-5">
-              {/* Primary Subject Tabs */}
+              {/* Primary Subject Tabs — Compact Single-Line Row on Mobile */}
               <div
                 role="tablist"
                 aria-label="Study material subjects"
-                className="flex flex-wrap items-center gap-2 border-b pb-4"
+                data-testid="materials-subject-tabs"
+                className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar border-b pb-3 sm:pb-4 -mx-1 px-1"
                 style={{ borderColor: 'var(--border-color)' }}
               >
                 {(libraryMode === 'dpps' || libraryMode === 'formula-sheets') && (
@@ -1257,14 +1258,14 @@ export default function MaterialsPage() {
                       playClick();
                       setSelectedSubjectId('all');
                     }}
-                    className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold transition-all whitespace-nowrap ${
+                    className={`inline-flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2.5 text-[11px] sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
                       selectedSubjectId === 'all' || !selectedSubjectId
                         ? 'preps-btn-primary'
                         : 'preps-btn-secondary'
                     }`}
                   >
-                    <span>All Subjects</span>
-                    <span className="font-mono text-xs tabular-nums opacity-80">
+                    <span>All</span>
+                    <span className="font-mono text-[10px] sm:text-xs tabular-nums opacity-80">
                       {libraryMode === 'dpps' ? cohortDpps.length : cohortFormulaSheets.length}
                     </span>
                   </button>
@@ -1288,12 +1289,12 @@ export default function MaterialsPage() {
                         playClick();
                         setSelectedSubjectId(sub.id);
                       }}
-                      className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold transition-all whitespace-nowrap ${
+                      className={`inline-flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2.5 text-[11px] sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex-1 sm:flex-initial ${
                         active ? 'preps-btn-primary' : 'preps-btn-secondary'
                       }`}
                     >
                       <span>{sub.name}</span>
-                      <span className="font-mono text-xs tabular-nums opacity-80">
+                      <span className="font-mono text-[10px] sm:text-xs tabular-nums opacity-80">
                         {subCount}
                       </span>
                     </button>
