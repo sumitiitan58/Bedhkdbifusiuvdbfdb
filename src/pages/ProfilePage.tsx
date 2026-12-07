@@ -152,16 +152,16 @@ export default function ProfilePage() {
       <ResponsiveContainer className="py-8 sm:py-10 space-y-6">
         {/* Top Header + Segmented Profile / Settings Navigation */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold text-[#EA580C] dark:text-[#F97316]">
+          <div className="min-w-0">
+            <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent truncate">
               Personal Workspace · {uiStylePreset.name} · {currentLanguageMeta.nativeLabel}
             </p>
-            <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-              {activeTab === 'settings' ? 'Profile Settings' : 'Student Profile'}
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold preps-text-primary mt-0.5">
+              {activeTab === 'settings' ? 'All Settings (A–Z)' : 'Student Profile'}
             </h1>
             <p className="mt-1 text-sm preps-text-secondary">
               {activeTab === 'settings'
-                ? 'Choose from 16 full-site UI styles, switch Light/Dark/Sepia mode, language, eye-care, and sound preferences.'
+                ? 'Manage your exam track, 16 visual themes, 8 UI layouts, reading comfort, focus mode, audio, and language in one place.'
                 : 'Manage your student profile photo, active JEE/NEET/Board track, and 365-day study consistency.'}
             </p>
           </div>

@@ -75,20 +75,12 @@ export function HeroWeeklyScheduleCard() {
           className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold shrink-0"
           style={{
             borderRadius: 'var(--radius-badge)',
-            backgroundColor: 'var(--accent-soft)',
-            color: 'var(--accent-primary)',
-            border: '1px solid var(--border-color)',
+            backgroundColor: 'var(--accent-primary)',
+            color: 'var(--text-on-accent)',
+            border: '1.5px solid var(--border-color)',
           }}
         >
-          <span
-            className="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center"
-            style={{
-              backgroundColor: 'var(--accent-primary)',
-              color: 'var(--text-on-accent)',
-            }}
-          >
-            <Check className="w-2.5 h-2.5 stroke-[3]" />
-          </span>
+          <Check className="w-3 h-3 stroke-[3]" />
           Done
         </span>
       );
@@ -100,8 +92,9 @@ export function HeroWeeklyScheduleCard() {
           className="inline-flex items-center px-2.5 py-1 text-[11px] font-bold shrink-0"
           style={{
             borderRadius: 'var(--radius-badge)',
-            backgroundColor: 'var(--accent-soft)',
-            color: 'var(--accent-primary)',
+            backgroundColor: 'var(--accent-primary)',
+            color: 'var(--text-on-accent)',
+            border: '1.5px solid var(--border-color)',
           }}
         >
           Next

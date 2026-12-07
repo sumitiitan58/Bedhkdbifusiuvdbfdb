@@ -14,10 +14,10 @@ import {
   type ThemeCategory,
 } from './themes';
 
-test('THEMES exposes 16 unique visual identities across all 4 categories with esports-hud default', () => {
+test('THEMES exposes 16 unique visual identities across all 4 categories with neo-brutalism default', () => {
   assert.equal(THEMES.length, 16);
   assert.equal(THEME_STORAGE_KEY, 'prepskm_active_theme');
-  assert.equal(DEFAULT_THEME_ID, 'esports-hud');
+  assert.equal(DEFAULT_THEME_ID, 'neo-brutalism');
 
   const ids = new Set(THEMES.map((t) => t.id));
   assert.equal(ids.size, 16);
@@ -51,8 +51,8 @@ test('THEMES exposes 16 unique visual identities across all 4 categories with es
   }
 
   const defaultTheme = getThemeById(DEFAULT_THEME_ID);
-  assert.equal(defaultTheme.id, 'esports-hud');
-  assert.equal(defaultTheme.isDark, true);
+  assert.equal(defaultTheme.id, 'neo-brutalism');
+  assert.equal(defaultTheme.isDark, false);
   assert.equal(defaultTheme.isDefault, true);
 });
 
@@ -103,14 +103,14 @@ test('parseStoredThemeId resolves active IDs, migrates legacy 10-style IDs, and 
   assert.equal(parseStoredThemeId(null, 'emerald-bio-lab'), 'luxury-emerald-gold');
 
   // Legacy mode fallback
-  assert.equal(parseStoredThemeId(null, null, 'light'), 'minimalist-light');
+  assert.equal(parseStoredThemeId(null, null, 'light'), 'neo-brutalism');
   assert.equal(parseStoredThemeId(null, null, 'sepia'), 'academic-notebook');
   assert.equal(parseStoredThemeId(null, null, 'dark'), 'esports-hud');
-  assert.equal(parseStoredThemeId('non-existent', null, null), 'esports-hud');
+  assert.equal(parseStoredThemeId('non-existent', null, null), 'neo-brutalism');
 });
 
 test('getDefaultThemeForMode maps dark, light, and sepia modes accurately', () => {
   assert.equal(getDefaultThemeForMode('dark'), 'esports-hud');
-  assert.equal(getDefaultThemeForMode('light'), 'minimalist-light');
+  assert.equal(getDefaultThemeForMode('light'), 'neo-brutalism');
   assert.equal(getDefaultThemeForMode('sepia'), 'academic-notebook');
 });

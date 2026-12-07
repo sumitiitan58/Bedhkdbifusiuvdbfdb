@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme-mode="dark">
+<html lang="en" data-theme="neo-brutalism" data-theme-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#060A14" />
+    <meta name="theme-color" content="#FFFDF5" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="shortcut icon" href="/favicon.png" />
@@ -148,9 +148,9 @@
           };
           var storedTheme = localStorage.getItem('prepskm_active_theme');
           var storedLegacy = localStorage.getItem('prepskm_ui_style_v1');
-          var legacyMode = localStorage.getItem('prepskm_theme_mode_v3') || 'dark';
+          var legacyMode = localStorage.getItem('prepskm_theme_mode_v3');
 
-          var resolved = 'esports-hud';
+          var resolved = 'neo-brutalism';
           if (storedTheme && themeModes[storedTheme]) {
             resolved = storedTheme;
           } else if (storedTheme && legacyMap[storedTheme]) {
@@ -159,13 +159,15 @@
             resolved = storedLegacy;
           } else if (storedLegacy && legacyMap[storedLegacy]) {
             resolved = legacyMap[storedLegacy];
+          } else if (legacyMode === 'dark') {
+            resolved = 'esports-hud';
           } else if (legacyMode === 'light') {
-            resolved = 'minimalist-light';
+            resolved = 'neo-brutalism';
           } else if (legacyMode === 'sepia') {
             resolved = 'academic-notebook';
           }
 
-          var mode = themeModes[resolved] || 'dark';
+          var mode = themeModes[resolved] || 'light';
           var root = document.documentElement;
           root.setAttribute('data-theme', resolved);
           root.dataset.uiStyle = resolved;
@@ -193,13 +195,19 @@
           if (savedBackdrop) {
             root.dataset.backdrop = savedBackdrop;
           }
+          var savedFontScale = localStorage.getItem('prepskm_font_scale');
+          if (savedFontScale === 'compact') {
+            root.style.fontSize = '94%';
+          } else if (savedFontScale === 'large') {
+            root.style.fontSize = '106%';
+          }
         } catch (e) {
-          document.documentElement.classList.add('dark');
-          document.documentElement.setAttribute('data-theme', 'esports-hud');
+          document.documentElement.classList.remove('dark');
+          document.documentElement.setAttribute('data-theme', 'neo-brutalism');
           document.documentElement.setAttribute('data-layout-style', 'classic-left');
-          document.documentElement.dataset.themeMode = 'dark';
-          document.documentElement.dataset.uiStyle = 'esports-hud';
-          document.documentElement.style.colorScheme = 'dark';
+          document.documentElement.dataset.themeMode = 'light';
+          document.documentElement.dataset.uiStyle = 'neo-brutalism';
+          document.documentElement.style.colorScheme = 'light';
         }
       })();
     </script>

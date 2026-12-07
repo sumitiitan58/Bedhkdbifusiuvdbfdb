@@ -580,19 +580,9 @@ export function HomePage() {
                 whiteboard tutor — all 100% free inside one focused workspace.
               </p>
 
-              {/* Primary & Secondary CTAs (Auth-Aware Primary Action) */}
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                {firebaseUser ? (
-                  <Link
-                    to="/workspace"
-                    onClick={() => playNav()}
-                    data-testid="hero-primary-cta"
-                    className="inline-flex items-center gap-2 px-6 py-3.5 preps-btn-primary preps-cli-prompt text-lg font-bold whitespace-nowrap"
-                  >
-                    <span>Continue Studying</span>
-                    <ArrowRight className="w-5 h-5" />
-                  </Link>
-                ) : (
+              {/* Primary & Secondary CTAs (Logged-Out Guests Only — Logged-In View Stays Compact) */}
+              {!firebaseUser && (
+                <div className="flex flex-wrap items-center gap-3.5 pt-1">
                   <button
                     type="button"
                     data-testid="hero-primary-cta"
@@ -605,16 +595,16 @@ export function HomePage() {
                     <span>Start Free</span>
                     <ArrowRight className="w-5 h-5" />
                   </button>
-                )}
 
-                <a
-                  href="#five-spaces"
-                  onClick={() => playNav()}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 preps-btn-secondary text-lg font-bold whitespace-nowrap"
-                >
-                  <span>See What&apos;s Inside</span>
-                </a>
-              </div>
+                  <a
+                    href="#five-spaces"
+                    onClick={() => playNav()}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 preps-btn-secondary text-lg font-bold whitespace-nowrap"
+                  >
+                    <span>See What&apos;s Inside</span>
+                  </a>
+                </div>
+              )}
 
               {/* Clean Metric Strip */}
               <div

@@ -35,10 +35,6 @@ import {
   ChapterAddPdfModal,
   type InlinePdfCategory,
 } from '../components/materials/ChapterAddPdfModal';
-import {
-  Jee2027SyllabusHeader,
-  type ScopeFilterValue,
-} from '../components/materials/Jee2027SyllabusHeader';
 import { isJeeCohort } from '../data/jee2027PcmSyllabus';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
@@ -152,7 +148,6 @@ export default function MaterialsPage() {
   );
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [formulaClassFilter, setFormulaClassFilter] = useState<'all' | 'Class 11' | 'Class 12'>('all');
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilterValue>('all');
   const [searchQuery, setSearchQuery] = useState(queryParam || '');
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<ChapterWorkspaceTabId>('short-notes');
@@ -367,7 +362,6 @@ export default function MaterialsPage() {
       .filter((ch) => {
         if (selectedCohort !== 'all' && !visibleSubjectIds.has(ch.subjectId)) return false;
         if (selectedSubjectId && ch.subjectId !== selectedSubjectId) return false;
-        if (scopeFilter !== 'all' && ch.examScope && ch.examScope !== scopeFilter) return false;
         const chMats = cohortMaterials.filter((m) => m.chapterId === ch.id);
         if (onlyBookmarked && !chMats.some((m) => bookmarkSet.has(m.id))) return false;
         if (q) {
@@ -394,7 +388,6 @@ export default function MaterialsPage() {
     cohortChapters,
     cohortMaterials,
     onlyBookmarked,
-    scopeFilter,
     searchQuery,
     selectedCohort,
     selectedSubjectId,
@@ -404,15 +397,6 @@ export default function MaterialsPage() {
 
   const completedChapterSet = useMemo(() => new Set(completedChapters), [completedChapters]);
   const isViewingJeeTrack = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
-  const hasScopedChaptersInSubject = useMemo(
-    () =>
-      cohortChapters.some(
-        (c) =>
-          (!selectedSubjectId || c.subjectId === selectedSubjectId) &&
-          (c.examScope === 'Adv Only' || c.examScope === 'Foundation + Adv')
-      ),
-    [cohortChapters, selectedSubjectId]
-  );
 
   const activeChapter = useMemo(
     () => (activeChapterId ? chapters.find((c) => c.id === activeChapterId) ?? null : null),
@@ -1243,79 +1227,16 @@ export default function MaterialsPage() {
              MAIN VIEW — Unified Study Materials + Inline Chapter DPPs
              ================================================================ */
           <>
-            <div className="flex flex-col gap-4">
-              <div className="space-y-1.5 max-w-3xl">
-                <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] preps-text-accent">
-                  Chapter Library &amp; Inline DPPs · {selectedCohortLabel}
-                </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-extrabold preps-text-primary tracking-tight">
-                  <span>Study Materials</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold preps-text-primary tracking-tight">
+                  Study Materials
                 </h1>
-                <p className="text-sm sm:text-base preps-text-secondary leading-relaxed">
-                  Revise chapter-wise Short Notes, Formula Sheets, Mind Maps, and PYQs — or switch to Inline Chapter DPPs for timed practice right here.
+                <p className="text-xs sm:text-sm font-mono preps-text-secondary mt-0.5">
+                  {selectedCohortLabel} · {filteredChapters.length} chapters
                 </p>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
-                  role="tablist"
-                  aria-label="Study materials workspace mode"
-                  className="preps-surface-subcard inline-flex flex-wrap items-center gap-1 p-1.5"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryMode === 'chapters'}
-                    onClick={() => handleSwitchMode('chapters')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
-                      libraryMode === 'chapters'
-                        ? 'preps-btn-primary'
-                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
-                    }`}
-                  >
-                    <BookOpen className="w-4 h-4" />
-                    Chapter Library
-                    <span className="font-mono text-xs opacity-80 tabular-nums">
-                      ({filteredChapters.length})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryMode === 'formula-sheets'}
-                    onClick={() => handleSwitchMode('formula-sheets')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
-                      libraryMode === 'formula-sheets'
-                        ? 'preps-btn-primary'
-                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
-                    }`}
-                  >
-                    <FileSpreadsheet className="w-4 h-4" />
-                    Formula Sheets
-                    <span className="font-mono text-xs opacity-85 tabular-nums">
-                      ({cohortFormulaSheets.length})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryMode === 'dpps'}
-                    onClick={() => handleSwitchMode('dpps')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
-                      libraryMode === 'dpps'
-                        ? 'preps-btn-primary'
-                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
-                    }`}
-                  >
-                    <ClipboardList className="w-4 h-4" />
-                    Chapter DPPs
-                    <span className="font-mono text-xs opacity-85 tabular-nums">
-                      ({cohortDpps.length})
-                    </span>
-                  </button>
-                </div>
-                <GuestDownloadBadge />
-              </div>
+              <GuestDownloadBadge />
             </div>
 
             {/* Subject Tabs + Clean Search & Track Bar */}
@@ -1481,15 +1402,6 @@ export default function MaterialsPage() {
                 </div>
               )}
             </ReusableCard>
-
-            {isViewingJeeTrack && libraryMode === 'chapters' && (
-              <Jee2027SyllabusHeader
-                completedCount={completedChapters.filter((id) => id.startsWith('chap-jee27-')).length}
-                activeScopeFilter={scopeFilter}
-                onScopeFilterChange={setScopeFilter}
-                showAdvFilter={hasScopedChaptersInSubject}
-              />
-            )}
 
             {libraryMode === 'formula-sheets' ? (
               /* ==============================================================
@@ -1779,15 +1691,6 @@ export default function MaterialsPage() {
                   const formulaResourceCount =
                     (counts?.byTab['formula-sheets'] ?? 0) + (counts?.byTab['short-notes'] ?? 0);
 
-                  const subjectNameLower = (subjectMap.get(ch.subjectId)?.name ?? '').toLowerCase();
-                  const cardGlowClass = subjectNameLower.includes('chem')
-                    ? 'obsidian-glow-emerald'
-                    : subjectNameLower.includes('math')
-                      ? 'obsidian-glow-purple'
-                      : subjectNameLower.includes('bio')
-                        ? 'obsidian-glow-amber'
-                        : 'obsidian-glow-blue';
-
                   const isDone = completedChapterSet.has(ch.id);
 
                   return (
@@ -1795,35 +1698,50 @@ export default function MaterialsPage() {
                       key={ch.id}
                       data-testid="chapter-play-card"
                       onClick={() => handleSelectChapter(ch.id)}
-                      className={`group relative cursor-pointer text-left rounded-3xl obsidian-card ${cardGlowClass} hover:border-blue-500/60 dark:hover:border-[#C6FF00]/50 p-6 transition-all duration-200 hover:-translate-y-1.5 hover:shadow-[0_18px_36px_-14px_rgba(37,99,235,0.18)] flex flex-col justify-between gap-4`}
+                      className="group relative cursor-pointer text-left preps-surface-card preps-surface-card-interactive p-5 sm:p-6 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600/12 dark:bg-[#C6FF00]/12 border border-blue-600/30 dark:border-[#C6FF00]/30 font-mono text-xs font-bold text-blue-700 dark:text-[#C6FF00] tabular-nums">
+                            <span
+                              className="inline-flex items-center px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums"
+                              style={{
+                                borderRadius: 'var(--radius-badge)',
+                                backgroundColor: 'var(--accent-primary)',
+                                border: '1.5px solid var(--border-color)',
+                                color: 'var(--text-on-accent)',
+                              }}
+                            >
                               {ch.syllabusNumber
                                 ? `#${String(ch.syllabusNumber).padStart(2, '0')}`
                                 : `CH ${String(idx + 1).padStart(2, '0')}`}
                             </span>
                             {ch.classLabel && (
-                              <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800/90 text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
+                              <span className="px-2 py-0.5 text-[11px] font-mono font-semibold preps-surface-subcard preps-text-secondary">
                                 {ch.classLabel}
                               </span>
                             )}
                             {ch.examScope === 'Adv Only' && (
-                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300">
+                              <span
+                                className="px-2 py-0.5 text-[11px] font-mono font-bold"
+                                style={{
+                                  borderRadius: 'var(--radius-badge)',
+                                  backgroundColor: 'var(--accent-secondary)',
+                                  color: 'var(--text-on-accent)',
+                                }}
+                              >
                                 Adv Only
                               </span>
                             )}
                             {ch.examScope === 'Foundation + Adv' && (
-                              <span className="px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/35 text-[11px] font-mono font-semibold text-purple-800 dark:text-purple-300">
+                              <span className="px-2 py-0.5 text-[11px] font-mono font-semibold preps-surface-subcard preps-text-accent">
                                 Foundation + Adv
                               </span>
                             )}
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                            <span className="font-mono text-xs font-semibold preps-text-secondary tabular-nums">
                               {ch.weightageMarks} Marks
                             </span>
                             <button
@@ -1835,18 +1753,17 @@ export default function MaterialsPage() {
                                 e.stopPropagation();
                                 toggleChapterDone(ch.id);
                               }}
-                              className={`h-6 w-6 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
-                                isDone
-                                  ? 'bg-emerald-500 border-emerald-500 text-white'
-                                  : 'border-slate-300 dark:border-slate-700 text-transparent hover:border-emerald-500'
+                              className={`h-6 w-6 flex items-center justify-center transition-colors cursor-pointer ${
+                                isDone ? 'preps-btn-primary' : 'preps-btn-secondary text-transparent'
                               }`}
+                              style={{ borderRadius: 'var(--radius-badge)' }}
                             >
                               <Check className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
 
-                        <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F8FAFC] group-hover:text-blue-600 dark:group-hover:text-[#C6FF00] transition-colors leading-snug">
+                        <h2 className="font-display text-lg sm:text-xl font-bold preps-text-primary transition-colors leading-snug">
                           <Link
                             to={chapterHref}
                             onClick={(e) => {
@@ -1856,21 +1773,21 @@ export default function MaterialsPage() {
                                 handleSelectChapter(ch.id);
                               }
                             }}
-                            className="hover:underline decoration-blue-500/60 dark:decoration-[#C6FF00]/60 underline-offset-4"
+                            className="hover:underline underline-offset-4"
                           >
                             {cleanTitle}
                           </Link>
                         </h2>
 
                         {ch.topicsSummary && (
-                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                          <p className="text-xs sm:text-sm preps-text-secondary leading-relaxed line-clamp-2">
                             {ch.topicsSummary}
                           </p>
                         )}
 
                         {/* Slim Progress Bar */}
                         <div className="space-y-1.5 pt-1">
-                          <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                          <div className="flex items-center justify-between text-[11px] font-mono preps-text-secondary tabular-nums">
                             <span>
                               {formulaResourceCount > 0
                                 ? `${formulaResourceCount} Notes & Formulas`
@@ -1878,24 +1795,36 @@ export default function MaterialsPage() {
                                   ? `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`
                                   : '0 PDFs · Ready for Upload'}
                             </span>
-                            <span className="text-emerald-600 dark:text-[#C6FF00] font-semibold">
+                            <span className="preps-text-accent font-bold">
                               {isDone ? '100%' : `${progressPct}%`}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-2 w-full rounded-full overflow-hidden"
+                            style={{
+                              backgroundColor: 'var(--surface-elevated)',
+                              border: '1px solid var(--border-color)',
+                            }}
+                          >
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 dark:from-sky-400 dark:to-[#C6FF00] transition-all duration-300"
-                              style={{ width: `${isDone ? 100 : Math.max(totalCount > 0 ? 8 : 0, progressPct)}%` }}
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${isDone ? 100 : Math.max(totalCount > 0 ? 8 : 0, progressPct)}%`,
+                                backgroundColor: 'var(--accent-primary)',
+                              }}
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-200/80 dark:border-slate-400/[0.12] flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                      <div
+                        className="pt-3 flex items-center justify-between gap-2"
+                        style={{ borderTop: '1px solid var(--border-color)' }}
+                      >
+                        <span className="text-xs font-medium preps-text-secondary tabular-nums truncate">
                           {summaryParts.length > 0
                             ? summaryParts.slice(0, 2).join(' · ')
-                            : 'Open to upload or practice'}
+                            : 'Open to view or upload'}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {canInlineUploadPdf && (
@@ -1907,7 +1836,7 @@ export default function MaterialsPage() {
                                 e.stopPropagation();
                                 openInlineAddPdf(ch);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#2563EB]/15 dark:bg-[#2563EB]/20 border border-[#2563EB]/45 text-xs font-semibold text-blue-700 dark:text-sky-300 hover:bg-[#2563EB] hover:text-white transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold preps-btn-secondary cursor-pointer"
                             >
                               <FileUp className="w-3.5 h-3.5" />
                               Add PDF
@@ -1922,9 +1851,9 @@ export default function MaterialsPage() {
                                 handleSelectChapter(ch.id);
                               }
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/12 dark:bg-sky-400/12 border border-blue-600/25 dark:border-sky-400/25 text-xs font-bold text-blue-700 dark:text-sky-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-sky-400 dark:group-hover:text-[#070B14] transition-colors shrink-0"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold preps-btn-primary shrink-0"
                           >
-                            Open Chapter
+                            Open
                             <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                           </Link>
                         </div>

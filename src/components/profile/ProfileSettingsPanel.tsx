@@ -1,33 +1,73 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookOpenText,
   Check,
   Globe,
+  GraduationCap,
+  Maximize2,
   Moon,
   Palette,
+  PanelLeftClose,
+  RotateCcw,
+  ShieldCheck,
   Sun,
+  Type,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
 import { ReusableCard } from '../ReusableCard';
+import { ClassSubClassPicker } from '../ClassSubClassPicker';
 import { ThemeSelectorGrid } from '../theme/ThemeSelectorGrid';
 import { LayoutStyleSelector } from '../theme/LayoutStyleSelector';
 import { useTheme } from '../../context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { usePlatformData } from '../../context/PlatformDataContext';
+import { usePrepskm2 } from '../../context/Prepskm2Context';
 import {
   isSoundEnabled,
   playClick,
+  playSuccess,
   playToggle,
   setSoundEnabled,
 } from '../../utils/soundEffects';
-import type { ThemeMode } from '../../types';
+import type { StudentCohortId, ThemeMode } from '../../types';
+
+type FontScaleOption = 'compact' | 'standard' | 'large';
+
+const FONT_SCALE_STORAGE_KEY = 'prepskm_font_scale';
+const FONT_SCALE_VALUES: Record<FontScaleOption, string> = {
+  compact: '94%',
+  standard: '100%',
+  large: '106%',
+};
+
+function readStoredFontScale(): FontScaleOption {
+  if (typeof window === 'undefined') return 'standard';
+  const raw = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY);
+  if (raw === 'compact' || raw === 'standard' || raw === 'large') return raw;
+  return 'standard';
+}
+
+const SETTINGS_ANCHORS = [
+  { id: 'settings-track', label: 'Exam Track' },
+  { id: 'settings-themes', label: '16 Themes' },
+  { id: 'settings-layouts', label: '8 UI Layouts' },
+  { id: 'settings-display', label: 'Display & Comfort' },
+  { id: 'settings-focus', label: 'Focus & Audio' },
+  { id: 'settings-language', label: 'Language' },
+  { id: 'settings-reset', label: 'Reset' },
+];
 
 export function ProfileSettingsPanel() {
   const {
     theme,
     setTheme,
     activeThemeConfig,
+    resetTheme,
+    resetLayoutStyle,
     liteMode,
     toggleLiteMode,
   } = useTheme();
@@ -38,8 +78,52 @@ export function ProfileSettingsPanel() {
     paperEyeCare,
     togglePaperEyeCare,
   } = useLanguage();
+  const { cohortId, selectCohort, isAdmin } = useAuth();
+  const { allCohorts } = usePlatformData();
+  const { setZenMode, sidebarCollapsed, toggleSidebarCollapsed } = usePrepskm2();
 
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [fontScale, setFontScale] = useState<FontScaleOption>(() => readStoredFontScale());
+  const [savingTrack, setSavingTrack] = useState(false);
+  const [settingsToast, setSettingsToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.fontSize = FONT_SCALE_VALUES[fontScale];
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, fontScale);
+    }
+  }, [fontScale]);
+
+  const activeCohortLabel =
+    allCohorts.find((c) => c.id === cohortId)?.label ?? cohortId;
+
+  const handleCohortSwitch = async (nextId: StudentCohortId) => {
+    if (nextId === cohortId) return;
+    setSavingTrack(true);
+    try {
+      await selectCohort(nextId);
+      playSuccess();
+      const label = allCohorts.find((c) => c.id === nextId)?.label ?? nextId;
+      setSettingsToast(`Active study track switched to ${label}.`);
+    } finally {
+      setSavingTrack(false);
+    }
+  };
+
+  const handleResetAllPreferences = () => {
+    playSuccess();
+    resetTheme();
+    resetLayoutStyle();
+    setLang('en');
+    setFontScale('standard');
+    setSoundEnabled(true);
+    setSoundOn(true);
+    if (paperEyeCare) togglePaperEyeCare();
+    if (liteMode) toggleLiteMode();
+    setSettingsToast('All preferences reset to defaults (Neo-Brutalism · Classic Rail · English).');
+  };
 
   const quickModes: Array<{
     id: ThemeMode;
@@ -47,185 +131,390 @@ export function ProfileSettingsPanel() {
     detail: string;
     icon: typeof Moon;
   }> = [
-    { id: 'dark', label: 'Dark Mode', detail: 'Low-glare night study', icon: Moon },
-    { id: 'light', label: 'Light Mode', detail: 'Crisp daytime clarity', icon: Sun },
-    { id: 'sepia', label: 'Sepia Mode', detail: 'Warm book-paper tone', icon: BookOpenText },
+    { id: 'light', label: 'Light', detail: 'Daylight', icon: Sun },
+    { id: 'dark', label: 'Dark', detail: 'Night study', icon: Moon },
+    { id: 'sepia', label: 'Sepia', detail: 'Book paper', icon: BookOpenText },
+  ];
+
+  const fontScaleOptions: Array<{
+    id: FontScaleOption;
+    label: string;
+    sample: string;
+  }> = [
+    { id: 'compact', label: 'Compact', sample: '94%' },
+    { id: 'standard', label: 'Standard', sample: '100%' },
+    { id: 'large', label: 'Large', sample: '106%' },
   ];
 
   return (
-    <div className="space-y-6" data-testid="profile-settings-panel">
-      {/* SECTION 0: 8 SWITCHABLE UI SHELL & NAVIGATION LAYOUT STYLES */}
-      <ReusableCard>
-        <LayoutStyleSelector />
-      </ReusableCard>
+    <div className="space-y-6 min-w-0" data-testid="profile-settings-panel">
+      {/* Quick A–Z Jump Strip (Mobile & Desktop Friendly) */}
+      <nav
+        aria-label="Settings quick jump"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {SETTINGS_ANCHORS.map((item) => (
+          <a
+            key={item.id}
+            href={`#${item.id}`}
+            onClick={() => playClick()}
+            className="px-3 py-1.5 text-xs font-bold preps-btn-secondary whitespace-nowrap"
+          >
+            {item.label}
+          </a>
+        ))}
+        {isAdmin && (
+          <Link
+            to="/admin"
+            onClick={() => playClick()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold preps-btn-primary whitespace-nowrap"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Admin Console
+          </Link>
+        )}
+      </nav>
 
-      {/* SECTION 1: 16 STUDENT VISUAL THEMES (Distinct Color Palette per Theme) */}
-      <ReusableCard className="space-y-5">
+      {settingsToast && (
         <div
-          className="space-y-1 pb-4"
-          style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+          role="status"
+          data-testid="settings-status-banner"
+          className="px-4 py-3 text-xs sm:text-sm font-semibold preps-surface-subcard flex items-center justify-between gap-3"
+          style={{ borderColor: 'var(--accent-primary)' }}
         >
-          <p className="text-xs font-bold preps-text-accent flex items-center gap-1.5">
-            <Palette className="w-3.5 h-3.5" />
-            <span>Appearance · 16 Distinct Color Palettes</span>
-          </p>
-          <h2 className="font-display text-2xl font-bold preps-text-primary">
-            Choose Your Theme &amp; Color Palette
-          </h2>
-          <p className="text-sm preps-text-secondary">
-            Active style:{' '}
-            <strong className="font-semibold preps-text-primary">
-              {activeThemeConfig.name}
-            </strong>{' '}
-            · Each theme applies a unique color palette, typography, and surface geometry across every page.
-          </p>
+          <span className="preps-text-primary">{settingsToast}</span>
+          <button
+            type="button"
+            onClick={() => setSettingsToast(null)}
+            className="text-xs font-bold preps-text-accent shrink-0"
+          >
+            Dismiss
+          </button>
         </div>
+      )}
 
-        <ThemeSelectorGrid />
-      </ReusableCard>
+      {/* SECTION A: ACTIVE EXAM / CLASS TRACK */}
+      <section id="settings-track" className="scroll-mt-24">
+        <ReusableCard className="space-y-4">
+          <div
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3"
+            style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent flex items-center gap-1.5">
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                <span>Exam &amp; Class Track</span>
+              </p>
+              <h2 className="font-display text-xl font-bold preps-text-primary mt-0.5">
+                Active Target: {activeCohortLabel}
+              </h2>
+              <p className="text-xs preps-text-secondary mt-0.5">
+                Switching your track updates Study Materials, Chapter DPPs, and CBT Mocks everywhere.
+              </p>
+            </div>
+            {savingTrack && (
+              <span className="text-xs font-mono font-bold preps-text-accent shrink-0">
+                Syncing...
+              </span>
+            )}
+          </div>
 
-      {/* SECTION 2: QUICK THEME MODE & READING PREFERENCES */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <ReusableCard className="lg:col-span-6 space-y-5">
-          <div>
-            <h2 className="font-display text-lg font-bold preps-text-primary">
-              Theme Mode &amp; Eye Comfort
+          <ClassSubClassPicker
+            selectedCohortId={cohortId}
+            onSelect={(id) => {
+              void handleCohortSwitch(id);
+            }}
+          />
+        </ReusableCard>
+      </section>
+
+      {/* SECTION B: 16 STUDENT VISUAL THEMES (Distinct Color Palette per Theme) */}
+      <section id="settings-themes" className="scroll-mt-24">
+        <ReusableCard className="space-y-5">
+          <div
+            className="space-y-1 pb-4"
+            style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+          >
+            <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 shrink-0" />
+              <span>Appearance · 16 Distinct Color Palettes</span>
+            </p>
+            <h2 className="font-display text-xl sm:text-2xl font-bold preps-text-primary">
+              Choose Your Theme &amp; Color Palette
             </h2>
-            <p className="text-xs preps-text-secondary mt-0.5">
-              Quickly switch between Dark, Light, or Sepia modes, or fine-tune reading comfort.
+            <p className="text-sm preps-text-secondary">
+              Active style:{' '}
+              <strong className="font-semibold preps-text-primary">
+                {activeThemeConfig.name}
+              </strong>{' '}
+              · Default is Neo-Brutalism. Every theme transforms colors, borders, shadows, and typography across all pages.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Quick theme mode">
-            {quickModes.map((mode) => {
-              const Icon = mode.icon;
-              const active = theme === mode.id;
-              return (
+          <ThemeSelectorGrid />
+        </ReusableCard>
+      </section>
+
+      {/* SECTION C: 8 SWITCHABLE UI SHELL & NAVIGATION LAYOUT STYLES */}
+      <section id="settings-layouts" className="scroll-mt-24">
+        <ReusableCard>
+          <LayoutStyleSelector />
+        </ReusableCard>
+      </section>
+
+      {/* SECTION D & E: DISPLAY COMFORT + FOCUS & AUDIO */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section id="settings-display" className="lg:col-span-6 scroll-mt-24">
+          <ReusableCard className="space-y-5 h-full">
+            <div>
+              <h2 className="font-display text-lg font-bold preps-text-primary">
+                Display Mode, Text Scale &amp; Eye Comfort
+              </h2>
+              <p className="text-xs preps-text-secondary mt-0.5">
+                Quickly switch Light/Dark/Sepia, adjust text size, or enable eye-care and lite mode.
+              </p>
+            </div>
+
+            {/* Quick Mode Buttons */}
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Quick theme mode">
+              {quickModes.map((mode) => {
+                const Icon = mode.icon;
+                const active = theme === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={`quick-theme-${mode.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      playClick();
+                      setTheme(mode.id);
+                    }}
+                    className={`flex flex-col items-start gap-1 p-2.5 sm:p-3 text-left transition-all min-w-0 ${
+                      active ? 'preps-btn-primary' : 'preps-btn-secondary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="text-xs font-bold truncate w-full">{mode.label}</span>
+                    <span className="text-[11px] leading-tight opacity-80 truncate w-full">
+                      {mode.detail}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Reading Font Scale */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                  <Type className="w-4 h-4 preps-text-accent shrink-0" />
+                  <span>Reading Text Size</span>
+                </p>
+                <span className="font-mono text-xs font-bold preps-text-secondary">
+                  {FONT_SCALE_VALUES[fontScale]}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Reading text scale">
+                {fontScaleOptions.map((opt) => {
+                  const selected = fontScale === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`font-scale-${opt.id}`}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        playClick();
+                        setFontScale(opt.id);
+                      }}
+                      className={`px-2.5 py-2 text-xs font-bold transition-all text-center ${
+                        selected ? 'preps-btn-primary' : 'preps-btn-secondary'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span className="block font-mono text-[10px] opacity-80">{opt.sample}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Eye-Care & Lite Mode Toggles */}
+            <div className="divide-y pt-1" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                    <BookOpenText className="w-4 h-4 preps-text-accent shrink-0" />
+                    <span>Warm Paper Eye-Care Filter</span>
+                  </p>
+                  <p className="text-xs preps-text-secondary mt-0.5">
+                    Softens glare across notes &amp; mocks during long study sessions
+                  </p>
+                </div>
                 <button
-                  key={mode.id}
                   type="button"
-                  data-testid={`quick-theme-${mode.id}`}
-                  aria-pressed={active}
+                  data-testid="toggle-eyecare-mode"
+                  aria-pressed={paperEyeCare}
                   onClick={() => {
-                    playClick();
-                    setTheme(mode.id);
+                    playToggle(!paperEyeCare);
+                    togglePaperEyeCare();
                   }}
-                  className={`flex flex-col items-start gap-1.5 p-3 text-left transition-all ${
-                    active ? 'preps-btn-primary' : 'preps-btn-secondary'
+                  className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                    paperEyeCare ? 'preps-btn-primary' : 'preps-btn-secondary'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="text-xs font-bold whitespace-nowrap">{mode.label}</span>
-                  <span className="text-[11px] leading-tight opacity-80">{mode.detail}</span>
+                  {paperEyeCare ? 'Enabled' : 'Off'}
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Toggle Rows */}
-          <div className="divide-y pt-1" style={{ borderColor: 'var(--border-color)' }}>
-            {/* Paper E-Ink Eye-Care */}
-            <div className="py-3 flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
-                  <BookOpenText className="w-4 h-4 preps-text-accent shrink-0" />
-                  <span>Warm Paper Eye-Care Filter</span>
-                </p>
-                <p className="text-xs preps-text-secondary mt-0.5">
-                  Softens glare across notes &amp; mocks during marathon late-night sessions
-                </p>
               </div>
-              <button
-                type="button"
-                data-testid="toggle-eyecare-mode"
-                aria-pressed={paperEyeCare}
-                onClick={() => {
-                  playToggle(!paperEyeCare);
-                  togglePaperEyeCare();
-                }}
-                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                  paperEyeCare ? 'preps-btn-primary' : 'preps-btn-secondary'
-                }`}
-              >
-                {paperEyeCare ? 'Enabled' : 'Off'}
-              </button>
-            </div>
 
-            {/* Lite Low-Data Mode */}
-            <div
-              className="py-3 flex items-center justify-between gap-4"
-              style={{ borderColor: 'var(--border-color)' }}
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 preps-text-accent shrink-0" />
-                  <span>Lite Performance Mode</span>
-                </p>
-                <p className="text-xs preps-text-secondary mt-0.5">
-                  Hides decorative grids &amp; background textures for ultra-fast low-end devices
-                </p>
+              <div
+                className="pt-3 flex items-center justify-between gap-3"
+                style={{ borderColor: 'var(--border-color)' }}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 preps-text-accent shrink-0" />
+                    <span>Lite Performance Mode</span>
+                  </p>
+                  <p className="text-xs preps-text-secondary mt-0.5">
+                    Disables heavy decorative textures for maximum speed on mobile
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="toggle-lite-mode"
+                  aria-pressed={liteMode}
+                  onClick={() => {
+                    playToggle(!liteMode);
+                    toggleLiteMode();
+                  }}
+                  className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                    liteMode ? 'preps-btn-primary' : 'preps-btn-secondary'
+                  }`}
+                >
+                  {liteMode ? 'Enabled' : 'Off'}
+                </button>
               </div>
-              <button
-                type="button"
-                data-testid="toggle-lite-mode"
-                aria-pressed={liteMode}
-                onClick={() => {
-                  playToggle(!liteMode);
-                  toggleLiteMode();
-                }}
-                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                  liteMode ? 'preps-btn-primary' : 'preps-btn-secondary'
-                }`}
-              >
-                {liteMode ? 'Enabled' : 'Off'}
-              </button>
             </div>
+          </ReusableCard>
+        </section>
 
-            {/* UI & Exam Sound Effects */}
-            <div
-              className="pt-3 flex items-center justify-between gap-4"
-              style={{ borderColor: 'var(--border-color)' }}
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
-                  {soundOn ? (
-                    <Volume2 className="w-4 h-4 preps-text-accent shrink-0" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 preps-text-secondary shrink-0" />
-                  )}
-                  <span>UI &amp; Exam Sound Effects</span>
-                </p>
-                <p className="text-xs preps-text-secondary mt-0.5">
-                  Tactile clicks, completion chimes, and CBT countdown alerts
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="toggle-sound-fx"
-                aria-pressed={soundOn}
-                onClick={() => {
-                  const next = !soundOn;
-                  setSoundEnabled(next);
-                  setSoundOn(next);
-                  if (next) playToggle(true);
-                }}
-                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                  soundOn ? 'preps-btn-primary' : 'preps-btn-secondary'
-                }`}
-              >
-                {soundOn ? 'Sound On' : 'Muted'}
-              </button>
-            </div>
-          </div>
-        </ReusableCard>
-
-        {/* SECTION 3: INTERFACE LANGUAGE (ALL 8 LANGUAGES) */}
-        <ReusableCard className="lg:col-span-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
+        {/* SECTION E: FOCUS, AUDIO & SIDEBAR CONTROLS */}
+        <section id="settings-focus" className="lg:col-span-6 scroll-mt-24">
+          <ReusableCard className="space-y-4 h-full">
             <div>
+              <h2 className="font-display text-lg font-bold preps-text-primary">
+                Focus Mode, Audio &amp; Navigation Controls
+              </h2>
+              <p className="text-xs preps-text-secondary mt-0.5">
+                Launch distraction-free Zen Study, toggle audio cues, or adjust desktop sidebar behavior.
+              </p>
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--border-color)' }}>
+              {/* Zen Focus Mode */}
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                    <Maximize2 className="w-4 h-4 preps-text-accent shrink-0" />
+                    <span>Zen Focus Study Mode</span>
+                  </p>
+                  <p className="text-xs preps-text-secondary mt-0.5">
+                    Fullscreen distraction-free Pomodoro study timer with ambient focus screen
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="settings-launch-zen"
+                  onClick={() => {
+                    playClick();
+                    setZenMode(true);
+                  }}
+                  className="px-3.5 py-2 text-xs font-bold preps-btn-primary whitespace-nowrap shrink-0"
+                >
+                  Launch Zen
+                </button>
+              </div>
+
+              {/* UI & Exam Sound Effects */}
+              <div
+                className="py-3 flex items-center justify-between gap-3"
+                style={{ borderColor: 'var(--border-color)' }}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                    {soundOn ? (
+                      <Volume2 className="w-4 h-4 preps-text-accent shrink-0" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 preps-text-secondary shrink-0" />
+                    )}
+                    <span>UI &amp; Exam Sound Effects</span>
+                  </p>
+                  <p className="text-xs preps-text-secondary mt-0.5">
+                    Tactile clicks, completion chimes, and CBT countdown alerts
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="toggle-sound-fx"
+                  aria-pressed={soundOn}
+                  onClick={() => {
+                    const next = !soundOn;
+                    setSoundEnabled(next);
+                    setSoundOn(next);
+                    if (next) playToggle(true);
+                  }}
+                  className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                    soundOn ? 'preps-btn-primary' : 'preps-btn-secondary'
+                  }`}
+                >
+                  {soundOn ? 'Sound On' : 'Muted'}
+                </button>
+              </div>
+
+              {/* Compact Sidebar Rail Preference */}
+              <div
+                className="pt-3 flex items-center justify-between gap-3"
+                style={{ borderColor: 'var(--border-color)' }}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                    <PanelLeftClose className="w-4 h-4 preps-text-accent shrink-0" />
+                    <span>Compact Icon Sidebar</span>
+                  </p>
+                  <p className="text-xs preps-text-secondary mt-0.5">
+                    Collapse desktop side rail into compact icons for wider reading space
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="toggle-compact-sidebar"
+                  aria-pressed={sidebarCollapsed}
+                  onClick={() => {
+                    playToggle(!sidebarCollapsed);
+                    toggleSidebarCollapsed();
+                  }}
+                  className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                    sidebarCollapsed ? 'preps-btn-primary' : 'preps-btn-secondary'
+                  }`}
+                >
+                  {sidebarCollapsed ? 'Compact' : 'Expanded'}
+                </button>
+              </div>
+            </div>
+          </ReusableCard>
+        </section>
+      </div>
+
+      {/* SECTION F: INTERFACE LANGUAGE (ALL 8 LANGUAGES) */}
+      <section id="settings-language" className="scroll-mt-24">
+        <ReusableCard className="space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <h2 className="font-display text-lg font-bold preps-text-primary flex items-center gap-2">
-                <Globe className="w-4 h-4 preps-text-accent" />
-                <span>Interface Language</span>
+                <Globe className="w-4 h-4 preps-text-accent shrink-0" />
+                <span>Interface Language (All 8 Languages)</span>
               </h2>
               <p className="text-xs preps-text-secondary mt-0.5">
                 Current:{' '}
@@ -234,14 +523,14 @@ export function ProfileSettingsPanel() {
                 </strong>
               </p>
             </div>
-            <span className="font-mono text-xs font-bold uppercase preps-text-secondary">
+            <span className="font-mono text-xs font-bold uppercase preps-text-secondary shrink-0">
               {lang}
             </span>
           </div>
 
           <div
             data-testid="language-selector-grid"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
           >
             {SUPPORTED_LANGUAGES.map((opt) => {
               const selected = lang === opt.code;
@@ -277,7 +566,31 @@ export function ProfileSettingsPanel() {
             })}
           </div>
         </ReusableCard>
-      </div>
+      </section>
+
+      {/* SECTION G: RESET ALL PREFERENCES */}
+      <section id="settings-reset" className="scroll-mt-24">
+        <ReusableCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-bold preps-text-primary">
+              Reset All Display &amp; App Preferences
+            </h2>
+            <p className="text-xs preps-text-secondary mt-0.5">
+              Restores Neo-Brutalism default theme, Classic Left Rail layout, Standard text scale, and English interface without touching your study progress.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="settings-reset-all"
+            onClick={handleResetAllPreferences}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset to Defaults</span>
+          </button>
+        </ReusableCard>
+      </section>
     </div>
   );
 }
+

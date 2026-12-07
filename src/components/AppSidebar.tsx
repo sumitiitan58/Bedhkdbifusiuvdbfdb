@@ -14,6 +14,7 @@ import {
   GitPullRequest,
   Home,
   Layers,
+  Settings,
   ShieldCheck,
   Sparkles,
   Target,
@@ -155,6 +156,15 @@ const DEEP_TOOL_LINKS: DeepToolLink[] = [
     labelKey: 'sidebar.profile',
     fallbackLabel: 'Profile & Streaks',
     icon: UserCircle2,
+  },
+  {
+    id: 'settings',
+    to: '/profile?tab=settings',
+    matchPath: '/profile',
+    matchTab: 'settings',
+    labelKey: 'sidebar.settings',
+    fallbackLabel: 'Settings (A–Z)',
+    icon: Settings,
   },
 ];
 
@@ -334,7 +344,8 @@ export function AppSidebar({
               const isTabMatch = item.matchTab
                 ? location.pathname === item.matchPath && currentTab === item.matchTab
                 : isRouteActive(location.pathname, item.matchPath) &&
-                  !(item.matchPath === '/learn' && (currentTab === 'ncert' || currentTab === 'predictor'));
+                  !(item.matchPath === '/learn' && (currentTab === 'ncert' || currentTab === 'predictor')) &&
+                  !(item.matchPath === '/profile' && currentTab === 'settings');
               const label = t(item.labelKey, item.fallbackLabel);
               const showMistakeCount = item.id === 'mistakes' && unresolvedMistakeCount > 0;
 

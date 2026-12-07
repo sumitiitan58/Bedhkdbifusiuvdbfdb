@@ -12,7 +12,6 @@ import { Prepskm2Provider } from './context/Prepskm2Context';
 import { DownloadGateModal } from './components/monetization/DownloadGateModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ZenStudyOverlay } from './components/ZenStudyOverlay';
-import { PrepsBotWidget } from './components/ai-copilot/PrepsBotWidget';
 import { LiveTeacherModal } from './components/live-teacher/LiveTeacherModal';
 import { ThemeStudioModal } from './components/theme/ThemeStudioModal';
 import { ScrollToTop } from './components/ScrollToTop';
@@ -103,7 +102,6 @@ export default function App() {
                       <DownloadGateModal />
                       <CommandPalette />
                       <ZenStudyOverlay />
-                      <PrepsBotWidget />
                       <LiveTeacherModal />
                       <ThemeStudioModal />
                       <OfflineSyncBanner />

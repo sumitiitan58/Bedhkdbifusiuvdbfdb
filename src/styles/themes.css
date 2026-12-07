@@ -4,74 +4,59 @@
    Modals, Footer, Inner Pages) adapts via `<html data-theme="<theme-id>">`.
    ============================================================================ */
 
-/* Base fallback tokens (Default: Esports Tournament HUD) */
+/* Base fallback tokens (Default: Neo-Brutalism) */
 :root {
-  --bg-page: #0B0E14;
-  --bg-pattern:
-    repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.025) 0px,
-      rgba(255, 255, 255, 0.025) 2px,
-      transparent 2px,
-      transparent 10px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 94, 0, 0.03) 0px,
-      rgba(255, 94, 0, 0.03) 2px,
-      transparent 2px,
-      transparent 10px
-    ),
-    radial-gradient(circle at 82% 14%, rgba(255, 94, 0, 0.16), transparent 44%),
-    radial-gradient(circle at 12% 80%, rgba(0, 212, 255, 0.12), transparent 46%);
-  --bg-pattern-size: 16px 16px, 16px 16px, 100% 100%, 100% 100%;
-  --surface-card: #131823;
-  --surface-elevated: #1A2130;
-  --surface-subtle: #0D111A;
-  --surface-nav: rgba(11, 14, 20, 0.94);
-  --surface-sidebar: #0D1119;
-  --surface-footer: #0A0D13;
-  --backdrop-blur: blur(12px);
+  --bg-page: #FFFDF5;
+  --bg-pattern: radial-gradient(rgba(11, 11, 11, 0.16) 1.25px, transparent 1.25px);
+  --bg-pattern-size: 20px 20px;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FFF6D6;
+  --surface-subtle: #FFF9E6;
+  --surface-nav: #FFFDF5;
+  --surface-sidebar: #FFF8E1;
+  --surface-footer: #FFF8E1;
+  --backdrop-blur: none;
 
-  --font-display: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --text-accent: #FF6E1A;
-  --text-on-accent: #0B0E14;
-  --heading-transform: uppercase;
-  --heading-tracking: 0.025em;
+  --text-primary: #0B0B0B;
+  --text-secondary: #374151;
+  --text-accent: #1E5BFF;
+  --text-on-accent: #0B0B0B;
+  --heading-transform: none;
+  --heading-tracking: -0.03em;
 
-  --border-width: 1.5px;
-  --border-color: rgba(255, 94, 0, 0.34);
-  --border-strong: #00D4FF;
-  --radius-card: 8px;
-  --radius-btn: 4px;
-  --radius-badge: 4px;
-  --radius-input: 6px;
+  --border-width: 3px;
+  --border-color: #0B0B0B;
+  --border-strong: #0B0B0B;
+  --radius-card: 10px;
+  --radius-btn: 8px;
+  --radius-badge: 6px;
+  --radius-input: 8px;
 
-  --shadow-card: 0 14px 32px -14px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --shadow-card-hover: 0 16px 36px -12px rgba(255, 94, 0, 0.28), 0 0 0 1px rgba(0, 212, 255, 0.45);
-  --shadow-btn: 0 10px 26px -6px rgba(255, 94, 0, 0.55);
-  --shadow-btn-hover: 0 14px 32px -4px rgba(255, 94, 0, 0.72);
+  --shadow-card: 5px 5px 0px #0B0B0B;
+  --shadow-card-hover: 7px 7px 0px #0B0B0B;
+  --shadow-btn: 4px 4px 0px #0B0B0B;
+  --shadow-btn-hover: 2px 2px 0px #0B0B0B;
 
-  --accent-primary: #FF5E00;
-  --accent-primary-hover: #FF7724;
-  --accent-secondary: #00D4FF;
-  --accent-soft: rgba(255, 94, 0, 0.16);
+  --accent-primary: #FFD426;
+  --accent-primary-hover: #FACC15;
+  --accent-secondary: #1E5BFF;
+  --accent-soft: #FEF08A;
 
-  --bot-card-bg: #121826;
-  --bot-card-border: rgba(255, 94, 0, 0.48);
-  --bot-card-text: #F8FAFC;
-  --bot-card-muted: #94A3B8;
-  --bot-tile-bg: #0C101A;
-  --bot-tile-border: rgba(0, 212, 255, 0.30);
-  --bot-tile-text: #F8FAFC;
-  --bot-tile-muted: #94A3B8;
-  --bot-bubble-bg: #0D121D;
-  --bot-bubble-text: #F8FAFC;
-  --bot-bubble-border: #FF5E00;
+  --bot-card-bg: #1E5BFF;
+  --bot-card-border: #0B0B0B;
+  --bot-card-text: #FFFFFF;
+  --bot-card-muted: #DBEAFE;
+  --bot-tile-bg: #FFFDF5;
+  --bot-tile-border: #0B0B0B;
+  --bot-tile-text: #0B0B0B;
+  --bot-tile-muted: #3F3F46;
+  --bot-bubble-bg: #FFD426;
+  --bot-bubble-text: #0B0B0B;
+  --bot-bubble-border: #0B0B0B;
+  --bot-xp-color: #FFD426;
 
   /* Sync legacy --ui-* tokens for inner pages */
   --ui-font-display: var(--font-display);

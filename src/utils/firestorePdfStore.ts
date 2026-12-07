@@ -7,6 +7,7 @@ import {
   query,
   serverTimestamp,
   writeBatch,
+  type WriteBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
@@ -29,12 +30,12 @@ export function extractMaterialIdFromFirestorePdfUri(url: string): string {
 
 function uint8ArrayToBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;
-  let binary = '';
+  const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
     const slice = bytes.subarray(i, Math.min(i + CHUNK, bytes.length));
-    binary += String.fromCharCode(...slice);
+    parts.push(String.fromCharCode.apply(null, Array.from(slice)));
   }
-  return btoa(binary);
+  return btoa(parts.join(''));
 }
 
 function base64ToUint8Array(base64: string): Uint8Array {
@@ -46,17 +47,54 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
+async function commitBatchWithTimeoutAndRetry(
+  buildBatch: () => WriteBatch,
+  timeoutMs = 25000,
+  retries = 1
+): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const batch = buildBatch();
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          reject(new Error('Firestore batch commit timed out — retrying...'));
+        }, timeoutMs);
+        batch
+          .commit()
+          .then(() => {
+            window.clearTimeout(timer);
+            resolve();
+          })
+          .catch((err) => {
+            window.clearTimeout(timer);
+            reject(err);
+          });
+      });
+      return;
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => window.setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Firestore batch commit failed');
+}
+
 /**
- * Splits a PDF file into <= 320 KB binary chunks and stores them in Firestore at
- * `materials/{materialId}/pdfChunks/chunk_000`, `chunk_001`, ... so ANY student
- * on ANY device can view and download the uploaded PDF directly from the database.
+ * Splits a PDF file into <= 320 KB binary chunks and commits them in parallel batches to
+ * `materials/{materialId}/pdfChunks/chunk_000`, `chunk_001`, ... so ANY student on ANY device
+ * can view and download the uploaded PDF directly from Firestore.
+ * Optionally commits the parent `materials/{materialId}` doc inside the final batch!
  */
 export async function uploadPdfChunksToFirestore(params: {
   materialId: string;
   file: File;
   onProgress?: (percent: number) => void;
+  attachMaterialDocToFinalBatch?: (batch: WriteBatch, firestoreUri: string) => void;
 }): Promise<string> {
-  const { materialId, file, onProgress } = params;
+  const { materialId, file, onProgress, attachMaterialDocToFinalBatch } = params;
 
   if (file.size > MAX_FIRESTORE_PDF_BYTES) {
     throw new Error(
@@ -64,45 +102,85 @@ export async function uploadPdfChunksToFirestore(params: {
     );
   }
 
-  onProgress?.(15);
+  onProgress?.(10);
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const totalChunks = Math.max(1, Math.ceil(bytes.length / PDF_CHUNK_RAW_BYTES));
   const mimeType = (file.type || 'application/pdf').slice(0, 120);
   const safeFileName = file.name.slice(0, 255);
+  const uri = `${FIRESTORE_PDF_PREFIX}${materialId}`;
 
-  // Commit in batches of up to 8 chunks (~3.5 MB/batch) so Firestore writes stay fast & reliable
+  // Pre-encode all chunk slices into batch groups (up to 8 chunks ~3.5 MB per batch)
   const BATCH_SIZE = 8;
+  const batchRanges: Array<{ start: number; end: number; isFinal: boolean }> = [];
   for (let start = 0; start < totalChunks; start += BATCH_SIZE) {
-    const batch = writeBatch(db);
     const end = Math.min(totalChunks, start + BATCH_SIZE);
+    batchRanges.push({ start, end, isFinal: end >= totalChunks });
+  }
 
-    for (let idx = start; idx < end; idx += 1) {
-      const chunkId = `chunk_${String(idx).padStart(3, '0')}`;
+  let completedChunks = 0;
+
+  // Commit non-final batches in parallel (up to 3 concurrent batches)
+  const nonFinal = batchRanges.filter((r) => !r.isFinal);
+  const finalRange = batchRanges[batchRanges.length - 1];
+
+  const commitRange = async (range: { start: number; end: number; isFinal: boolean }) => {
+    const encoded: Array<{ idx: number; chunkId: string; dataBase64: string }> = [];
+    for (let idx = range.start; idx < range.end; idx += 1) {
       const slice = bytes.subarray(
         idx * PDF_CHUNK_RAW_BYTES,
         Math.min((idx + 1) * PDF_CHUNK_RAW_BYTES, bytes.length)
       );
-      const dataBase64 = uint8ArrayToBase64(slice);
-
-      batch.set(doc(db, 'materials', materialId, 'pdfChunks', chunkId), {
-        id: chunkId,
-        materialId,
-        index: idx,
-        totalChunks,
-        data: dataBase64,
-        mimeType,
-        fileName: safeFileName,
-        createdAt: serverTimestamp(),
+      encoded.push({
+        idx,
+        chunkId: `chunk_${String(idx).padStart(3, '0')}`,
+        dataBase64: uint8ArrayToBase64(slice),
       });
     }
 
-    await batch.commit();
-    const pct = Math.min(98, 15 + Math.round((end / totalChunks) * 83));
+    await commitBatchWithTimeoutAndRetry(() => {
+      const batch = writeBatch(db);
+      for (const item of encoded) {
+        batch.set(doc(db, 'materials', materialId, 'pdfChunks', item.chunkId), {
+          id: item.chunkId,
+          materialId,
+          index: item.idx,
+          totalChunks,
+          data: item.dataBase64,
+          mimeType,
+          fileName: safeFileName,
+          createdAt: serverTimestamp(),
+        });
+      }
+      if (range.isFinal && attachMaterialDocToFinalBatch) {
+        attachMaterialDocToFinalBatch(batch, uri);
+      }
+      return batch;
+    });
+
+    completedChunks += range.end - range.start;
+    const pct = Math.min(98, 12 + Math.round((completedChunks / totalChunks) * 86));
     onProgress?.(pct);
+  };
+
+  if (nonFinal.length > 0) {
+    let cursor = 0;
+    const parallelBatches = Math.min(3, nonFinal.length);
+    await Promise.all(
+      Array.from({ length: parallelBatches }, async () => {
+        while (cursor < nonFinal.length) {
+          const r = nonFinal[cursor];
+          cursor += 1;
+          if (r) await commitRange(r);
+        }
+      })
+    );
   }
 
-  const uri = `${FIRESTORE_PDF_PREFIX}${materialId}`;
+  if (finalRange) {
+    await commitRange(finalRange);
+  }
+
   // Pre-populate local cache so the uploading admin can preview immediately without extra reads
   try {
     resolvedFirestorePdfCache.set(uri, URL.createObjectURL(file));

@@ -2,11 +2,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Command,
-  Maximize2,
   Menu,
-  Palette,
   Search,
-  Settings,
   UserCircle2,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -35,9 +32,9 @@ const NAV_LANG_KEYS: Record<string, string> = {
 export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps) {
   const location = useLocation();
   const { firebaseUser, profile, isGuest, openOnboardingModal } = useAuth();
-  const { progression, setCommandPaletteOpen, setZenMode } = usePrepskm2();
+  const { progression, setCommandPaletteOpen } = usePrepskm2();
   const { t } = useLanguage();
-  const { activeThemeConfig, activeLayoutConfig, openThemeStudio } = useTheme();
+  const { activeLayoutConfig } = useTheme();
 
   const avatarSrc = profile?.photoURL || firebaseUser?.photoURL || '';
   const rawDisplayName = profile?.displayName?.trim() || firebaseUser?.displayName?.trim() || '';
@@ -68,7 +65,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             : undefined
         }
       >
-        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-6 h-full flex items-center justify-between gap-3">
+        <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-5 md:px-6 h-full flex items-center justify-between gap-1.5 sm:gap-3">
         {/* Left: Mobile Drawer Trigger + Brand Logo */}
         <div className="flex items-center gap-2 shrink-0">
           {!hideSidebarToggle && onOpenSidebar && (
@@ -133,8 +130,8 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
           })}
         </nav>
 
-        {/* Right: Search + Notifications + Settings + Zen + Theme Switcher + Primary CTA */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Right: Clean Search + Notifications + Compact User Pill / Sign In */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -143,7 +140,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             }}
             aria-label="Open global search command palette"
             title="Search chapters, PYQs, mocks (⌘K)"
-            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-semibold preps-btn-secondary whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3 text-xs font-semibold preps-btn-secondary whitespace-nowrap shrink-0"
           >
             <Search className="w-3.5 h-3.5 preps-text-accent shrink-0" />
             <kbd className="hidden md:inline-flex items-center gap-0.5 font-mono text-[10px] font-bold preps-text-secondary">
@@ -154,88 +151,29 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
           {/* Study Alerts & Streak Notification Bell */}
           <NotificationBellDrawer />
 
-          {/* Profile Settings Shortcut (UI Styles, Theme & Language) */}
-          <Link
-            to="/profile?tab=settings"
-            onClick={() => playNav()}
-            data-testid="navbar-settings-link"
-            aria-label="Open UI Styles, Theme and Language Settings"
-            title="UI Styles, Theme & Language Settings"
-            className="inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
-          >
-            <Settings className="w-4 h-4" />
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              setZenMode(true);
-            }}
-            aria-label="Toggle Zen Focus Mode"
-            title="Zen Focus Mode"
-            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-2.5 text-xs font-bold preps-btn-secondary preps-text-accent whitespace-nowrap shrink-0"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span>{t('top.zen', 'Zen')}</span>
-          </button>
-
-          {/* Sleek Theme Switcher Trigger Button (right next to Zen) */}
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              openThemeStudio();
-            }}
-            data-testid="navbar-theme-trigger"
-            aria-label={`Open Theme Studio — current style: ${activeThemeConfig.name}`}
-            title={`Style: ${activeThemeConfig.name} (click to switch)`}
-            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
-          >
-            <span
-              aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20 dark:border-white/30"
-              style={{ backgroundColor: activeThemeConfig.swatches[1] }}
-            />
-            <Palette className="w-3.5 h-3.5 sm:hidden preps-text-accent shrink-0" />
-            <span className="hidden sm:inline max-w-[104px] truncate">
-              {activeThemeConfig.shortName}
-            </span>
-          </button>
-
           {firebaseUser ? (
-            <div className="flex items-center gap-2 shrink-0">
-              <Link
-                to="/workspace"
-                onClick={() => playNav()}
-                data-testid="navbar-continue-studying"
-                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
-              >
-                <span>Continue Studying →</span>
-              </Link>
-              <Link
-                to="/profile"
-                onClick={() => playNav()}
-                data-testid="navbar-user-pill"
-                aria-label="Student Profile and Settings"
-                className="inline-flex items-center gap-2 h-9 px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
-              >
-                {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={profile?.displayName ?? 'Profile'}
-                    referrerPolicy="no-referrer"
-                    className="w-5 h-5 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <UserCircle2 className="w-4 h-4 preps-text-accent shrink-0" />
-                )}
-                <span className="max-w-[84px] truncate">{displayFirstName}</span>
-                <span className="font-mono text-[11px] font-bold tabular-nums preps-text-accent">
-                  {progression.seasonXp.toLocaleString('en-IN')} XP
-                </span>
-              </Link>
-            </div>
+            <Link
+              to="/profile"
+              onClick={() => playNav()}
+              data-testid="navbar-user-pill"
+              aria-label="Student Profile and Settings"
+              className="inline-flex items-center gap-2 h-9 px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
+            >
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={profile?.displayName ?? 'Profile'}
+                  referrerPolicy="no-referrer"
+                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <UserCircle2 className="w-4 h-4 preps-text-accent shrink-0" />
+              )}
+              <span className="max-w-[84px] truncate">{displayFirstName}</span>
+              <span className="hidden sm:inline font-mono text-[11px] font-bold tabular-nums preps-text-accent">
+                {progression.seasonXp.toLocaleString('en-IN')} XP
+              </span>
+            </Link>
           ) : hasCustomName ? (
             <Link
               to="/profile"
@@ -259,9 +197,10 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
               }}
               data-testid="navbar-user-pill"
               aria-label="Start Free on Prepskm"
-              className="inline-flex items-center gap-1.5 h-9 px-4 text-xs sm:text-sm font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 h-9 px-2.5 sm:px-4 text-xs sm:text-sm font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
             >
-              <span>{isGuest ? 'Start Free →' : t('top.signIn', 'Start Free →')}</span>
+              <span>{isGuest ? 'Start Free' : t('top.signIn', 'Start Free')}</span>
+              <span className="hidden sm:inline" aria-hidden="true">→</span>
             </button>
           )}
         </div>

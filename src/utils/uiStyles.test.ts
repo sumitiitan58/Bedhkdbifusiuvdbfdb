@@ -10,15 +10,15 @@ import {
   parseStoredUiStyleId,
 } from './uiStyles';
 
-test('UI_STYLES bridges all 16 theme presets with esports-hud as default', () => {
+test('UI_STYLES bridges all 16 theme presets with neo-brutalism as default', () => {
   assert.equal(UI_STYLES.length, 16);
   const uniqueIds = new Set(UI_STYLES.map((s) => s.id));
   assert.equal(uniqueIds.size, 16);
 
   const defaultPreset = getUiStyleById(DEFAULT_UI_STYLE_ID);
-  assert.equal(defaultPreset.id, 'esports-hud');
-  assert.equal(defaultPreset.isDark, true);
-  assert.equal(defaultPreset.baseMode, 'dark');
+  assert.equal(defaultPreset.id, 'neo-brutalism');
+  assert.equal(defaultPreset.isDark, false);
+  assert.equal(defaultPreset.baseMode, 'light');
 });
 
 test('UI_STYLES provides balanced Dark and Light/Sepia presets', () => {
@@ -36,15 +36,15 @@ test('UI_STYLES provides balanced Dark and Light/Sepia presets', () => {
 test('parseStoredUiStyleId validates stored style and migrates legacy style/mode cleanly', () => {
   assert.equal(parseStoredUiStyleId('neo-brutalism', 'dark'), 'neo-brutalism');
   assert.equal(parseStoredUiStyleId('emerald-bio-lab', 'dark'), 'luxury-emerald-gold');
-  assert.equal(parseStoredUiStyleId('invalid-style', 'light'), 'minimalist-light');
+  assert.equal(parseStoredUiStyleId('invalid-style', 'light'), 'neo-brutalism');
   assert.equal(parseStoredUiStyleId(null, 'sepia'), 'academic-notebook');
   assert.equal(parseStoredUiStyleId(null, 'dark'), 'esports-hud');
-  assert.equal(parseStoredUiStyleId(undefined, undefined), 'esports-hud');
+  assert.equal(parseStoredUiStyleId(undefined, undefined), 'neo-brutalism');
 });
 
 test('getDefaultStyleForThemeMode maps light, sepia, and dark to matching presets', () => {
   assert.equal(getDefaultStyleForThemeMode('dark'), 'esports-hud');
-  assert.equal(getDefaultStyleForThemeMode('light'), 'minimalist-light');
+  assert.equal(getDefaultStyleForThemeMode('light'), 'neo-brutalism');
   assert.equal(getDefaultStyleForThemeMode('sepia'), 'academic-notebook');
 });
 

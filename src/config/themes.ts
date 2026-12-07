@@ -73,7 +73,7 @@ export interface ThemeDefinition {
 }
 
 export const THEME_STORAGE_KEY = 'prepskm_active_theme';
-export const DEFAULT_THEME_ID: ThemeId = 'esports-hud';
+export const DEFAULT_THEME_ID: ThemeId = 'neo-brutalism';
 
 export const THEME_CATEGORIES: readonly ThemeCategoryFilter[] = [
   'All',
@@ -86,7 +86,7 @@ export const THEME_CATEGORIES: readonly ThemeCategoryFilter[] = [
 /**
  * Modular, extensible registry of 16 deeply crafted visual identities for prepskm.in.
  * Every theme has a 100% distinct color palette (unique primary + secondary accents & canvas).
- * Default theme: Esports Tournament HUD (`esports-hud`).
+ * Default theme: Neo-Brutalism (`neo-brutalism`).
  */
 export const THEMES: readonly ThemeDefinition[] = [
   {
@@ -96,11 +96,10 @@ export const THEMES: readonly ThemeDefinition[] = [
     category: 'Tech & Gaming',
     tagline: 'Carbon-fiber weave, bevels & pro tournament blaze orange',
     description:
-      'Default competitive arena cockpit built on dark carbon-fiber weave, crisp chamfered CTAs, and pro blaze-orange + ice-cyan telemetry.',
+      'Competitive arena cockpit built on dark carbon-fiber weave, crisp chamfered CTAs, and pro blaze-orange + ice-cyan telemetry.',
     mode: 'dark',
     baseMode: 'dark',
     isDark: true,
-    isDefault: true,
     swatches: ['#0B0E14', '#FF5E00', '#00D4FF'],
     fontLabel: 'Chakra Petch + JetBrains Mono',
     bestFor: 'Ranked mocks, leaderboards & CBT sprints',
@@ -163,6 +162,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: 'light',
     baseMode: 'light',
     isDark: false,
+    isDefault: true,
     swatches: ['#FFFDF5', '#FFD426', '#1E5BFF'],
     fontLabel: 'Bricolage Grotesque',
     bestFor: 'High-energy sprint & poster clarity',
@@ -635,15 +635,16 @@ export function parseStoredThemeId(
     if (isValidThemeId(legacyStyle)) return legacyStyle;
     if (legacyStyle in LEGACY_STYLE_MIGRATION) return LEGACY_STYLE_MIGRATION[legacyStyle];
   }
-  if (legacyMode === 'light') return 'minimalist-light';
+  if (legacyMode === 'dark') return 'esports-hud';
+  if (legacyMode === 'light') return 'neo-brutalism';
   if (legacyMode === 'sepia') return 'academic-notebook';
   return DEFAULT_THEME_ID;
 }
 
 export function getDefaultThemeForMode(mode: ThemeMode): ThemeId {
-  if (mode === 'light') return 'minimalist-light';
+  if (mode === 'dark') return 'esports-hud';
   if (mode === 'sepia') return 'academic-notebook';
-  return DEFAULT_THEME_ID;
+  return 'neo-brutalism';
 }
 
 export function filterThemes(

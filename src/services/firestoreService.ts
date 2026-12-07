@@ -49,7 +49,11 @@ import {
 } from '../data/jeeConciseNotesCatalog';
 import { DEFAULT_IQ_CONFIG } from '../utils/scoringEngine';
 import { instantUploadAsset } from '../utils/instantUpload';
-import { deleteFirestorePdfChunks, isFirestorePdfUri } from '../utils/firestorePdfStore';
+import {
+  deleteFirestorePdfChunks,
+  isFirestorePdfUri,
+  uploadPdfChunksToFirestore,
+} from '../utils/firestorePdfStore';
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
 
@@ -274,7 +278,7 @@ export function subscribeMaterials(
 ) {
   return subscribeOrFetchCatalog<StudyMaterialRecord>({
     cacheKey: 'materials',
-    firestoreQuery: query(collection(db, 'materials'), limit(300)),
+    firestoreQuery: query(collection(db, 'materials'), limit(1000)),
     liveSync,
     mapDocs: (docs) =>
       docs
@@ -698,12 +702,9 @@ export async function deleteChapterDoc(chapterId: string) {
   }
 }
 
-export async function saveMaterial(
-  mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
-  isEdit: boolean
+export function buildMaterialFirestorePayload(
+  mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>
 ) {
-  assertAuthorizedAdminSession();
-  const path = `materials/${mat.id}`;
   const resolvedSlug = generateCleanSlug(mat.slug?.trim() || mat.seoSlug?.trim() || mat.title, mat.id);
   const resolvedSeoDesc = (
     mat.seoDescription?.trim() ||
@@ -712,7 +713,7 @@ export async function saveMaterial(
   ).slice(0, 320);
   const syncedCohorts = expandWithDropperMirror(mat.cohorts).cohorts.slice(0, 30);
 
-  const basePayload = {
+  return {
     id: mat.id,
     title: mat.title.trim().slice(0, 200),
     slug: resolvedSlug,
@@ -743,11 +744,22 @@ export async function saveMaterial(
     ...(mat.fileName ? { fileName: mat.fileName.slice(0, 255) } : {}),
     ...(mat.fileSizeBytes !== undefined ? { fileSizeBytes: mat.fileSizeBytes } : {}),
     ...(mat.mimeType ? { mimeType: mat.mimeType.slice(0, 120) } : {}),
-    ...(mat.durationMinutes !== undefined ? { durationMinutes: Math.max(0, Math.min(600, Math.round(mat.durationMinutes))) } : {}),
+    ...(mat.durationMinutes !== undefined
+      ? { durationMinutes: Math.max(0, Math.min(600, Math.round(mat.durationMinutes))) }
+      : {}),
     ...(mat.seoKeywords ? { seoKeywords: mat.seoKeywords.trim().slice(0, 300) } : {}),
     ...(mat.description ? { description: mat.description.trim().slice(0, 600) } : {}),
     ...(mat.uploadedBy ? { uploadedBy: mat.uploadedBy.slice(0, 128) } : {}),
   };
+}
+
+export async function saveMaterial(
+  mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
+  isEdit: boolean
+) {
+  assertAuthorizedAdminSession();
+  const path = `materials/${mat.id}`;
+  const basePayload = buildMaterialFirestorePayload(mat);
 
   try {
     if (isEdit) {
@@ -766,6 +778,84 @@ export async function saveMaterial(
   } catch (err) {
     handleFirestoreError(err, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
   }
+}
+
+/**
+ * Turbo batched commit for multiple small/inline PDF material docs (<= 10 docs / <= 4.5MB per batch).
+ * Cuts 500 Firestore writes down to ~50 fast parallel batch commits.
+ */
+export async function saveMaterialsBatch(
+  materials: Array<Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>>
+): Promise<void> {
+  if (materials.length === 0) return;
+  assertAuthorizedAdminSession();
+
+  const batch = writeBatch(db);
+  for (const mat of materials) {
+    const basePayload = buildMaterialFirestorePayload(mat);
+    batch.set(doc(db, 'materials', mat.id), {
+      ...basePayload,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= 1; attempt += 1) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error('Batch commit timed out')), 25000);
+        batch
+          .commit()
+          .then(() => {
+            window.clearTimeout(timer);
+            resolve();
+          })
+          .catch((e) => {
+            window.clearTimeout(timer);
+            reject(e);
+          });
+      });
+      catalogMemoryCache.delete('materials');
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 350));
+      }
+    }
+  }
+  handleFirestoreError(lastErr, OperationType.CREATE, 'materials/batch');
+}
+
+/**
+ * Uploads a large PDF (> 460 KB up to 15 MB) into `materials/{id}/pdfChunks/*`
+ * AND atomically commits the parent `materials/{id}` doc inside the final chunk batch!
+ */
+export async function saveLargeMaterialWithPdfChunks(
+  mat: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso' | 'fileUrl'>,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  assertAuthorizedAdminSession();
+  const uri = await uploadPdfChunksToFirestore({
+    materialId: mat.id,
+    file,
+    onProgress,
+    attachMaterialDocToFinalBatch: (batch, firestoreUri) => {
+      const payload = buildMaterialFirestorePayload({
+        ...mat,
+        fileUrl: firestoreUri,
+      });
+      batch.set(doc(db, 'materials', mat.id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    },
+  });
+  catalogMemoryCache.delete('materials');
+  return uri;
 }
 
 export async function deleteMaterialDoc(material: StudyMaterialRecord) {
