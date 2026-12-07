@@ -47,13 +47,16 @@ import {
   saveClassGroup,
   saveIqSettings,
   saveLecture,
-  saveMaterial,
   saveSection,
   saveSubject,
   seedStarterCurriculumToFirestore,
   syncJeeConciseNotesToFirestore,
   uploadPlatformFile,
 } from '../services/firestoreService';
+import {
+  saveUrlMaterialReliably,
+  uploadPdfMaterialReliably,
+} from '../utils/serverPdfUpload';
 import type {
   ChapterDifficulty,
   ChapterRecord,
@@ -739,26 +742,6 @@ export default function AdminPage() {
 
       const targetMaterialId = editingMaterialId ?? makeSafeDocId('mat');
 
-      if (matFile) {
-        const uploaded = await uploadPlatformFile({
-          folder: 'materials',
-          file: matFile,
-          kind:
-            matMediaType === 'video'
-              ? 'video'
-              : matMediaType === 'image'
-                ? 'image'
-                : 'document',
-          materialId: targetMaterialId,
-          onProgress: setUploadPct,
-        });
-        finalFileUrl = uploaded.downloadUrl;
-        storagePath = uploaded.storagePath || undefined;
-        fileName = matFile.name;
-        fileSizeBytes = matFile.size;
-        mimeType = matFile.type || (matMediaType === 'video' ? 'video/mp4' : 'application/pdf');
-      }
-
       let finalThumbUrl = matThumbUrl.trim();
       if (matThumbFile) {
         const thumbUploaded = await uploadPlatformFile({
@@ -787,34 +770,98 @@ export default function AdminPage() {
         targetChapter?.cohorts
       );
 
-      await saveMaterial(
-        {
-          id: targetMaterialId,
-          title: matTitle.trim(),
-          slug: cleanSlug,
-          seoSlug: cleanSlug,
-          seoDescription: autoSeoDesc,
-          isPublished: true,
-          subjectId: matSubId || subjects[0]?.id || 'subj-physics',
-          chapterId: targetChapId,
-          sectionName: matSectionName,
-          resourceType: matSectionName,
-          mediaType: matMediaType,
-          cohorts: syncResult.cohorts,
-          fileUrl: finalFileUrl,
-          thumbnailUrl: finalThumbUrl || undefined,
-          storagePath,
-          fileName,
-          fileSizeBytes,
-          mimeType,
-          durationMinutes: matMediaType === 'video' ? matDuration : undefined,
-          attachments: matAttachments.length > 0 ? matAttachments : undefined,
-          seoKeywords: matSeoKeywords.trim() || undefined,
-          description: matDesc.trim() || undefined,
-          uploadedBy: firebaseUser?.uid,
-        },
-        Boolean(editingMaterialId)
-      );
+      const isPdfFileUpload =
+        Boolean(matFile) &&
+        (matMediaType === 'pdf' ||
+          matFile!.type === 'application/pdf' ||
+          matFile!.name.toLowerCase().endsWith('.pdf'));
+
+      let quotaNote = '';
+
+      if (matFile && isPdfFileUpload) {
+        const uploadedPdf = await uploadPdfMaterialReliably({
+          material: {
+            id: targetMaterialId,
+            title: matTitle.trim(),
+            slug: cleanSlug,
+            seoSlug: cleanSlug,
+            seoDescription: autoSeoDesc,
+            isPublished: true,
+            subjectId: matSubId || subjects[0]?.id || 'subj-physics',
+            chapterId: targetChapId,
+            sectionName: matSectionName,
+            resourceType: matSectionName,
+            mediaType: 'pdf',
+            cohorts: syncResult.cohorts,
+            thumbnailUrl: finalThumbUrl || undefined,
+            fileName: matFile.name,
+            fileSizeBytes: matFile.size,
+            mimeType: 'application/pdf',
+            attachments: matAttachments.length > 0 ? matAttachments : undefined,
+            seoKeywords: matSeoKeywords.trim() || undefined,
+            description: matDesc.trim() || undefined,
+            uploadedBy: firebaseUser?.uid,
+          },
+          file: matFile,
+          isEdit: Boolean(editingMaterialId),
+          onProgress: setUploadPct,
+        });
+        if (uploadedPdf.firebaseQuotaWarning) {
+          quotaNote = ' Live for all students immediately (Firebase free-tier daily quota will resume sync after reset).';
+        }
+      } else {
+        if (matFile) {
+          const uploaded = await uploadPlatformFile({
+            folder: 'materials',
+            file: matFile,
+            kind:
+              matMediaType === 'video'
+                ? 'video'
+                : matMediaType === 'image'
+                  ? 'image'
+                  : 'document',
+            materialId: targetMaterialId,
+            onProgress: setUploadPct,
+          });
+          finalFileUrl = uploaded.downloadUrl;
+          storagePath = uploaded.storagePath || undefined;
+          fileName = matFile.name;
+          fileSizeBytes = matFile.size;
+          mimeType = matFile.type || (matMediaType === 'video' ? 'video/mp4' : 'application/pdf');
+        }
+
+        const savedRes = await saveUrlMaterialReliably({
+          material: {
+            id: targetMaterialId,
+            title: matTitle.trim(),
+            slug: cleanSlug,
+            seoSlug: cleanSlug,
+            seoDescription: autoSeoDesc,
+            isPublished: true,
+            subjectId: matSubId || subjects[0]?.id || 'subj-physics',
+            chapterId: targetChapId,
+            sectionName: matSectionName,
+            resourceType: matSectionName,
+            mediaType: matMediaType,
+            cohorts: syncResult.cohorts,
+            fileUrl: finalFileUrl,
+            thumbnailUrl: finalThumbUrl || undefined,
+            storagePath,
+            fileName,
+            fileSizeBytes,
+            mimeType,
+            durationMinutes: matMediaType === 'video' ? matDuration : undefined,
+            attachments: matAttachments.length > 0 ? matAttachments : undefined,
+            seoKeywords: matSeoKeywords.trim() || undefined,
+            description: matDesc.trim() || undefined,
+            uploadedBy: firebaseUser?.uid,
+          },
+          isEdit: Boolean(editingMaterialId),
+        });
+        if (savedRes.firebaseQuotaWarning) {
+          quotaNote = ' Live for all students immediately (Firebase daily quota will resume sync after reset).';
+        }
+      }
 
       playSuccess();
       const mirrorNote =
@@ -824,8 +871,8 @@ export default function AdminPage() {
       setFeedback({
         type: 'ok',
         text: editingMaterialId
-          ? `Updated "${matTitle.trim()}" instantly!${mirrorNote}`
-          : `Published "${matTitle.trim()}" instantly inside ${matSectionName}!${mirrorNote}`,
+          ? `Updated "${matTitle.trim()}" instantly!${mirrorNote}${quotaNote}`
+          : `Published "${matTitle.trim()}" instantly inside ${matSectionName}!${mirrorNote}${quotaNote}`,
       });
       resetMaterialForm();
     } catch (err) {

@@ -5,7 +5,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   CANONICAL_ORIGIN,
   buildMaterialSeoSummary,
@@ -57,6 +57,7 @@ import {
 } from './src/services/starterCatalog';
 import { flattenClassGroupsToCohorts, STARTER_CLASS_GROUPS } from './src/services/platformRegistry';
 import { createIngestionRouter } from './server/ingestion/ingestionRouter';
+import { createMaterialsUploadRouter } from './server/materialsUploadRouter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -656,7 +657,13 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
   if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
     return {
       status: 403,
-      message: 'AI provider key was rejected. Please verify your server environment variables.',
+      message: 'AI provider key was rejected. Please verify your API key in Settings > Secrets.',
+    };
+  }
+  if (raw.includes('402') || raw.toLowerCase().includes('prepayment credits are depleted')) {
+    return {
+      status: 402,
+      message: 'Gemini API credits are depleted. Please update your billing or API key in Settings > Secrets.',
     };
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
@@ -689,7 +696,7 @@ async function createApp() {
   app.use('/api', (req, res, next) => {
     const corsHeaders = resolveCorsHeaders(
       typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
-      'GET, POST, PUT, OPTIONS'
+      'GET, POST, PUT, DELETE, OPTIONS'
     );
     for (const [key, value] of Object.entries(corsHeaders)) {
       if (key.toLowerCase() === 'content-type') continue;
@@ -2448,8 +2455,112 @@ async function createApp() {
     }
   });
 
+  // Ultra-instant streaming "Hello Buddy" best-friend & command assistant endpoint
+  app.post('/api/buddy/instant', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        message?: unknown;
+        history?: Array<{ role?: string; text?: string }>;
+        currentPath?: unknown;
+        cohortId?: unknown;
+      };
+      const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1500) : '';
+      if (!message) {
+        res.status(400).json({ ok: false, error: 'Message is required.' });
+        return;
+      }
+
+      const currentPath = typeof body.currentPath === 'string' ? body.currentPath.slice(0, 120) : '/';
+      const cohortId = typeof body.cohortId === 'string' ? body.cohortId.slice(0, 48) : 'class-12-jee';
+      const history = Array.isArray(body.history)
+        ? body.history
+            .slice(-6)
+            .filter((m) => m && typeof m.text === 'string' && m.text.trim())
+            .map((m) => ({
+              role: m.role === 'model' || m.role === 'bot' ? 'model' : 'user',
+              parts: [{ text: String(m.text).slice(0, 400) }],
+            }))
+        : [];
+
+      const systemInstruction = [
+        'You are Buddy, the user’s real-life close best friend (dost) and JEE/NEET/Board study partner on prepskm.in.',
+        'Style: Reply in super natural, warm, friendly Hinglish (like a real dost: "Haan bhai", "Arre yaar", "Chill kar", "Done scene hai").',
+        'Length: Keep replies ultra-crisp and punchy — 1 to 2 short sentences max (under 35 words) so it feels instantaneous and sounds natural when spoken aloud. If solving a quick formula/math doubt, give the direct answer + 1-line trick.',
+        'NEVER say "As an AI" or use markdown bullet walls or emojis overload.',
+        `User context: currently on route "${currentPath}", exam track "${cohortId}".`,
+        'COMMAND EXECUTION RULE: If the user is asking or hinting to control the website, start your reply with ONE exact command tag in brackets followed by a space and your friendly confirmation. Available tags:',
+        '[CMD:/go home] [CMD:/go materials] [CMD:/go dpp] [CMD:/go mocks] [CMD:/go ai] [CMD:/go workspace] [CMD:/go mistakes] [CMD:/go arena] [CMD:/go analytics] [CMD:/go settings] [CMD:/go admin] [CMD:/go cropper]',
+        '[CMD:/theme claymorphism-pastel] [CMD:/theme spatial-glass] [CMD:/theme neo-brutalism] [CMD:/theme esports-hud] [CMD:/theme cyberpunk-hud] [CMD:/theme random] [CMD:/dark] [CMD:/light] [CMD:/sepia] [CMD:/themes]',
+        '[CMD:/screenshot] [CMD:/solve] [CMD:/download-shot] [CMD:/zen] [CMD:/search] [CMD:/top] [CMD:/bottom] [CMD:/scroll down] [CMD:/scroll up] [CMD:/back] [CMD:/forward] [CMD:/reload] [CMD:/sleep]',
+        'Example: User says "yaar aankhon mein light lag rahi hai" -> "[CMD:/dark] Arre bilkul bhai, dark mode laga diya! Ab aaram se padh."',
+        'If the user is just chatting or asking a study question, DO NOT emit any [CMD:...] tag — just reply like an awesome instant best friend.',
+      ].join('\n');
+
+      const ai = getGeminiClient();
+      const contents = [...history, { role: 'user', parts: [{ text: message }] }];
+
+      let headersStarted = false;
+      const beginStreamHeaders = () => {
+        if (headersStarted) return;
+        headersStarted = true;
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.flushHeaders?.();
+      };
+
+      const streamModel = async (model: string, level?: ThinkingLevel) => {
+        const config: Record<string, unknown> = { systemInstruction };
+        if (level) {
+          config.thinkingConfig = { thinkingLevel: level };
+        }
+        const stream = await ai.models.generateContentStream({
+          model,
+          contents,
+          config,
+        });
+        let emitted = false;
+        for await (const chunk of stream) {
+          const text = chunk.text;
+          if (text) {
+            beginStreamHeaders();
+            emitted = true;
+            res.write(text);
+          }
+        }
+        return emitted;
+      };
+
+      let emitted = false;
+      try {
+        emitted = await streamModel('gemini-3.1-flash-lite', ThinkingLevel.MINIMAL);
+      } catch {
+        emitted = false;
+      }
+
+      if (!emitted) {
+        emitted = await streamModel('gemini-4-hydrogen', ThinkingLevel.LOW);
+      }
+
+      if (!emitted && !headersStarted) {
+        res.status(502).json({ ok: false, error: 'Buddy received an empty response. Try again!' });
+        return;
+      }
+      res.end();
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      if (!res.headersSent) {
+        res.status(formatted.status).json({ ok: false, error: formatted.message });
+      } else {
+        res.end();
+      }
+    }
+  });
+
   // Phase 1 & 2: Pre-Signed Chunked Upload & Async Pub/Sub Ingestion Worker API
   app.use('/api/ingestion', createIngestionRouter());
+  // Reliable direct PDF upload, streaming, and shared catalog API (zero base64 Firestore bloat)
+  app.use('/api/materials', createMaterialsUploadRouter());
 
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(__dirname, 'dist');

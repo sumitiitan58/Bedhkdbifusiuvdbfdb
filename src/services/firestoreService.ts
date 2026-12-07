@@ -56,6 +56,7 @@ import {
 } from '../utils/firestorePdfStore';
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
+import { deleteServerMaterialIfPresent } from '../utils/serverPdfUpload';
 
 export function makeSafeDocId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -915,6 +916,7 @@ export async function saveLargeMaterialWithPdfChunks(
 
 export async function deleteMaterialDoc(material: StudyMaterialRecord) {
   assertAuthorizedAdminSession();
+  await deleteServerMaterialIfPresent(material.id);
   try {
     await deleteDoc(doc(db, 'materials', material.id));
     catalogMemoryCache.delete('materials');
@@ -923,7 +925,9 @@ export async function deleteMaterialDoc(material: StudyMaterialRecord) {
       await deleteFirestorePdfChunks(material.id);
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, `materials/${material.id}`);
+    if (!recordFirestoreQuotaIfExhausted(err, `delete:${material.id}`)) {
+      handleFirestoreError(err, OperationType.DELETE, `materials/${material.id}`);
+    }
   }
 }
 

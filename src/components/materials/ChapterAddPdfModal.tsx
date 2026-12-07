@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 import { ReusableButton } from '../ReusableButton';
 import { useAuth } from '../../context/AuthContext';
+import { makeSafeDocId } from '../../services/firestoreService';
 import {
-  makeSafeDocId,
-  saveMaterial,
-  uploadPlatformFile,
-} from '../../services/firestoreService';
+  saveUrlMaterialReliably,
+  uploadPdfMaterialReliably,
+} from '../../utils/serverPdfUpload';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../../utils/cohortSync';
 import { generateCleanSlug, stripChapterNumberPrefix } from '../../utils/seoHelpers';
 import { playClick, playSuccess } from '../../utils/soundEffects';
@@ -152,61 +152,62 @@ export function ChapterAddPdfModal({
     setUploadPct(15);
 
     try {
-      let finalFileUrl = directUrl.trim();
-      let storagePath: string | undefined;
-      let fileName: string | undefined;
-      let fileSizeBytes: number | undefined;
-      let mimeType: string | undefined = 'application/pdf';
-
       const materialId = makeSafeDocId('mat');
-
-      if (sourceMode === 'file' && file) {
-        const uploaded = await uploadPlatformFile({
-          folder: 'materials',
-          file,
-          kind: 'document',
-          materialId,
-          onProgress: setUploadPct,
-        });
-        finalFileUrl = uploaded.downloadUrl;
-        storagePath = uploaded.storagePath || undefined;
-        fileName = file.name;
-        fileSizeBytes = file.size;
-        mimeType = file.type || 'application/pdf';
-      } else {
-        setUploadPct(65);
-      }
-
       const cleanSlug = generateCleanSlug(title.trim(), 'material');
       const autoDesc = (
         description.trim() ||
         `Download ${title.trim()} (${category}) for ${cleanChapterName} (${subjectName}) on Prepskm.`
       ).slice(0, 300);
 
-      await saveMaterial(
-        {
-          id: materialId,
-          title: title.trim(),
-          slug: cleanSlug,
-          seoSlug: cleanSlug,
-          seoDescription: autoDesc,
-          isPublished: true,
-          subjectId: chapter.subjectId,
-          chapterId: chapter.id,
-          sectionName: category,
-          resourceType: category,
-          mediaType: 'pdf',
-          cohorts: syncPreview.cohorts,
-          fileUrl: finalFileUrl,
-          storagePath,
-          fileName,
-          fileSizeBytes,
-          mimeType,
-          description: description.trim() || undefined,
-          uploadedBy: firebaseUser?.uid,
-        },
-        false
-      );
+      if (sourceMode === 'file' && file) {
+        await uploadPdfMaterialReliably({
+          material: {
+            id: materialId,
+            title: title.trim(),
+            slug: cleanSlug,
+            seoSlug: cleanSlug,
+            seoDescription: autoDesc,
+            isPublished: true,
+            subjectId: chapter.subjectId,
+            chapterId: chapter.id,
+            sectionName: category,
+            resourceType: category,
+            mediaType: 'pdf',
+            cohorts: syncPreview.cohorts,
+            fileName: file.name,
+            fileSizeBytes: file.size,
+            mimeType: file.type || 'application/pdf',
+            description: description.trim() || undefined,
+            uploadedBy: firebaseUser?.uid,
+          },
+          file,
+          isEdit: false,
+          onProgress: setUploadPct,
+        });
+      } else {
+        setUploadPct(65);
+        await saveUrlMaterialReliably({
+          material: {
+            id: materialId,
+            title: title.trim(),
+            slug: cleanSlug,
+            seoSlug: cleanSlug,
+            seoDescription: autoDesc,
+            isPublished: true,
+            subjectId: chapter.subjectId,
+            chapterId: chapter.id,
+            sectionName: category,
+            resourceType: category,
+            mediaType: 'pdf',
+            cohorts: syncPreview.cohorts,
+            fileUrl: directUrl.trim(),
+            mimeType: 'application/pdf',
+            description: description.trim() || undefined,
+            uploadedBy: firebaseUser?.uid,
+          },
+          isEdit: false,
+        });
+      }
 
       setUploadPct(100);
       playSuccess();

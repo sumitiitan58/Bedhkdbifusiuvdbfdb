@@ -22,11 +22,7 @@ import {
 import { ReusableCard } from '../ReusableCard';
 import { ReusableButton } from '../ReusableButton';
 import { useAuth } from '../../context/AuthContext';
-import {
-  makeSafeDocId,
-  saveLargeMaterialWithPdfChunks,
-  saveMaterial,
-} from '../../services/firestoreService';
+import { makeSafeDocId } from '../../services/firestoreService';
 import { requestBulkPdfClassification } from '../../services/geminiClient';
 import {
   classifyPdfLocally,
@@ -37,9 +33,9 @@ import {
   type ClassifiedPdfPlan,
 } from '../../utils/bulkPdfClassifier';
 import {
-  fileToPdfDataUrl,
-  MAX_FIRESTORE_PDF_BYTES,
-} from '../../utils/firestorePdfStore';
+  MAX_SERVER_PDF_BYTES,
+  uploadPdfMaterialReliably,
+} from '../../utils/serverPdfUpload';
 import { isAuthorizedAdminEmail } from '../../utils/cohortSync';
 import { generateCleanSlug, stripChapterNumberPrefix } from '../../utils/seoHelpers';
 import { playClick, playSuccess } from '../../utils/soundEffects';
@@ -51,9 +47,6 @@ interface BulkAiPdfUploaderPanelProps {
 }
 
 type QueueFilter = 'all' | 'jee' | 'neet' | 'review' | 'published' | 'error';
-
-/** PDFs <= 520 KB raw encode to <= ~700 KB Data URL and fit inside a single Firestore material doc. */
-const INLINE_FIRESTORE_PDF_MAX_BYTES = 520 * 1024;
 
 const RESOURCE_CATEGORIES: BulkResourceCategory[] = [
   'Formula Sheets',
@@ -379,9 +372,9 @@ export function BulkAiPdfUploaderPanel({
           if (!plan.file || plan.file.size === 0) {
             throw new Error('Empty PDF file (0 bytes).');
           }
-          if (plan.file.size > MAX_FIRESTORE_PDF_BYTES) {
+          if (plan.file.size > MAX_SERVER_PDF_BYTES) {
             throw new Error(
-              `File is ${formatFileSize(plan.file.size)} (max 24 MB per PDF for Firebase database storage).`
+              `File is ${formatFileSize(plan.file.size)} (max 50 MB per PDF).`
             );
           }
 
@@ -407,24 +400,11 @@ export function BulkAiPdfUploaderPanel({
             uploadedBy: firebaseUser?.uid,
           };
 
-          if (plan.file.size <= INLINE_FIRESTORE_PDF_MAX_BYTES) {
-            setPublishProgress({
-              done: idx,
-              total: queue.length,
-              startedAt,
-              currentFileName: plan.fileName,
-              currentFilePct: 35,
-            });
-            const dataUrl = await fileToPdfDataUrl(plan.file);
-            await saveMaterial(
-              {
-                ...baseRecord,
-                fileUrl: dataUrl,
-              },
-              false
-            );
-          } else {
-            await saveLargeMaterialWithPdfChunks(baseRecord, plan.file, (pct) => {
+          await uploadPdfMaterialReliably({
+            material: baseRecord,
+            file: plan.file,
+            isEdit: false,
+            onProgress: (pct) => {
               setPublishProgress({
                 done: idx,
                 total: queue.length,
@@ -432,15 +412,15 @@ export function BulkAiPdfUploaderPanel({
                 currentFileName: plan.fileName,
                 currentFilePct: pct,
               });
-            });
-          }
+            },
+          });
 
           succeeded += 1;
           patchRow(plan.id, { status: 'published', selected: false, errorMessage: undefined });
         } catch (err) {
           failed += 1;
           const msg =
-            err instanceof Error ? err.message : 'Firebase upload failed for this PDF.';
+            err instanceof Error ? err.message : 'PDF upload failed for this file.';
           patchRow(plan.id, { status: 'error', selected: true, errorMessage: msg });
         }
 

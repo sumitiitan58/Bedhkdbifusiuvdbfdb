@@ -54,6 +54,11 @@ import {
   getDefaultTargetExamDate,
   toLocalDateKey,
 } from '../utils/streakTracker';
+import {
+  fetchServerMaterialsCatalog,
+  MATERIALS_DELETED_EVENT,
+  MATERIALS_UPDATED_EVENT,
+} from '../utils/serverPdfUpload';
 
 const GUEST_PROGRESS_KEY = 'prepskm_guest_progress_v2';
 const GUEST_ATTEMPTS_KEY = 'prepskm_guest_attempts_v2';
@@ -142,6 +147,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [fsSections, setFsSections] = useState<SectionRecord[]>([]);
   const [fsChapters, setFsChapters] = useState<ChapterRecord[]>([]);
   const [fsMaterials, setFsMaterials] = useState<StudyMaterialRecord[]>([]);
+  const [serverMaterials, setServerMaterials] = useState<StudyMaterialRecord[]>([]);
   const [fsLectures, setFsLectures] = useState<VideoLectureRecord[]>([]);
   const [fsTests, setFsTests] = useState<MockTestRecord[]>([]);
   const [fsQuestions, setFsQuestions] = useState<TestQuestionRecord[]>([]);
@@ -263,12 +269,52 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    let active = true;
+    fetchServerMaterialsCatalog().then((rows) => {
+      if (active && rows.length > 0) {
+        setServerMaterials(rows);
+      }
+    });
+
+    const handleMaterialUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ material?: StudyMaterialRecord }>).detail;
+      const mat = detail?.material;
+      if (!mat || !mat.id) return;
+      setServerMaterials((prev) => {
+        const idx = prev.findIndex((item) => item.id === mat.id);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = mat;
+          return copy;
+        }
+        return [mat, ...prev];
+      });
+    };
+
+    const handleMaterialDeleted = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ materialId?: string }>).detail;
+      const matId = detail?.materialId;
+      if (!matId) return;
+      setServerMaterials((prev) => prev.filter((item) => item.id !== matId));
+      setFsMaterials((prev) => prev.filter((item) => item.id !== matId));
+    };
+
+    window.addEventListener(MATERIALS_UPDATED_EVENT, handleMaterialUpdated);
+    window.addEventListener(MATERIALS_DELETED_EVENT, handleMaterialDeleted);
+    return () => {
+      active = false;
+      window.removeEventListener(MATERIALS_UPDATED_EVENT, handleMaterialUpdated);
+      window.removeEventListener(MATERIALS_DELETED_EVENT, handleMaterialDeleted);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!authReady) return;
     const u0 = subscribeClassGroups(setFsClassGroups, isAdmin);
     const u1 = subscribeSubjects(setFsSubjects, isAdmin);
     const u2 = subscribeSections(setFsSections, isAdmin);
     const u3 = subscribeChapters(setFsChapters, isAdmin);
-    const u4 = subscribeMaterials(setFsMaterials, true);
+    const u4 = subscribeMaterials(setFsMaterials, isAdmin);
     const u5 = subscribeLectures(setFsLectures, isAdmin);
     const u6 = subscribeIqSettings(setIqConfig, isAdmin);
     const uTests = subscribeMockTests(isAdmin, setFsTests);
@@ -528,15 +574,27 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const allCohorts = useMemo(() => flattenClassGroupsToCohorts(classGroups), [classGroups]);
   const isUsingStarterCatalog = fsSubjects.length === 0 && fsTests.length === 0;
 
+  const combinedMaterials = useMemo(() => {
+    const byId = new Map<string, StudyMaterialRecord>();
+    const baseList = fsMaterials.length > 0 ? fsMaterials : STARTER_MATERIALS;
+    for (const item of baseList) {
+      byId.set(item.id, item);
+    }
+    for (const item of serverMaterials) {
+      byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [fsMaterials, serverMaterials]);
+
   const mergedCatalog = useMemo(
     () =>
       mergeOfficialJeeCatalog({
         subjects: fsSubjects.length > 0 ? fsSubjects : STARTER_SUBJECTS,
         sections: fsSections.length > 0 ? fsSections : STARTER_SECTIONS,
         chapters: fsChapters.length > 0 ? fsChapters : STARTER_CHAPTERS,
-        materials: fsMaterials.length > 0 ? fsMaterials : STARTER_MATERIALS,
+        materials: combinedMaterials,
       }),
-    [fsSubjects, fsSections, fsChapters, fsMaterials]
+    [fsSubjects, fsSections, fsChapters, combinedMaterials]
   );
 
   const mergedMocks = useMemo(

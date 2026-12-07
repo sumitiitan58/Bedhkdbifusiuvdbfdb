@@ -16,6 +16,7 @@ import { LiveTeacherModal } from './components/live-teacher/LiveTeacherModal';
 import { ThemeStudioModal } from './components/theme/ThemeStudioModal';
 import { ScrollToTop } from './components/ScrollToTop';
 import { OfflineSyncBanner } from './components/OfflineSyncBanner';
+import { FloatingPrepsBot } from './components/FloatingPrepsBot';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
@@ -105,6 +106,7 @@ export default function App() {
                       <LiveTeacherModal />
                       <ThemeStudioModal />
                       <OfflineSyncBanner />
+                      <FloatingPrepsBot />
                     </BrowserRouter>
                   </Prepskm2Provider>
                 </ExamProvider>
