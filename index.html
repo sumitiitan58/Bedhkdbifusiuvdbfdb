@@ -110,47 +110,72 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Kalam:wght@400;700&family=Patrick+Hand&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Bricolage+Grotesque:wght@600;700;800&family=Caveat:wght@500;600;700&family=Chakra+Petch:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Kalam:wght@400;700&family=Patrick+Hand&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Silkscreen:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
-          var lightStyles = {
-            'clean-daylight': 'light',
-            'warm-sepia-paper': 'sepia',
-            'mint-meadow-light': 'light',
-            'nordic-slate-light': 'light',
+          var themeModes = {
+            'prepskm-dark': 'dark',
+            'neo-brutalism': 'light',
+            'minimalist-light': 'light',
+            'spatial-glass': 'dark',
+            'bento-dark-saas': 'dark',
+            'cyberpunk-hud': 'dark',
+            'developer-cli': 'dark',
+            'retro-pixel-rpg': 'dark',
+            'academic-notebook': 'sepia',
+            'swiss-editorial': 'light',
+            'bauhaus-modernism': 'light',
+            'japanese-zen': 'sepia',
+            'luxury-emerald-gold': 'dark',
+            'claymorphism-pastel': 'light',
+            'comic-pop-art': 'light',
+            'esports-hud': 'dark',
           };
-          var darkStyles = {
-            'dark-blue-grid': 'dark',
-            'midnight-oled': 'dark',
-            'emerald-bio-lab': 'dark',
-            'royal-amethyst': 'dark',
-            'sunset-amber-focus': 'dark',
-            'cyber-mono-terminal': 'dark',
+          var legacyMap = {
+            'dark-blue-grid': 'prepskm-dark',
+            'clean-daylight': 'minimalist-light',
+            'warm-sepia-paper': 'academic-notebook',
+            'midnight-oled': 'bento-dark-saas',
+            'emerald-bio-lab': 'luxury-emerald-gold',
+            'royal-amethyst': 'spatial-glass',
+            'sunset-amber-focus': 'esports-hud',
+            'mint-meadow-light': 'japanese-zen',
+            'nordic-slate-light': 'swiss-editorial',
+            'cyber-mono-terminal': 'developer-cli',
           };
-          var storedStyle = localStorage.getItem('prepskm_ui_style_v1');
-          var legacyTheme = localStorage.getItem('prepskm_theme_mode_v3') || 'dark';
-          var resolvedStyle =
-            storedStyle && (lightStyles[storedStyle] || darkStyles[storedStyle])
-              ? storedStyle
-              : legacyTheme === 'light'
-                ? 'clean-daylight'
-                : legacyTheme === 'sepia'
-                  ? 'warm-sepia-paper'
-                  : 'dark-blue-grid';
+          var storedTheme = localStorage.getItem('prepskm_active_theme');
+          var storedLegacy = localStorage.getItem('prepskm_ui_style_v1');
+          var legacyMode = localStorage.getItem('prepskm_theme_mode_v3') || 'dark';
 
+          var resolved = 'prepskm-dark';
+          if (storedTheme && themeModes[storedTheme]) {
+            resolved = storedTheme;
+          } else if (storedTheme && legacyMap[storedTheme]) {
+            resolved = legacyMap[storedTheme];
+          } else if (storedLegacy && themeModes[storedLegacy]) {
+            resolved = storedLegacy;
+          } else if (storedLegacy && legacyMap[storedLegacy]) {
+            resolved = legacyMap[storedLegacy];
+          } else if (legacyMode === 'light') {
+            resolved = 'minimalist-light';
+          } else if (legacyMode === 'sepia') {
+            resolved = 'academic-notebook';
+          }
+
+          var mode = themeModes[resolved] || 'dark';
           var root = document.documentElement;
-          root.dataset.uiStyle = resolvedStyle;
-          if (lightStyles[resolvedStyle]) {
-            root.classList.remove('dark');
-            root.dataset.themeMode = lightStyles[resolvedStyle];
-            root.style.colorScheme = 'light';
-          } else {
+          root.setAttribute('data-theme', resolved);
+          root.dataset.uiStyle = resolved;
+          root.dataset.themeMode = mode;
+          if (mode === 'dark') {
             root.classList.add('dark');
-            root.dataset.themeMode = 'dark';
             root.style.colorScheme = 'dark';
+          } else {
+            root.classList.remove('dark');
+            root.style.colorScheme = 'light';
           }
           var savedBackdrop = localStorage.getItem('prepskm_backdrop_theme_v1');
           if (savedBackdrop) {
@@ -158,8 +183,9 @@
           }
         } catch (e) {
           document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-theme', 'prepskm-dark');
           document.documentElement.dataset.themeMode = 'dark';
-          document.documentElement.dataset.uiStyle = 'dark-blue-grid';
+          document.documentElement.dataset.uiStyle = 'prepskm-dark';
           document.documentElement.style.colorScheme = 'dark';
         }
       })();

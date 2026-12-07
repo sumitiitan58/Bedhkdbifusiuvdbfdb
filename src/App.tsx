@@ -14,6 +14,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { ZenStudyOverlay } from './components/ZenStudyOverlay';
 import { PrepsBotWidget } from './components/ai-copilot/PrepsBotWidget';
 import { LiveTeacherModal } from './components/live-teacher/LiveTeacherModal';
+import { ThemeStudioModal } from './components/theme/ThemeStudioModal';
 import { ScrollToTop } from './components/ScrollToTop';
 import { OfflineSyncBanner } from './components/OfflineSyncBanner';
 
@@ -40,6 +41,7 @@ const TukkaLabPage = lazy(() => import('./pages/TukkaLabPage'));
 const SocialSquadsPage = lazy(() => import('./pages/SocialSquadsPage'));
 const ContributePage = lazy(() => import('./pages/ContributePage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const PdfCropperPage = lazy(() => import('./pages/PdfCropperPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 export default function App() {
@@ -92,6 +94,8 @@ export default function App() {
                           <Route path="/social" element={<SocialSquadsPage />} />
                           <Route path="/contribute" element={<ContributePage />} />
                           <Route path="/admin" element={<AdminPage />} />
+                          <Route path="/admin/pdf-cropper" element={<PdfCropperPage />} />
+                          <Route path="/tools/pdf-cropper" element={<PdfCropperPage />} />
                           <Route path="*" element={<NotFoundPage />} />
                         </Routes>
                       </Suspense>
@@ -100,6 +104,7 @@ export default function App() {
                       <ZenStudyOverlay />
                       <PrepsBotWidget />
                       <LiveTeacherModal />
+                      <ThemeStudioModal />
                       <OfflineSyncBanner />
                     </BrowserRouter>
                   </Prepskm2Provider>

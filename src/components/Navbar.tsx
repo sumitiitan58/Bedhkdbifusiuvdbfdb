@@ -4,6 +4,7 @@ import {
   Command,
   Maximize2,
   Menu,
+  Palette,
   Search,
   Settings,
   UserCircle2,
@@ -14,6 +15,7 @@ import { PUBLIC_NAV_ROUTES, isRouteActive } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import { usePrepskm2 } from '../context/Prepskm2Context';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { playClick, playNav } from '../utils/soundEffects';
 
 interface NavbarProps {
@@ -34,6 +36,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
   const { firebaseUser, profile, isGuest, openOnboardingModal } = useAuth();
   const { progression, setCommandPaletteOpen, setZenMode } = usePrepskm2();
   const { t } = useLanguage();
+  const { activeThemeConfig, openThemeStudio } = useTheme();
 
   const avatarSrc = profile?.photoURL || firebaseUser?.photoURL || '';
   const rawDisplayName = profile?.displayName?.trim() || firebaseUser?.displayName?.trim() || '';
@@ -44,7 +47,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
   return (
     <header
       data-testid="top-navbar"
-      className="sticky top-0 z-30 h-16 ui-shell-navbar backdrop-blur-xl border-b transition-colors duration-200"
+      className="sticky top-0 z-30 h-16 ui-shell-navbar transition-colors duration-200"
     >
       <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-6 h-full flex items-center justify-between gap-3">
         {/* Left: Mobile Drawer Trigger + Brand Logo */}
@@ -57,7 +60,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
                 onOpenSidebar();
               }}
               aria-label="Open navigation menu"
-              className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-300/80 dark:border-slate-400/20 text-slate-800 dark:text-[#F8FAFC] hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors shrink-0"
+              className="lg:hidden inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -76,7 +79,8 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
         {/* Center: Clean Streamlined Navigation Links (Desktop) */}
         <nav
           aria-label="Primary student navigation"
-          className="hidden xl:flex items-center gap-1 p-1 rounded-full bg-slate-200/70 dark:bg-white/[0.05] border border-slate-300/70 dark:border-slate-400/[0.14] shrink-0"
+          className="hidden xl:flex items-center gap-1 p-1 shrink-0 preps-surface-subcard"
+          style={{ borderRadius: 'var(--radius-badge)' }}
         >
           {PUBLIC_NAV_ROUTES.map((item) => {
             const active = isRouteActive(location.pathname, item.path);
@@ -87,17 +91,21 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
                 to={item.path}
                 onClick={() => playNav()}
                 aria-current={active ? 'page' : undefined}
-                className={`relative px-4 py-1.5 rounded-full text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'text-white'
-                    : 'text-slate-600 hover:text-slate-950 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
-                }`}
+                className="relative px-3.5 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                style={{
+                  borderRadius: 'var(--radius-badge)',
+                  color: active ? 'var(--text-on-accent)' : 'var(--text-secondary)',
+                }}
               >
                 {active && (
                   <motion.span
                     layoutId="topNavActivePill"
                     transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                    className="absolute inset-0 rounded-full bg-[#2563EB] dark:bg-gradient-to-r dark:from-[#2563EB] dark:to-[#00D4FF]/80 shadow-sm"
+                    className="absolute inset-0 shadow-sm"
+                    style={{
+                      borderRadius: 'var(--radius-badge)',
+                      backgroundColor: 'var(--accent-primary)',
+                    }}
                   />
                 )}
                 <span className="relative z-10">{label}</span>
@@ -106,7 +114,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
           })}
         </nav>
 
-        {/* Right: Search + Notifications + Zen + Profile Settings + Primary CTA */}
+        {/* Right: Search + Notifications + Settings + Zen + Theme Switcher + Primary CTA */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
@@ -116,10 +124,10 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             }}
             aria-label="Open global search command palette"
             title="Search chapters, PYQs, mocks (⌘K)"
-            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-slate-300/80 dark:border-slate-400/[0.16] bg-white/80 dark:bg-white/[0.04] text-xs font-semibold text-slate-600 dark:text-[#94A3B8] hover:border-[#2563EB]/60 dark:hover:border-[#00D4FF]/50 hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-semibold preps-btn-secondary whitespace-nowrap shrink-0"
           >
-            <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#00D4FF] shrink-0" />
-            <kbd className="hidden md:inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-slate-500 dark:text-[#94A3B8]">
+            <Search className="w-3.5 h-3.5 preps-text-accent shrink-0" />
+            <kbd className="hidden md:inline-flex items-center gap-0.5 font-mono text-[10px] font-bold preps-text-secondary">
               <Command className="w-2.5 h-2.5" />K
             </kbd>
           </button>
@@ -127,14 +135,14 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
           {/* Study Alerts & Streak Notification Bell */}
           <NotificationBellDrawer />
 
-          {/* Profile Settings Shortcut (10 UI Styles, Theme & Language) */}
+          {/* Profile Settings Shortcut (UI Styles, Theme & Language) */}
           <Link
             to="/profile?tab=settings"
             onClick={() => playNav()}
             data-testid="navbar-settings-link"
             aria-label="Open UI Styles, Theme and Language Settings"
             title="UI Styles, Theme & Language Settings"
-            className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-300/80 dark:border-slate-400/[0.16] bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 hover:border-[#2563EB]/60 dark:hover:border-[#00D4FF]/50 hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors shrink-0"
+            className="inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
           >
             <Settings className="w-4 h-4" />
           </Link>
@@ -147,10 +155,33 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             }}
             aria-label="Toggle Zen Focus Mode"
             title="Zen Focus Mode"
-            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#2563EB]/25 dark:border-[#00D4FF]/25 bg-[#2563EB]/10 dark:bg-[#00D4FF]/10 text-[#1D4ED8] dark:text-[#00D4FF] text-xs font-bold hover:bg-[#2563EB]/18 dark:hover:bg-[#00D4FF]/20 transition-colors whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex items-center gap-1.5 h-9 px-2.5 text-xs font-bold preps-btn-secondary preps-text-accent whitespace-nowrap shrink-0"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>{t('top.zen', 'Zen')}</span>
+          </button>
+
+          {/* Sleek Theme Switcher Trigger Button (right next to Zen) */}
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              openThemeStudio();
+            }}
+            data-testid="navbar-theme-trigger"
+            aria-label={`Open Theme Studio — current style: ${activeThemeConfig.name}`}
+            title={`Style: ${activeThemeConfig.name} (click to switch)`}
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
+          >
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20 dark:border-white/30"
+              style={{ backgroundColor: activeThemeConfig.swatches[1] }}
+            />
+            <Palette className="w-3.5 h-3.5 sm:hidden preps-text-accent shrink-0" />
+            <span className="hidden sm:inline max-w-[104px] truncate">
+              {activeThemeConfig.shortName}
+            </span>
           </button>
 
           {firebaseUser ? (
@@ -159,7 +190,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
                 to="/workspace"
                 onClick={() => playNav()}
                 data-testid="navbar-continue-studying"
-                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-xs font-bold text-white transition-all whitespace-nowrap shrink-0 shadow-[0_8px_22px_-6px_rgba(255,122,0,0.45)]"
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
               >
                 <span>Continue Studying →</span>
               </Link>
@@ -168,7 +199,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
                 onClick={() => playNav()}
                 data-testid="navbar-user-pill"
                 aria-label="Student Profile and Settings"
-                className="inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-slate-300/80 dark:border-slate-400/20 bg-white/85 dark:bg-white/[0.06] hover:border-[#2563EB]/60 dark:hover:border-[#22D3EE]/50 text-slate-900 dark:text-[#F8FAFC] text-xs font-bold transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 h-9 px-3 text-xs font-bold preps-btn-secondary whitespace-nowrap shrink-0"
               >
                 {avatarSrc ? (
                   <img
@@ -178,10 +209,10 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
                     className="w-5 h-5 rounded-full object-cover shrink-0"
                   />
                 ) : (
-                  <UserCircle2 className="w-4 h-4 text-[#2563EB] dark:text-[#22D3EE] shrink-0" />
+                  <UserCircle2 className="w-4 h-4 preps-text-accent shrink-0" />
                 )}
                 <span className="max-w-[84px] truncate">{displayFirstName}</span>
-                <span className="font-mono text-[11px] font-bold tabular-nums text-[#2563EB] dark:text-[#22D3EE]">
+                <span className="font-mono text-[11px] font-bold tabular-nums preps-text-accent">
                   {progression.seasonXp.toLocaleString('en-IN')} XP
                 </span>
               </Link>
@@ -192,11 +223,11 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
               onClick={() => playNav()}
               data-testid="navbar-user-pill"
               aria-label="Student Profile and Settings"
-              className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 shadow-[0_8px_22px_-6px_rgba(255,122,0,0.45)]"
+              className="inline-flex items-center gap-2 h-9 px-4 text-xs font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
             >
-              <UserCircle2 className="w-4 h-4 text-white shrink-0" />
+              <UserCircle2 className="w-4 h-4 shrink-0" />
               <span className="max-w-[96px] truncate">{displayFirstName}</span>
-              <span className="font-mono text-[11px] font-bold tabular-nums text-white/90">
+              <span className="font-mono text-[11px] font-bold tabular-nums opacity-90">
                 {progression.seasonXp.toLocaleString('en-IN')} XP
               </span>
             </Link>
@@ -209,7 +240,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
               }}
               data-testid="navbar-user-pill"
               aria-label="Start Free on Prepskm"
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-xs sm:text-sm font-bold text-white transition-all whitespace-nowrap shrink-0 shadow-[0_8px_24px_-6px_rgba(255,122,0,0.5)]"
+              className="inline-flex items-center gap-1.5 h-9 px-4 text-xs sm:text-sm font-bold preps-btn-primary preps-cli-prompt whitespace-nowrap shrink-0"
             >
               <span>{isGuest ? 'Start Free →' : t('top.signIn', 'Start Free →')}</span>
             </button>

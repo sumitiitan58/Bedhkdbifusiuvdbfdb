@@ -263,13 +263,16 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    const u0 = subscribeClassGroups(setFsClassGroups);
-    const u1 = subscribeSubjects(setFsSubjects);
-    const u2 = subscribeSections(setFsSections);
-    const u3 = subscribeChapters(setFsChapters);
-    const u4 = subscribeMaterials(setFsMaterials);
-    const u5 = subscribeLectures(setFsLectures);
-    const u6 = subscribeIqSettings(setIqConfig);
+    if (!authReady) return;
+    const u0 = subscribeClassGroups(setFsClassGroups, isAdmin);
+    const u1 = subscribeSubjects(setFsSubjects, isAdmin);
+    const u2 = subscribeSections(setFsSections, isAdmin);
+    const u3 = subscribeChapters(setFsChapters, isAdmin);
+    const u4 = subscribeMaterials(setFsMaterials, isAdmin);
+    const u5 = subscribeLectures(setFsLectures, isAdmin);
+    const u6 = subscribeIqSettings(setIqConfig, isAdmin);
+    const uTests = subscribeMockTests(isAdmin, setFsTests);
+    const uQuestions = subscribeQuestions(isAdmin, setFsQuestions);
     return () => {
       u0();
       u1();
@@ -278,14 +281,6 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       u4();
       u5();
       u6();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!authReady) return;
-    const uTests = subscribeMockTests(isAdmin, setFsTests);
-    const uQuestions = subscribeQuestions(isAdmin, setFsQuestions);
-    return () => {
       uTests();
       uQuestions();
     };

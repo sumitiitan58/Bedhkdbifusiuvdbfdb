@@ -27,6 +27,8 @@ export type RoutePath =
   | '/terms'
   | '/contact'
   | '/admin'
+  | '/admin/pdf-cropper'
+  | '/tools/pdf-cropper'
   | '/admin/community';
 
 export type StudentCohortId = string;

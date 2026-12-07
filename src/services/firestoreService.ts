@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -11,6 +12,8 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Query,
+  type DocumentData,
 } from 'firebase/firestore';
 import { deleteObject, ref } from 'firebase/storage';
 import { db, handleFirestoreError, OperationType, storage } from '../firebase/config';
@@ -100,155 +103,246 @@ export async function deleteStorageFileIfPresent(storagePath?: string): Promise<
 }
 
 // ==========================================
-// REAL-TIME COLLECTION SUBSCRIPTIONS
+// QUOTA-SAFE BOUNDED COLLECTION READS & LIVE ADMIN SYNC
 // ==========================================
-export function subscribeClassGroups(onData: (items: ClassGroupRecord[]) => void) {
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
+const QUOTA_STORAGE_KEY = 'prepskm_fs_quota_cooldown_until';
+
+let fsQuotaCooldownUntil = 0;
+let quotaNoticeLogged = false;
+const catalogMemoryCache = new Map<string, { expiresAt: number; data: unknown }>();
+
+export function isFirestoreQuotaExhausted(): boolean {
+  if (Date.now() < fsQuotaCooldownUntil) return true;
+  try {
+    const stored = Number(window.sessionStorage.getItem(QUOTA_STORAGE_KEY) || '0');
+    if (stored > Date.now()) {
+      fsQuotaCooldownUntil = stored;
+      return true;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return false;
+}
+
+function recordFirestoreQuotaIfExhausted(err: unknown, label: string): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/quota\s+limit\s+exceeded|quota\s+exceeded|resource[-_ ]exhausted/i.test(msg)) {
+    fsQuotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+    try {
+      window.sessionStorage.setItem(QUOTA_STORAGE_KEY, String(fsQuotaCooldownUntil));
+    } catch {
+      // ignore storage access errors
+    }
+    if (!quotaNoticeLogged) {
+      quotaNoticeLogged = true;
+      console.info(
+        `[Firestore] Daily free-tier read quota reached (${label}); serving local curriculum catalog until quota resets.`
+      );
+    }
+    return true;
+  }
+  return false;
+}
+
+function subscribeOrFetchCatalog<T>(params: {
+  cacheKey: string;
+  firestoreQuery: Query<DocumentData>;
+  liveSync: boolean;
+  mapDocs: (docs: Array<{ data: () => DocumentData }>) => T[];
+  onData: (items: T[]) => void;
+}): () => void {
+  const { cacheKey, firestoreQuery, liveSync, mapDocs, onData } = params;
+
+  if (isFirestoreQuotaExhausted()) {
+    onData([]);
+    return () => {};
+  }
+
+  if (!liveSync) {
+    const cached = catalogMemoryCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      onData(cached.data as T[]);
+      return () => {};
+    }
+
+    let cancelled = false;
+    getDocs(firestoreQuery)
+      .then((snap) => {
+        if (cancelled) return;
+        const rows = mapDocs(snap.docs);
+        catalogMemoryCache.set(cacheKey, {
+          expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+          data: rows,
+        });
+        onData(rows);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (!recordFirestoreQuotaIfExhausted(err, cacheKey)) {
+          console.warn(`${cacheKey} fetch error:`, err instanceof Error ? err.message : String(err));
+        }
+        onData([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }
+
   return onSnapshot(
-    collection(db, 'classGroups'),
+    firestoreQuery,
     (snap) => {
-      const rows = snap.docs
+      const rows = mapDocs(snap.docs);
+      catalogMemoryCache.set(cacheKey, {
+        expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+        data: rows,
+      });
+      onData(rows);
+    },
+    (err) => {
+      if (!recordFirestoreQuotaIfExhausted(err, cacheKey)) {
+        console.warn(`${cacheKey} snapshot error:`, err.message);
+      }
+      onData([]);
+    }
+  );
+}
+
+export function subscribeClassGroups(
+  onData: (items: ClassGroupRecord[]) => void,
+  liveSync = false
+) {
+  return subscribeOrFetchCatalog<ClassGroupRecord>({
+    cacheKey: 'classGroups',
+    firestoreQuery: query(collection(db, 'classGroups'), limit(50)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => d.data() as ClassGroupRecord)
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('classGroups snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    onData,
+  });
 }
 
-export function subscribeSubjects(onData: (items: SubjectRecord[]) => void) {
-  return onSnapshot(
-    collection(db, 'subjects'),
-    (snap) => {
-      const rows = snap.docs
+export function subscribeSubjects(onData: (items: SubjectRecord[]) => void, liveSync = false) {
+  return subscribeOrFetchCatalog<SubjectRecord>({
+    cacheKey: 'subjects',
+    firestoreQuery: query(collection(db, 'subjects'), limit(50)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => d.data() as SubjectRecord)
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('subjects snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    onData,
+  });
 }
 
-export function subscribeSections(onData: (items: SectionRecord[]) => void) {
-  return onSnapshot(
-    collection(db, 'sections'),
-    (snap) => {
-      const rows = snap.docs
+export function subscribeSections(onData: (items: SectionRecord[]) => void, liveSync = false) {
+  return subscribeOrFetchCatalog<SectionRecord>({
+    cacheKey: 'sections',
+    firestoreQuery: query(collection(db, 'sections'), limit(50)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => d.data() as SectionRecord)
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('sections snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    onData,
+  });
 }
 
-export function subscribeChapters(onData: (items: ChapterRecord[]) => void) {
-  return onSnapshot(
-    collection(db, 'chapters'),
-    (snap) => {
-      const rows = snap.docs
+export function subscribeChapters(onData: (items: ChapterRecord[]) => void, liveSync = false) {
+  return subscribeOrFetchCatalog<ChapterRecord>({
+    cacheKey: 'chapters',
+    firestoreQuery: query(collection(db, 'chapters'), limit(250)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => d.data() as ChapterRecord)
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('chapters snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    onData,
+  });
 }
 
-export function subscribeMaterials(onData: (items: StudyMaterialRecord[]) => void) {
-  return onSnapshot(
-    collection(db, 'materials'),
-    (snap) => {
-      const rows = snap.docs
+export function subscribeMaterials(
+  onData: (items: StudyMaterialRecord[]) => void,
+  liveSync = false
+) {
+  return subscribeOrFetchCatalog<StudyMaterialRecord>({
+    cacheKey: 'materials',
+    firestoreQuery: query(collection(db, 'materials'), limit(250)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => {
           const data = d.data() as StudyMaterialRecord;
           return { ...data, createdAtIso: toIsoString(data.createdAt) };
         })
-        .sort((a, b) => (b.createdAtIso ?? '').localeCompare(a.createdAtIso ?? ''));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('materials snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (b.createdAtIso ?? '').localeCompare(a.createdAtIso ?? '')),
+    onData,
+  });
 }
 
-export function subscribeLectures(onData: (items: VideoLectureRecord[]) => void) {
-  return onSnapshot(
-    collection(db, 'lectures'),
-    (snap) => {
-      const rows = snap.docs
+export function subscribeLectures(onData: (items: VideoLectureRecord[]) => void, liveSync = false) {
+  return subscribeOrFetchCatalog<VideoLectureRecord>({
+    cacheKey: 'lectures',
+    firestoreQuery: query(collection(db, 'lectures'), limit(200)),
+    liveSync,
+    mapDocs: (docs) =>
+      docs
         .map((d) => {
           const data = d.data() as VideoLectureRecord;
           return { ...data, createdAtIso: toIsoString(data.createdAt) };
         })
-        .sort((a, b) => (a.lectureNumber ?? 0) - (b.lectureNumber ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('lectures snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.lectureNumber ?? 0) - (b.lectureNumber ?? 0)),
+    onData,
+  });
 }
 
 export function subscribeMockTests(isAdmin: boolean, onData: (items: MockTestRecord[]) => void) {
   const q = isAdmin
-    ? collection(db, 'mockTests')
-    : query(collection(db, 'mockTests'), where('status', '==', 'published'));
+    ? query(collection(db, 'mockTests'), limit(150))
+    : query(collection(db, 'mockTests'), where('status', '==', 'published'), limit(150));
 
-  return onSnapshot(
-    q,
-    (snap) => {
-      const rows = snap.docs
+  return subscribeOrFetchCatalog<MockTestRecord>({
+    cacheKey: isAdmin ? 'mockTests:admin' : 'mockTests:public',
+    firestoreQuery: q,
+    liveSync: isAdmin,
+    mapDocs: (docs) =>
+      docs
         .map((d) => {
           const data = d.data() as MockTestRecord;
           return { ...data, createdAtIso: toIsoString(data.createdAt) };
         })
-        .sort((a, b) => (b.createdAtIso ?? '').localeCompare(a.createdAtIso ?? ''));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('mockTests snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (b.createdAtIso ?? '').localeCompare(a.createdAtIso ?? '')),
+    onData,
+  });
 }
 
 export function subscribeQuestions(isAdmin: boolean, onData: (items: TestQuestionRecord[]) => void) {
   const q = isAdmin
-    ? collection(db, 'questions')
-    : query(collection(db, 'questions'), where('testStatus', '==', 'published'));
+    ? query(collection(db, 'questions'), limit(400))
+    : query(collection(db, 'questions'), where('testStatus', '==', 'published'), limit(400));
 
-  return onSnapshot(
-    q,
-    (snap) => {
-      const rows = snap.docs
+  return subscribeOrFetchCatalog<TestQuestionRecord>({
+    cacheKey: isAdmin ? 'questions:admin' : 'questions:public',
+    firestoreQuery: q,
+    liveSync: isAdmin,
+    mapDocs: (docs) =>
+      docs
         .map((d) => d.data() as TestQuestionRecord)
-        .sort((a, b) => (a.questionNumber ?? 0) - (b.questionNumber ?? 0));
-      onData(rows);
-    },
-    (err) => {
-      console.warn('questions snapshot error:', err.message);
-      onData([]);
-    }
-  );
+        .sort((a, b) => (a.questionNumber ?? 0) - (b.questionNumber ?? 0)),
+    onData,
+  });
 }
 
 export function subscribeUserAttempts(userId: string, onData: (items: TestAttemptRecord[]) => void) {
-  const q = query(collection(db, 'testAttempts'), where('userId', '==', userId));
+  if (isFirestoreQuotaExhausted()) {
+    onData([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'testAttempts'), where('userId', '==', userId), limit(100));
   return onSnapshot(
     q,
     (snap) => {
@@ -260,13 +354,40 @@ export function subscribeUserAttempts(userId: string, onData: (items: TestAttemp
         .sort((a, b) => a.submittedAtIso.localeCompare(b.submittedAtIso));
       onData(rows);
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'testAttempts')
+    (err) => {
+      if (recordFirestoreQuotaIfExhausted(err, 'testAttempts')) {
+        onData([]);
+        return;
+      }
+      handleFirestoreError(err, OperationType.LIST, 'testAttempts');
+    }
   );
 }
 
-export function subscribeIqSettings(onData: (cfg: IQConfig) => void) {
+export function subscribeIqSettings(onData: (cfg: IQConfig) => void, liveSync = false) {
+  if (isFirestoreQuotaExhausted()) {
+    onData(DEFAULT_IQ_CONFIG);
+    return () => {};
+  }
+  const docRef = doc(db, 'platformSettings', 'iqScoring');
+  if (!liveSync) {
+    let cancelled = false;
+    getDoc(docRef)
+      .then((snap) => {
+        if (cancelled) return;
+        onData(snap.exists() ? (snap.data() as IQConfig) : DEFAULT_IQ_CONFIG);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        recordFirestoreQuotaIfExhausted(err, 'iqScoring');
+        onData(DEFAULT_IQ_CONFIG);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }
   return onSnapshot(
-    doc(db, 'platformSettings', 'iqScoring'),
+    docRef,
     (snap) => {
       if (snap.exists()) {
         onData(snap.data() as IQConfig);
@@ -274,7 +395,10 @@ export function subscribeIqSettings(onData: (cfg: IQConfig) => void) {
         onData(DEFAULT_IQ_CONFIG);
       }
     },
-    () => onData(DEFAULT_IQ_CONFIG)
+    (err) => {
+      recordFirestoreQuotaIfExhausted(err, 'iqScoring');
+      onData(DEFAULT_IQ_CONFIG);
+    }
   );
 }
 

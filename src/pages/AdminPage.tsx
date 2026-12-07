@@ -969,13 +969,20 @@ export default function AdminPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <ReusableButton
+              variant="primary"
+              size="sm"
+              to="/admin/pdf-cropper"
+            >
+              AI PDF Question Cropper
+            </ReusableButton>
+            <ReusableButton
               variant="secondary"
               size="sm"
               disabled={syncingJee}
               onClick={() => void handleSyncJeeNotes()}
             >
               <Database className="w-4 h-4 text-[#2563EB]" />
-              {syncingJee ? 'Syncing 82 JEE Notes...' : 'Sync 82 JEE Concise Notes to Firestore'}
+              {syncingJee ? 'Syncing 96 JEE Chapters...' : 'Sync 96 JEE Chapters to Firestore'}
             </ReusableButton>
             {isUsingStarterCatalog && (
               <ReusableButton

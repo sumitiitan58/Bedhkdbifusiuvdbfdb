@@ -159,9 +159,9 @@ export default function ProfilePage() {
             <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
               {activeTab === 'settings' ? 'Profile Settings' : 'Student Profile'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm preps-text-secondary">
               {activeTab === 'settings'
-                ? 'Choose from 10 custom UI styles, switch Light/Dark/Sepia mode, language, eye-care, and sound preferences.'
+                ? 'Choose from 16 full-site UI styles, switch Light/Dark/Sepia mode, language, eye-care, and sound preferences.'
                 : 'Manage your student profile photo, active JEE/NEET/Board track, and 365-day study consistency.'}
             </p>
           </div>

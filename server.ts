@@ -1299,6 +1299,179 @@ async function createApp() {
         }
       }
 
+      // PDF Question Cropper & Chapter Extractor Vision/Metadata JSON Pipeline
+      if (body.mode === 'pdf-crop-extract') {
+        const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+        const mimeType = String(body.mimeType ?? 'image/webp').trim();
+        const sampleText = typeof body.sampleText === 'string' ? body.sampleText.slice(0, 8000).trim() : '';
+        const pageNumber = Number(body.pageNumber ?? 1) || 1;
+
+        if (!imageBase64 && !sampleText) {
+          res.status(400).json({
+            ok: false,
+            error: 'Provide a page image or sample text for PDF question extraction.',
+          });
+          return;
+        }
+        if (imageBase64.length > 950_000) {
+          res.status(400).json({
+            ok: false,
+            error: 'Page image exceeds 700KB limit. Use compressed WebP/JPEG.',
+          });
+          return;
+        }
+
+        const normalizeCropExtraction = (raw: Record<string, unknown>) => {
+          const rawQuestions = Array.isArray(raw.questions) ? raw.questions : [];
+          const questions = rawQuestions
+            .map((item, idx) => {
+              const q = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+              const rawBox = Array.isArray(q.bbox) ? q.bbox.map((n) => Number(n)) : [];
+              const validBox =
+                rawBox.length === 4 && rawBox.every((n) => Number.isFinite(n))
+                  ? ([
+                      Math.max(0, Math.min(1000, Math.round(rawBox[0]))),
+                      Math.max(0, Math.min(1000, Math.round(rawBox[1]))),
+                      Math.max(0, Math.min(1000, Math.round(rawBox[2]))),
+                      Math.max(0, Math.min(1000, Math.round(rawBox[3]))),
+                    ] as [number, number, number, number])
+                  : undefined;
+              const diffRaw = String(q.difficulty ?? 'MEDIUM').toUpperCase();
+              const difficulty =
+                diffRaw.includes('EASY') ? 'EASY' : diffRaw.includes('HARD') || diffRaw.includes('TOUGH') ? 'HARD' : 'MEDIUM';
+              return {
+                qId: String(q.qId || q.id || `Q${String(idx + 1).padStart(3, '0')}`).trim(),
+                topic: String(q.topic || 'General').trim(),
+                difficulty,
+                answer: String(q.answer ?? '').replace(/[()]/g, '').trim().toUpperCase(),
+                ...(validBox ? { bbox: validBox } : {}),
+              };
+            })
+            .filter((q) => Boolean(q.qId));
+
+          return {
+            chapterName: String(raw.chapterName || raw.chapter || '').trim(),
+            subject: String(raw.subject || '').trim(),
+            exam: String(raw.exam || 'JEE Main 2027').trim(),
+            questions,
+          };
+        };
+
+        const extractPrompt = [
+          `You are a precision Indian JEE/NEET question-bank PDF parser for Prepskm (page ${pageNumber}).`,
+          imageBase64
+            ? 'Inspect the full page image and detect EVERY rectangular question card (ignoring page header banners, watermarks, prepskm.in footers, and Page X of Y).'
+            : 'Inspect the provided sample questions text from a JEE/NEET question bank and infer the exact Chapter Name, Subject, and Exam.',
+          'Return ONLY strict JSON matching this exact schema:',
+          '{"chapterName":"string","subject":"Physics|Chemistry|Mathematics|Biology","exam":"string","questions":[{"qId":"Q001","topic":"string","difficulty":"EASY|MEDIUM|HARD","answer":"A|B|C|D|integer","bbox":[ymin,xmin,ymax,xmax]}]}',
+          'Coordinates in bbox must be integers in 0-1000 normalized page space [ymin, xmin, ymax, xmax].',
+          sampleText ? `Extracted page/sample text:\n${sampleText}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const geminiKey = process.env.GEMINI_API_KEY?.trim();
+        if (geminiKey) {
+          try {
+            const ai = getGeminiClient();
+            const parts: Array<{ inlineData: { mimeType: string; data: string } } | { text: string }> = [];
+            if (imageBase64) {
+              parts.push({ inlineData: { mimeType, data: imageBase64 } });
+            }
+            parts.push({ text: extractPrompt });
+
+            const visionResp = await ai.models.generateContent({
+              model: GEMINI_MODEL,
+              contents: { parts },
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    chapterName: { type: Type.STRING },
+                    subject: { type: Type.STRING },
+                    exam: { type: Type.STRING },
+                    questions: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          qId: { type: Type.STRING },
+                          topic: { type: Type.STRING },
+                          difficulty: { type: Type.STRING },
+                          answer: { type: Type.STRING },
+                          bbox: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+                        },
+                        required: ['qId', 'topic', 'difficulty', 'answer'],
+                      },
+                    },
+                  },
+                  required: ['chapterName', 'subject', 'exam', 'questions'],
+                },
+              },
+            });
+            const parsed = JSON.parse((visionResp.text ?? '{}').trim()) as Record<string, unknown>;
+            res.status(200).json({
+              ok: true,
+              provider: GEMINI_MODEL,
+              extraction: normalizeCropExtraction(parsed),
+            });
+            return;
+          } catch {
+            // Fall through to Groq Vision failover
+          }
+        }
+
+        const groqKey = process.env.GROQ_API_KEY?.trim();
+        if (groqKey) {
+          try {
+            const userContent = imageBase64
+              ? [
+                  { type: 'text', text: extractPrompt },
+                  { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+                ]
+              : extractPrompt;
+            const groqResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${groqKey}`,
+              },
+              body: JSON.stringify({
+                model: 'qwen/qwen3.8-27b',
+                reasoning_effort: 'low',
+                reasoning_format: 'hidden',
+                response_format: { type: 'json_object' },
+                messages: [{ role: 'user', content: userContent }],
+                max_tokens: 2048,
+              }),
+            });
+            if (groqResp.ok) {
+              const gJson = (await groqResp.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const content = gJson.choices?.[0]?.message?.content ?? '{}';
+              const parsed = JSON.parse(content) as Record<string, unknown>;
+              res.status(200).json({
+                ok: true,
+                provider: 'groq-vision',
+                extraction: normalizeCropExtraction(parsed),
+              });
+              return;
+            }
+          } catch {
+            // Fall through to error
+          }
+        }
+
+        res.status(503).json({
+          ok: false,
+          error:
+            'AI Vision fallback requires GEMINI_API_KEY or GROQ_API_KEY on the server. Vector/Text detection still works locally.',
+        });
+        return;
+      }
+
       // Vision Image-to-Solution OCR Pipeline
       if (body.mode === 'ocr-solve' || (typeof body.imageBase64 === 'string' && body.imageBase64.length > 100)) {
         const imageBase64 = String(body.imageBase64 ?? '').trim();
@@ -2285,10 +2458,64 @@ async function createApp() {
       server: {
         middlewareMode: true,
         hmr: disableHmr ? false : { server: httpServer },
+        ws: disableHmr ? false : { server: httpServer },
         watch: disableHmr ? null : undefined,
       },
       appType: 'custom',
     });
+
+    if (disableHmr) {
+      const noWsViteClientShim = `
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== '.' && url[0] !== '/') return url;
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return pathname + '?' + queryToInject + (search ? '&' + search.slice(1) : '') + (hash || '');
+}
+export class ErrorOverlay extends HTMLElement {
+  constructor() { super(); }
+}
+`.trim();
+
+      app.get('/@vite/client', (_req, res) => {
+        res.status(200).set({ 'Content-Type': 'application/javascript; charset=utf-8' }).end(noWsViteClientShim);
+      });
+    }
+
     app.use(vite.middlewares);
 
     // Dev SPA fallback with dynamic per-route SEO meta & semantic HTML injection

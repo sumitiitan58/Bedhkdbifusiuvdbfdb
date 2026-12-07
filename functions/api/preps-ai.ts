@@ -80,6 +80,129 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
+  if (body.mode === 'pdf-crop-extract') {
+    const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+    const mimeType = typeof body.mimeType === 'string' ? body.mimeType : 'image/webp';
+    const sampleText = typeof body.sampleText === 'string' ? body.sampleText.slice(0, 8000).trim() : '';
+    const pageNumber = Number(body.pageNumber ?? 1) || 1;
+
+    if (!imageBase64 && !sampleText) {
+      return Response.json(
+        { ok: false, error: 'Page image or sample text is required for PDF extraction.' },
+        { status: 400 }
+      );
+    }
+    if (imageBase64.length > 950_000) {
+      return Response.json(
+        { ok: false, error: 'Compressed page image (<700KB WebP/JPEG) is required.' },
+        { status: 400 }
+      );
+    }
+
+    const extractInstruction = [
+      `You are a precision Indian JEE/NEET question-bank PDF parser for Prepskm (page ${pageNumber}).`,
+      imageBase64
+        ? 'Inspect the full page image and detect EVERY rectangular question card (ignoring page headers, banners, and footers).'
+        : 'Inspect the provided sample questions text and infer the exact Chapter Name, Subject, and Exam.',
+      'Return ONLY strict JSON matching this exact schema:',
+      '{"chapterName":"string","subject":"Physics|Chemistry|Mathematics|Biology","exam":"string","questions":[{"qId":"Q001","topic":"string","difficulty":"EASY|MEDIUM|HARD","answer":"A|B|C|D|integer","bbox":[ymin,xmin,ymax,xmax]}]}',
+      'Coordinates in bbox must be integers in 0-1000 normalized page space [ymin, xmin, ymax, xmax].',
+      sampleText ? `Extracted page/sample text:\n${sampleText}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (env.GEMINI_API_KEY) {
+      const parts: Array<{ inline_data: { mime_type: string; data: string } } | { text: string }> = [];
+      if (imageBase64) parts.push({ inline_data: { mime_type: mimeType, data: imageBase64 } });
+      parts.push({ text: extractInstruction });
+
+      const geminiResp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  chapterName: { type: 'STRING' },
+                  subject: { type: 'STRING' },
+                  exam: { type: 'STRING' },
+                  questions: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        qId: { type: 'STRING' },
+                        topic: { type: 'STRING' },
+                        difficulty: { type: 'STRING' },
+                        answer: { type: 'STRING' },
+                        bbox: { type: 'ARRAY', items: { type: 'INTEGER' } },
+                      },
+                      required: ['qId', 'topic', 'difficulty', 'answer'],
+                    },
+                  },
+                },
+                required: ['chapterName', 'subject', 'exam', 'questions'],
+              },
+            },
+          }),
+        }
+      );
+      if (geminiResp.ok) {
+        const gData = (await geminiResp.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = gData.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+        try {
+          const parsed = JSON.parse(text) as Record<string, unknown>;
+          return Response.json({ ok: true, provider: 'gemini-2.5-flash', extraction: parsed });
+        } catch {
+          // failover to Groq
+        }
+      }
+    }
+
+    if (env.GROQ_API_KEY) {
+      const userContent = imageBase64
+        ? [
+            { type: 'text', text: extractInstruction },
+            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+          ]
+        : extractInstruction;
+      const groqResp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: 'qwen/qwen3.8-27b',
+          reasoning_effort: 'low',
+          reasoning_format: 'hidden',
+          response_format: { type: 'json_object' },
+          messages: [{ role: 'user', content: userContent }],
+        }),
+      });
+      if (groqResp.ok) {
+        const data = (await groqResp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const text = data.choices?.[0]?.message?.content ?? '{}';
+        try {
+          const parsed = JSON.parse(text) as Record<string, unknown>;
+          return Response.json({ ok: true, provider: 'groq-vision', extraction: parsed });
+        } catch {
+          // fall through
+        }
+      }
+    }
+
+    return Response.json({ ok: false, error: 'AI Vision keys not configured.' }, { status: 503 });
+  }
+
   const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType : 'image/webp';
   const examTrack = String(body.examTrack ?? 'JEE / NEET / Boards').slice(0, 80);

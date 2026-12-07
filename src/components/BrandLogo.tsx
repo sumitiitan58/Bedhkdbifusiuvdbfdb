@@ -76,7 +76,13 @@ export function BrandLogo({ variant = 'navbar', className = '' }: BrandLogoProps
   // Navbar primary variant — single authoritative alt="Prepskm"
   return (
     <span className={`inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 ${className}`}>
-      <span className="h-9 w-9 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center shrink-0">
+      <span
+        className="h-9 w-9 bg-white p-1 flex items-center justify-center shrink-0"
+        style={{
+          border: 'var(--border-width) solid var(--border-color)',
+          borderRadius: 'var(--radius-btn)',
+        }}
+      >
         {!imgFailed ? (
           <img
             src={BRAND_CONFIG.logoPath}
@@ -90,9 +96,9 @@ export function BrandLogo({ variant = 'navbar', className = '' }: BrandLogoProps
         )}
       </span>
       <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight leading-none">
-        <span className="text-[#0F172A] dark:text-white">{BRAND_CONFIG.wordmarkPrefix}</span>
-        <span className="text-[#F97316]">{BRAND_CONFIG.wordmarkAccent}</span>
-        <span className="text-[#0F172A] dark:text-white">{BRAND_CONFIG.wordmarkSuffix}</span>
+        <span className="preps-text-primary">{BRAND_CONFIG.wordmarkPrefix}</span>
+        <span style={{ color: 'var(--accent-primary)' }}>{BRAND_CONFIG.wordmarkAccent}</span>
+        <span className="preps-text-primary">{BRAND_CONFIG.wordmarkSuffix}</span>
       </span>
     </span>
   );

@@ -199,12 +199,13 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
     const collapsed = !isMobileDrawer && sidebarCollapsed;
 
     return (
-      <div className="flex flex-col h-full ui-shell-sidebar backdrop-blur-xl border-r transition-colors duration-200">
+      <div className="flex flex-col h-full ui-shell-sidebar transition-colors duration-200">
         {/* Header / Chevron Rail Toggle */}
         <div
-          className={`h-16 flex items-center border-b border-slate-200/80 dark:border-slate-400/15 shrink-0 ${
+          className={`h-16 flex items-center shrink-0 ${
             collapsed ? 'px-2 justify-center' : 'px-4 justify-between'
           }`}
+          style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
         >
           {isMobileDrawer ? (
             <>
@@ -225,7 +226,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   onCloseMobile();
                 }}
                 aria-label="Close navigation drawer"
-                className="p-2 rounded-xl text-slate-600 dark:text-[#94A3B8] hover:bg-slate-200/70 dark:hover:bg-[#162033]"
+                className="p-2 preps-btn-secondary"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -233,7 +234,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
           ) : (
             <>
               {!collapsed && (
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-[#94A3B8]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] preps-text-secondary">
                   {t('sidebar.deepTools', 'Deep Tools')}
                 </span>
               )}
@@ -245,12 +246,12 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                 }}
                 aria-label={collapsed ? 'Expand deep tools sidebar' : 'Collapse deep tools sidebar'}
                 title={collapsed ? 'Expand Deep Tools (236px)' : 'Collapse to Icon Rail (68px)'}
-                className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-300/80 dark:border-slate-400/20 bg-white/85 dark:bg-white/[0.05] text-slate-800 dark:text-white hover:border-[#2563EB]/60 dark:hover:border-[#00D4FF]/55 transition-colors shrink-0"
+                className="inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
               >
                 {collapsed ? (
-                  <ChevronRight className="w-4 h-4 text-[#2563EB] dark:text-[#00D4FF]" />
+                  <ChevronRight className="w-4 h-4 preps-text-accent" />
                 ) : (
-                  <ChevronLeft className="w-4 h-4 text-[#2563EB] dark:text-[#00D4FF]" />
+                  <ChevronLeft className="w-4 h-4 preps-text-accent" />
                 )}
               </button>
             </>
@@ -262,7 +263,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
           {/* Mobile Drawer shows the 5 Primary Spaces */}
           {isMobileDrawer && (
             <nav aria-label="Primary spaces" className="space-y-1">
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500 dark:text-[#94A3B8]">
+              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] preps-text-secondary">
                 Primary Spaces
               </p>
               {PUBLIC_NAV_ROUTES.map((item) => {
@@ -276,11 +277,10 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                       playNav();
                       onCloseMobile();
                     }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#2563EB] text-white dark:bg-[#06B6D4] dark:text-[#070B14]'
-                        : 'text-slate-800 dark:text-[#F8FAFC] hover:bg-slate-200/70 dark:hover:bg-[#162033]'
+                    className={`flex items-center gap-3 px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      active ? 'preps-btn-primary' : 'preps-text-primary hover:opacity-80'
                     }`}
+                    style={{ borderRadius: 'var(--radius-btn)' }}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -293,7 +293,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
           {/* Deep Tools Rail */}
           <nav aria-label="Deep study tools" className="space-y-1">
             {isMobileDrawer && (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500 dark:text-[#94A3B8]">
+              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] preps-text-secondary">
                 {t('sidebar.deepTools', 'Deep Tools')}
               </p>
             )}
@@ -318,19 +318,23 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   aria-current={isTabMatch ? 'page' : undefined}
                   className={`group relative flex items-center ${
                     collapsed ? 'justify-center h-11 w-11 mx-auto' : 'justify-between gap-2.5 px-3 py-2.5'
-                  } rounded-xl text-[13px] font-bold transition-all duration-150 ${
+                  } text-[13px] font-bold transition-all duration-150 ${
                     isTabMatch
-                      ? 'bg-[#2563EB]/12 text-[#1D4ED8] border border-[#2563EB]/30 dark:bg-white/[0.08] dark:text-[#00D4FF] dark:border-[#00D4FF]/40'
-                      : 'text-slate-700 hover:bg-slate-200/70 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white border border-transparent'
+                      ? 'preps-btn-secondary'
+                      : 'preps-text-secondary hover:preps-text-primary border border-transparent'
                   }`}
+                  style={{
+                    borderRadius: 'var(--radius-btn)',
+                    borderColor: isTabMatch ? 'var(--accent-primary)' : undefined,
+                    color: isTabMatch ? 'var(--accent-primary)' : undefined,
+                  }}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`w-[18px] h-[18px] shrink-0 ${
-                        isTabMatch
-                          ? 'text-[#2563EB] dark:text-[#00D4FF]'
-                          : 'text-slate-500 dark:text-slate-400 group-hover:text-[#FF7A00]'
-                      }`}
+                      className="w-[18px] h-[18px] shrink-0 transition-colors"
+                      style={{
+                        color: isTabMatch ? 'var(--accent-primary)' : undefined,
+                      }}
                     />
                     {!collapsed && <span className="truncate">{label}</span>}
                   </span>
@@ -345,7 +349,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   {collapsed && (
                     <span
                       role="tooltip"
-                      className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-[#162033] text-white text-xs font-semibold whitespace-nowrap border border-white/10 shadow-lg z-50"
+                      className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-full ml-3 px-2.5 py-1.5 preps-surface-card preps-text-primary text-xs font-semibold whitespace-nowrap z-50"
                     >
                       {label}
                     </span>
@@ -364,7 +368,8 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                 }}
                 className={`group flex items-center ${
                   collapsed ? 'justify-center h-11 w-11 mx-auto' : 'gap-2.5 px-3 py-2.5'
-                } rounded-xl text-[13px] font-semibold text-[#EA580C] dark:text-[#F97316] hover:bg-[#F97316]/10 transition-colors`}
+                } text-[13px] font-semibold preps-text-accent-primary hover:opacity-85 transition-opacity`}
+                style={{ borderRadius: 'var(--radius-btn)' }}
               >
                 <ShieldCheck className="w-[18px] h-[18px] shrink-0" />
                 {!collapsed && <span className="truncate">Admin Console</span>}
@@ -375,10 +380,13 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
 
         {/* Bottom Track Summary (Expanded Only) */}
         {!collapsed && (
-          <div className="p-3 border-t border-slate-200/80 dark:border-white/[0.08] shrink-0">
-            <div className="rounded-xl bg-white/85 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/[0.08] p-3 space-y-2">
+          <div
+            className="p-3 shrink-0"
+            style={{ borderTop: 'var(--border-width) solid var(--border-color)' }}
+          >
+            <div className="preps-surface-subcard p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500 dark:text-[#94A3B8]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] preps-text-secondary">
                   Active Track
                 </span>
                 <button
@@ -388,22 +396,23 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                     if (isMobileDrawer) onCloseMobile();
                     openOnboardingModal();
                   }}
-                  className="text-xs font-semibold text-[#2563EB] dark:text-[#22D3EE] hover:underline"
+                  className="text-xs font-semibold preps-text-accent hover:underline"
                 >
                   Change
                 </button>
               </div>
-              <p className="font-display text-sm font-bold text-slate-900 dark:text-[#F8FAFC] truncate">
+              <p className="font-display text-sm font-bold preps-text-primary truncate">
                 {trackConfig.primaryExamName}
               </p>
               {urlViewingCohort && (
                 <div
                   data-testid="sidebar-viewing-track"
-                  className="pt-2 border-t border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between gap-2 text-[11px]"
+                  className="pt-2 flex items-center justify-between gap-2 text-[11px]"
+                  style={{ borderTop: '1px solid var(--border-color)' }}
                 >
-                  <span className="text-[#1D4ED8] dark:text-[#22D3EE]/90 truncate">
+                  <span className="preps-text-accent truncate">
                     Viewing:{' '}
-                    <strong className="font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                    <strong className="font-semibold preps-text-primary">
                       {urlViewingCohort.shortLabel || urlViewingCohort.label}
                     </strong>
                   </span>
@@ -413,7 +422,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                       playClick();
                       void selectCohort(urlViewingCohort.id);
                     }}
-                    className="shrink-0 font-semibold text-[#2563EB] dark:text-[#22D3EE] hover:underline whitespace-nowrap"
+                    className="shrink-0 font-semibold preps-text-accent hover:underline whitespace-nowrap"
                   >
                     Set as Active
                   </button>

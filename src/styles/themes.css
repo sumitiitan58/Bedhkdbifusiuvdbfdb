@@ -1,0 +1,1367 @@
+/* ============================================================================
+   PREPSKM.IN — DYNAMIC 16-STYLE THEME ENGINE (CSS CUSTOM PROPERTIES)
+   Every component (Navbar, Sidebar, Hero, CTAs, Stat Cards, PrepsBot Scholar,
+   Modals, Footer, Inner Pages) adapts via `<html data-theme="<theme-id>">`.
+   ============================================================================ */
+
+/* Base fallback tokens (Default Prepskm Dark) */
+:root,
+html[data-theme="prepskm-dark"] {
+  /* Surfaces & Backgrounds */
+  --bg-page: #060A14;
+  --bg-pattern:
+    radial-gradient(circle at 14% 12%, rgba(37, 99, 235, 0.16), transparent 40%),
+    radial-gradient(circle at 86% 16%, rgba(0, 212, 255, 0.10), transparent 42%),
+    radial-gradient(circle at 52% 86%, rgba(255, 122, 0, 0.08), transparent 46%),
+    linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  --surface-card: rgba(13, 19, 36, 0.84);
+  --surface-elevated: #0E1830;
+  --surface-subtle: rgba(6, 10, 20, 0.76);
+  --surface-nav: rgba(6, 10, 20, 0.88);
+  --surface-sidebar: rgba(6, 10, 20, 0.95);
+  --surface-footer: rgba(6, 10, 20, 0.94);
+  --backdrop-blur: blur(16px);
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-accent: #00D4FF;
+  --text-on-accent: #060A14;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+
+  /* Borders & Geometry */
+  --border-width: 1px;
+  --border-color: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(0, 212, 255, 0.42);
+  --radius-card: 20px;
+  --radius-btn: 12px;
+  --radius-badge: 999px;
+  --radius-input: 12px;
+
+  /* Depth & Shadows */
+  --shadow-card: 0 18px 40px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card-hover: 0 22px 46px -22px rgba(0, 212, 255, 0.22);
+  --shadow-btn: 0 10px 28px -8px rgba(255, 122, 0, 0.45);
+  --shadow-btn-hover: 0 14px 32px -6px rgba(255, 122, 0, 0.58);
+
+  /* Accents */
+  --accent-primary: #FF7A00;
+  --accent-primary-hover: #F97316;
+  --accent-secondary: #00D4FF;
+  --accent-soft: rgba(0, 212, 255, 0.14);
+
+  /* PrepsBot Scholar Workspace Card */
+  --bot-card-bg: rgba(11, 17, 32, 0.88);
+  --bot-card-border: rgba(56, 189, 248, 0.22);
+  --bot-card-text: #F8FAFC;
+  --bot-card-muted: #94A3B8;
+  --bot-tile-bg: rgba(6, 10, 20, 0.85);
+  --bot-tile-border: rgba(148, 163, 184, 0.18);
+  --bot-tile-text: #F8FAFC;
+  --bot-tile-muted: #94A3B8;
+  --bot-bubble-bg: rgba(6, 10, 20, 0.92);
+  --bot-bubble-text: #F8FAFC;
+  --bot-bubble-border: rgba(0, 212, 255, 0.35);
+
+  /* Sync legacy --ui-* tokens for inner pages */
+  --ui-font-display: var(--font-display);
+  --ui-font-sans: var(--font-body);
+  --ui-canvas: var(--bg-page);
+  --ui-surface: var(--surface-card);
+  --ui-surface-elevated: var(--surface-elevated);
+  --ui-nav-bg: var(--surface-nav);
+  --ui-sidebar-bg: var(--surface-sidebar);
+  --ui-footer-bg: var(--surface-footer);
+  --ui-card-bg: var(--surface-card);
+  --ui-card-hover-bg: var(--surface-elevated);
+  --ui-border: var(--border-color);
+  --ui-border-strong: var(--border-strong);
+  --ui-text: var(--text-primary);
+  --ui-text-muted: var(--text-secondary);
+  --ui-accent: var(--accent-secondary);
+  --ui-accent-soft: var(--accent-soft);
+  --ui-accent-2: var(--accent-primary);
+  --ui-card-radius: var(--radius-card);
+  --ui-canvas-pattern: var(--bg-pattern);
+  --ui-canvas-size: var(--bg-pattern-size);
+}
+
+/* ----------------------------------------------------------------------------
+   2. NEO-BRUTALISM (Warm Cream, 3px Black Borders, Hard Offset Shadows)
+   ---------------------------------------------------------------------------- */
+html[data-theme="neo-brutalism"] {
+  --bg-page: #FFFDF5;
+  --bg-pattern: radial-gradient(rgba(11, 11, 11, 0.16) 1.25px, transparent 1.25px);
+  --bg-pattern-size: 20px 20px;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FFF6D6;
+  --surface-subtle: #FFF9E6;
+  --surface-nav: #FFFDF5;
+  --surface-sidebar: #FFF8E1;
+  --surface-footer: #FFF8E1;
+  --backdrop-blur: none;
+
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #0B0B0B;
+  --text-secondary: #374151;
+  --text-accent: #1E5BFF;
+  --text-on-accent: #0B0B0B;
+  --heading-transform: none;
+  --heading-tracking: -0.03em;
+
+  --border-width: 3px;
+  --border-color: #0B0B0B;
+  --border-strong: #0B0B0B;
+  --radius-card: 10px;
+  --radius-btn: 8px;
+  --radius-badge: 6px;
+  --radius-input: 8px;
+
+  --shadow-card: 5px 5px 0px #0B0B0B;
+  --shadow-card-hover: 7px 7px 0px #0B0B0B;
+  --shadow-btn: 4px 4px 0px #0B0B0B;
+  --shadow-btn-hover: 2px 2px 0px #0B0B0B;
+
+  --accent-primary: #FF6B00;
+  --accent-primary-hover: #FF8524;
+  --accent-secondary: #1E5BFF;
+  --accent-soft: #FFE8CC;
+
+  /* Cobalt Blue PrepsBot Workspace Card matching lookbook p.2 */
+  --bot-card-bg: #1E5BFF;
+  --bot-card-border: #0B0B0B;
+  --bot-card-text: #FFFFFF;
+  --bot-card-muted: #DBEAFE;
+  --bot-tile-bg: #FFFDF5;
+  --bot-tile-border: #0B0B0B;
+  --bot-tile-text: #0B0B0B;
+  --bot-tile-muted: #3F3F46;
+  --bot-bubble-bg: #FFD426;
+  --bot-bubble-text: #0B0B0B;
+  --bot-bubble-border: #0B0B0B;
+  --bot-xp-color: #FFD426;
+}
+
+/* ----------------------------------------------------------------------------
+   3. MINIMALIST LIGHT (Alabaster White, Soft Diffused Shadows, Apple-Clean)
+   ---------------------------------------------------------------------------- */
+html[data-theme="minimalist-light"] {
+  --bg-page: #FAFAFC;
+  --bg-pattern:
+    radial-gradient(circle at 18% 8%, rgba(37, 99, 235, 0.05), transparent 42%),
+    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 44px 44px, 44px 44px;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #F8FAFC;
+  --surface-subtle: #F3F4F6;
+  --surface-nav: rgba(255, 255, 255, 0.86);
+  --surface-sidebar: rgba(250, 250, 252, 0.96);
+  --surface-footer: #F4F5F8;
+  --backdrop-blur: blur(20px);
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-accent: #2563EB;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: -0.025em;
+
+  --border-width: 1px;
+  --border-color: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(37, 99, 235, 0.35);
+  --radius-card: 22px;
+  --radius-btn: 14px;
+  --radius-badge: 999px;
+  --radius-input: 12px;
+
+  --shadow-card: 0 12px 32px -16px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --shadow-card-hover: 0 20px 42px -18px rgba(15, 23, 42, 0.18);
+  --shadow-btn: 0 8px 20px -6px rgba(255, 122, 26, 0.42);
+  --shadow-btn-hover: 0 12px 26px -6px rgba(255, 122, 26, 0.52);
+
+  --accent-primary: #FF7A1A;
+  --accent-primary-hover: #EA6A0E;
+  --accent-secondary: #2563EB;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+
+  --bot-card-bg: #FFFFFF;
+  --bot-card-border: rgba(15, 23, 42, 0.09);
+  --bot-card-text: #111827;
+  --bot-card-muted: #4B5563;
+  --bot-tile-bg: #F8FAFC;
+  --bot-tile-border: rgba(15, 23, 42, 0.08);
+  --bot-tile-text: #111827;
+  --bot-tile-muted: #4B5563;
+  --bot-bubble-bg: #F3F4F6;
+  --bot-bubble-text: #111827;
+  --bot-bubble-border: rgba(15, 23, 42, 0.09);
+}
+
+/* ----------------------------------------------------------------------------
+   4. 3D SPATIAL GLASSMORPHISM (Indigo-Amber Aurora, Frosted Translucent Glass)
+   ---------------------------------------------------------------------------- */
+html[data-theme="spatial-glass"] {
+  --bg-page: #0D0F24;
+  --bg-pattern:
+    radial-gradient(circle at 12% 14%, rgba(99, 102, 241, 0.42), transparent 44%),
+    radial-gradient(circle at 86% 18%, rgba(251, 146, 60, 0.28), transparent 44%),
+    radial-gradient(circle at 60% 84%, rgba(168, 85, 247, 0.30), transparent 48%),
+    radial-gradient(circle at 22% 78%, rgba(56, 189, 248, 0.22), transparent 42%);
+  --bg-pattern-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  --surface-card: rgba(255, 255, 255, 0.08);
+  --surface-elevated: rgba(255, 255, 255, 0.13);
+  --surface-subtle: rgba(15, 18, 46, 0.52);
+  --surface-nav: rgba(15, 17, 42, 0.56);
+  --surface-sidebar: rgba(14, 16, 39, 0.68);
+  --surface-footer: rgba(13, 15, 36, 0.72);
+  --backdrop-blur: blur(24px) saturate(160%);
+
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #F8FAFC;
+  --text-secondary: #C7D2FE;
+  --text-accent: #FDBA74;
+  --text-on-accent: #130B24;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+
+  --border-width: 1px;
+  --border-color: rgba(255, 255, 255, 0.20);
+  --border-strong: rgba(255, 255, 255, 0.38);
+  --radius-card: 24px;
+  --radius-btn: 999px;
+  --radius-badge: 999px;
+  --radius-input: 16px;
+
+  --shadow-card: 0 22px 48px -18px rgba(4, 6, 22, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --shadow-card-hover: 0 26px 56px -16px rgba(129, 140, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-btn: 0 12px 30px -6px rgba(255, 138, 61, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --shadow-btn-hover: 0 16px 36px -6px rgba(255, 138, 61, 0.68);
+
+  --accent-primary: #FF8A3D;
+  --accent-primary-hover: #FB923C;
+  --accent-secondary: #A78BFA;
+  --accent-soft: rgba(167, 139, 250, 0.18);
+
+  --bot-card-bg: rgba(255, 255, 255, 0.10);
+  --bot-card-border: rgba(255, 255, 255, 0.24);
+  --bot-card-text: #F8FAFC;
+  --bot-card-muted: #E0E7FF;
+  --bot-tile-bg: rgba(15, 18, 48, 0.55);
+  --bot-tile-border: rgba(255, 255, 255, 0.18);
+  --bot-tile-text: #F8FAFC;
+  --bot-tile-muted: #C7D2FE;
+  --bot-bubble-bg: rgba(15, 18, 48, 0.72);
+  --bot-bubble-text: #F8FAFC;
+  --bot-bubble-border: rgba(255, 255, 255, 0.24);
+}
+
+/* ----------------------------------------------------------------------------
+   5. BENTO DARK SAAS (Matte Zinc #09090B, 1px Hairline Borders, Spotlight)
+   ---------------------------------------------------------------------------- */
+html[data-theme="bento-dark-saas"] {
+  --bg-page: #09090B;
+  --bg-pattern:
+    radial-gradient(ellipse 68% 45% at 50% -10%, rgba(249, 115, 22, 0.13), transparent 70%),
+    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.04), transparent 45%);
+  --bg-pattern-size: 100% 100%, 100% 100%;
+  --surface-card: #111114;
+  --surface-elevated: #18181B;
+  --surface-subtle: #0C0C0E;
+  --surface-nav: rgba(9, 9, 11, 0.88);
+  --surface-sidebar: #0B0B0D;
+  --surface-footer: #0B0B0D;
+  --backdrop-blur: blur(16px);
+
+  --font-display: "DM Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1AA;
+  --text-accent: #FB923C;
+  --text-on-accent: #09090B;
+  --heading-transform: none;
+  --heading-tracking: -0.03em;
+
+  --border-width: 1px;
+  --border-color: #27272A;
+  --border-strong: #52525B;
+  --radius-card: 16px;
+  --radius-btn: 10px;
+  --radius-badge: 8px;
+  --radius-input: 10px;
+
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 14px 36px -22px rgba(0, 0, 0, 0.95);
+  --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 18px 42px -20px rgba(249, 115, 22, 0.18);
+  --shadow-btn: 0 8px 24px -8px rgba(249, 115, 22, 0.42);
+  --shadow-btn-hover: 0 12px 28px -8px rgba(249, 115, 22, 0.56);
+
+  --accent-primary: #F97316;
+  --accent-primary-hover: #FB923C;
+  --accent-secondary: #E4E4E7;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+
+  --bot-card-bg: #111114;
+  --bot-card-border: #27272A;
+  --bot-card-text: #FAFAFA;
+  --bot-card-muted: #A1A1AA;
+  --bot-tile-bg: #0C0C0E;
+  --bot-tile-border: #27272A;
+  --bot-tile-text: #FAFAFA;
+  --bot-tile-muted: #A1A1AA;
+  --bot-bubble-bg: #18181B;
+  --bot-bubble-text: #FAFAFA;
+  --bot-bubble-border: #3F3F46;
+}
+
+/* ----------------------------------------------------------------------------
+   6. CYBERPUNK NEON HUD (Pitch Black Void, Cyan/Magenta Grid, Chamfered Glow)
+   ---------------------------------------------------------------------------- */
+html[data-theme="cyberpunk-hud"] {
+  --bg-page: #050811;
+  --bg-pattern:
+    radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.14), transparent 42%),
+    radial-gradient(circle at 86% 22%, rgba(255, 46, 151, 0.14), transparent 44%),
+    linear-gradient(rgba(0, 240, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.08) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+  --surface-card: rgba(8, 13, 30, 0.92);
+  --surface-elevated: rgba(14, 21, 48, 0.95);
+  --surface-subtle: rgba(5, 8, 18, 0.92);
+  --surface-nav: rgba(5, 8, 17, 0.92);
+  --surface-sidebar: rgba(6, 10, 22, 0.96);
+  --surface-footer: rgba(5, 8, 17, 0.96);
+  --backdrop-blur: blur(12px);
+
+  --font-display: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #ECFEFF;
+  --text-secondary: #93C5FD;
+  --text-accent: #00F0FF;
+  --text-on-accent: #050811;
+  --heading-transform: uppercase;
+  --heading-tracking: 0.02em;
+
+  --border-width: 1.5px;
+  --border-color: rgba(0, 240, 255, 0.42);
+  --border-strong: #FF2E97;
+  --radius-card: 4px;
+  --radius-btn: 3px;
+  --radius-badge: 2px;
+  --radius-input: 3px;
+
+  --shadow-card: 0 0 22px -6px rgba(0, 240, 255, 0.28), inset 0 0 18px -10px rgba(255, 46, 151, 0.25);
+  --shadow-card-hover: 0 0 30px -4px rgba(0, 240, 255, 0.48), 0 0 18px -6px rgba(255, 46, 151, 0.45);
+  --shadow-btn: 0 0 20px rgba(0, 240, 255, 0.48);
+  --shadow-btn-hover: 0 0 28px rgba(255, 46, 151, 0.62);
+
+  --accent-primary: #00F0FF;
+  --accent-primary-hover: #38F6FF;
+  --accent-secondary: #FF2E97;
+  --accent-soft: rgba(0, 240, 255, 0.14);
+
+  --bot-card-bg: rgba(9, 14, 34, 0.95);
+  --bot-card-border: rgba(255, 46, 151, 0.62);
+  --bot-card-text: #ECFEFF;
+  --bot-card-muted: #93C5FD;
+  --bot-tile-bg: rgba(5, 9, 22, 0.92);
+  --bot-tile-border: rgba(0, 240, 255, 0.36);
+  --bot-tile-text: #ECFEFF;
+  --bot-tile-muted: #7DD3FC;
+  --bot-bubble-bg: rgba(11, 17, 40, 0.96);
+  --bot-bubble-text: #ECFEFF;
+  --bot-bubble-border: #00F0FF;
+}
+
+/* ----------------------------------------------------------------------------
+   7. DEVELOPER CLI TERMINAL (Charcoal IDE #0D1117, Monospace Throughout)
+   ---------------------------------------------------------------------------- */
+html[data-theme="developer-cli"] {
+  --bg-page: #0D1117;
+  --bg-pattern:
+    linear-gradient(rgba(63, 185, 80, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63, 185, 80, 0.05) 1px, transparent 1px);
+  --bg-pattern-size: 28px 28px, 28px 28px;
+  --surface-card: #161B22;
+  --surface-elevated: #1C2128;
+  --surface-subtle: #0B0F14;
+  --surface-nav: rgba(13, 17, 23, 0.95);
+  --surface-sidebar: #0B0F14;
+  --surface-footer: #0B0F14;
+  --backdrop-blur: none;
+
+  --font-display: "JetBrains Mono", ui-monospace, monospace;
+  --font-body: "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --text-primary: #E6EDF3;
+  --text-secondary: #8B949E;
+  --text-accent: #3FB950;
+  --text-on-accent: #0D1117;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+
+  --border-width: 1px;
+  --border-color: #30363D;
+  --border-strong: #3FB950;
+  --radius-card: 8px;
+  --radius-btn: 6px;
+  --radius-badge: 4px;
+  --radius-input: 6px;
+
+  --shadow-card: 0 10px 26px -16px rgba(0, 0, 0, 0.85);
+  --shadow-card-hover: 0 0 0 1px #3FB950, 0 12px 30px -16px rgba(63, 185, 80, 0.25);
+  --shadow-btn: 0 0 0 1px rgba(63, 185, 80, 0.5);
+  --shadow-btn-hover: 0 0 18px -2px rgba(63, 185, 80, 0.45);
+
+  --accent-primary: #3FB950;
+  --accent-primary-hover: #56D364;
+  --accent-secondary: #F0A830;
+  --accent-soft: rgba(63, 185, 80, 0.14);
+
+  --bot-card-bg: #12171E;
+  --bot-card-border: #30363D;
+  --bot-card-text: #E6EDF3;
+  --bot-card-muted: #8B949E;
+  --bot-tile-bg: #0D1117;
+  --bot-tile-border: #30363D;
+  --bot-tile-text: #E6EDF3;
+  --bot-tile-muted: #8B949E;
+  --bot-bubble-bg: #0D1117;
+  --bot-bubble-text: #3FB950;
+  --bot-bubble-border: #3FB950;
+}
+
+/* ----------------------------------------------------------------------------
+   8. RETRO 16-BIT PIXEL RPG (Midnight Pixel Grid, Stepped Borders, Arcade XP)
+   ---------------------------------------------------------------------------- */
+html[data-theme="retro-pixel-rpg"] {
+  --bg-page: #0E152B;
+  --bg-pattern:
+    linear-gradient(rgba(96, 165, 250, 0.09) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(96, 165, 250, 0.09) 2px, transparent 2px);
+  --bg-pattern-size: 24px 24px, 24px 24px;
+  --surface-card: #172245;
+  --surface-elevated: #1E2D5C;
+  --surface-subtle: #0C1226;
+  --surface-nav: #111A36;
+  --surface-sidebar: #101833;
+  --surface-footer: #0B1124;
+  --backdrop-blur: none;
+
+  --font-display: "Silkscreen", "JetBrains Mono", monospace;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "Silkscreen", "JetBrains Mono", monospace;
+  --text-primary: #FFFBEB;
+  --text-secondary: #BFDBFE;
+  --text-accent: #FACC15;
+  --text-on-accent: #0E152B;
+  --heading-transform: none;
+  --heading-tracking: 0em;
+
+  --border-width: 3px;
+  --border-color: #60A5FA;
+  --border-strong: #FACC15;
+  --radius-card: 0px;
+  --radius-btn: 0px;
+  --radius-badge: 0px;
+  --radius-input: 0px;
+
+  --shadow-card: 4px 4px 0px #060916, inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+  --shadow-card-hover: 6px 6px 0px #060916, inset 0 0 0 2px #FACC15;
+  --shadow-btn: 4px 4px 0px #060916;
+  --shadow-btn-hover: 2px 2px 0px #060916;
+
+  --accent-primary: #FF8C1A;
+  --accent-primary-hover: #FFA23A;
+  --accent-secondary: #FACC15;
+  --accent-soft: rgba(250, 204, 21, 0.16);
+
+  --bot-card-bg: #1A2752;
+  --bot-card-border: #FACC15;
+  --bot-card-text: #FFFBEB;
+  --bot-card-muted: #BFDBFE;
+  --bot-tile-bg: #0E1630;
+  --bot-tile-border: #60A5FA;
+  --bot-tile-text: #FFFBEB;
+  --bot-tile-muted: #93C5FD;
+  --bot-bubble-bg: #0B1126;
+  --bot-bubble-text: #FACC15;
+  --bot-bubble-border: #FACC15;
+}
+
+/* ----------------------------------------------------------------------------
+   9. ACADEMIC NOTEBOOK (Cream Ruled Paper, Red Margin, Fountain-Pen Ink)
+   ---------------------------------------------------------------------------- */
+html[data-theme="academic-notebook"] {
+  --bg-page: #FDF9EC;
+  --bg-pattern:
+    linear-gradient(90deg, transparent 54px, rgba(225, 29, 72, 0.18) 54px, rgba(225, 29, 72, 0.18) 56px, transparent 56px),
+    linear-gradient(to bottom, transparent 31px, rgba(30, 58, 138, 0.11) 31px, rgba(30, 58, 138, 0.11) 32px);
+  --bg-pattern-size: 100% 100%, 100% 32px;
+  --surface-card: #FFFDF6;
+  --surface-elevated: #FEF8E4;
+  --surface-subtle: #F7EED6;
+  --surface-nav: rgba(253, 249, 236, 0.95);
+  --surface-sidebar: #F8F1DD;
+  --surface-footer: #F6EED6;
+  --backdrop-blur: none;
+
+  --font-display: "Kalam", "Caveat", cursive, sans-serif;
+  --font-body: "Patrick Hand", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #172554;
+  --text-secondary: #334155;
+  --text-accent: #C2410C;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: -0.01em;
+
+  --border-width: 1.5px;
+  --border-color: #C7B893;
+  --border-strong: #172554;
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-badge: 8px;
+  --radius-input: 10px;
+
+  --shadow-card: 3px 4px 0px rgba(23, 37, 84, 0.14);
+  --shadow-card-hover: 5px 6px 0px rgba(23, 37, 84, 0.22);
+  --shadow-btn: 3px 3px 0px #172554;
+  --shadow-btn-hover: 1px 1px 0px #172554;
+
+  --accent-primary: #EA580C;
+  --accent-primary-hover: #C2410C;
+  --accent-secondary: #1D4ED8;
+  --accent-soft: #FEF08A;
+
+  --bot-card-bg: #FFFDF4;
+  --bot-card-border: #172554;
+  --bot-card-text: #172554;
+  --bot-card-muted: #475569;
+  --bot-tile-bg: #FEF9E7;
+  --bot-tile-border: #C7B893;
+  --bot-tile-text: #172554;
+  --bot-tile-muted: #475569;
+  --bot-bubble-bg: #FEF08A;
+  --bot-bubble-text: #172554;
+  --bot-bubble-border: #172554;
+}
+
+/* ----------------------------------------------------------------------------
+   10. SWISS EDITORIAL GRID (Off-White Canvas, 0px Architectural Frames)
+   ---------------------------------------------------------------------------- */
+html[data-theme="swiss-editorial"] {
+  --bg-page: #F5F4F0;
+  --bg-pattern:
+    linear-gradient(90deg, rgba(24, 24, 27, 0.065) 1px, transparent 1px);
+  --bg-pattern-size: 160px 100%;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FAF9F6;
+  --surface-subtle: #ECEAE3;
+  --surface-nav: #F5F4F0;
+  --surface-sidebar: #EFECE5;
+  --surface-footer: #EFECE5;
+  --backdrop-blur: none;
+
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #111111;
+  --text-secondary: #4B4B52;
+  --text-accent: #EA431F;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: -0.035em;
+
+  --border-width: 1.5px;
+  --border-color: #18181B;
+  --border-strong: #EA431F;
+  --radius-card: 0px;
+  --radius-btn: 0px;
+  --radius-badge: 0px;
+  --radius-input: 0px;
+
+  --shadow-card: none;
+  --shadow-card-hover: 0 0 0 1px #18181B;
+  --shadow-btn: none;
+  --shadow-btn-hover: 3px 3px 0px #18181B;
+
+  --accent-primary: #EA431F;
+  --accent-primary-hover: #D23614;
+  --accent-secondary: #18181B;
+  --accent-soft: rgba(234, 67, 31, 0.10);
+
+  --bot-card-bg: #FFFFFF;
+  --bot-card-border: #18181B;
+  --bot-card-text: #111111;
+  --bot-card-muted: #52525B;
+  --bot-tile-bg: #F5F4F0;
+  --bot-tile-border: #18181B;
+  --bot-tile-text: #111111;
+  --bot-tile-muted: #52525B;
+  --bot-bubble-bg: #18181B;
+  --bot-bubble-text: #FFFFFF;
+  --bot-bubble-border: #18181B;
+}
+
+/* ----------------------------------------------------------------------------
+   11. BAUHAUS MODERNISM (Primary Red, Cobalt Blue & Yellow Geometric Blocks)
+   ---------------------------------------------------------------------------- */
+html[data-theme="bauhaus-modernism"] {
+  --bg-page: #F6F3EA;
+  --bg-pattern:
+    radial-gradient(circle at 8% 12%, rgba(250, 204, 21, 0.20), transparent 28%),
+    radial-gradient(circle at 92% 88%, rgba(28, 78, 216, 0.10), transparent 34%),
+    linear-gradient(rgba(20, 20, 20, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 20, 20, 0.05) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FFFBEB;
+  --surface-subtle: #EFEAD9;
+  --surface-nav: #F6F3EA;
+  --surface-sidebar: #EFEAD9;
+  --surface-footer: #EFEAD9;
+  --backdrop-blur: none;
+
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #121212;
+  --text-secondary: #3F3B36;
+  --text-accent: #1C4ED8;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: -0.025em;
+
+  --border-width: 2px;
+  --border-color: #141414;
+  --border-strong: #1C4ED8;
+  --radius-card: 4px;
+  --radius-btn: 4px;
+  --radius-badge: 2px;
+  --radius-input: 4px;
+
+  --shadow-card: 5px 5px 0px #FACC15;
+  --shadow-card-hover: 6px 6px 0px #1C4ED8;
+  --shadow-btn: 4px 4px 0px #141414;
+  --shadow-btn-hover: 2px 2px 0px #141414;
+
+  --accent-primary: #E12D2B;
+  --accent-primary-hover: #C81E1D;
+  --accent-secondary: #1C4ED8;
+  --accent-soft: #FEF08A;
+
+  --bot-card-bg: #FFFFFF;
+  --bot-card-border: #141414;
+  --bot-card-text: #121212;
+  --bot-card-muted: #44403C;
+  --bot-tile-bg: #F6F3EA;
+  --bot-tile-border: #141414;
+  --bot-tile-text: #121212;
+  --bot-tile-muted: #44403C;
+  --bot-bubble-bg: #FACC15;
+  --bot-bubble-text: #121212;
+  --bot-bubble-border: #141414;
+}
+
+/* ----------------------------------------------------------------------------
+   12. JAPANESE ZEN WABI-SABI (Warm Washi Paper, Matcha Sage, Serene Serif)
+   ---------------------------------------------------------------------------- */
+html[data-theme="japanese-zen"] {
+  --bg-page: #F5F2EA;
+  --bg-pattern:
+    radial-gradient(circle at 20% 15%, rgba(111, 134, 99, 0.08), transparent 46%),
+    radial-gradient(circle at 80% 80%, rgba(154, 107, 66, 0.07), transparent 46%),
+    radial-gradient(rgba(37, 35, 30, 0.05) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 100% 100%, 24px 24px;
+  --surface-card: #FBF9F4;
+  --surface-elevated: #F1ECE1;
+  --surface-subtle: #EDE7DA;
+  --surface-nav: rgba(245, 242, 234, 0.94);
+  --surface-sidebar: #EFEAE0;
+  --surface-footer: #EDE8DD;
+  --backdrop-blur: blur(12px);
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #25231E;
+  --text-secondary: #5E594E;
+  --text-accent: #4B6341;
+  --text-on-accent: #FBF9F4;
+  --heading-transform: none;
+  --heading-tracking: -0.01em;
+
+  --border-width: 1px;
+  --border-color: #D5CEC0;
+  --border-strong: #6F8663;
+  --radius-card: 12px;
+  --radius-btn: 10px;
+  --radius-badge: 999px;
+  --radius-input: 10px;
+
+  --shadow-card: 0 10px 26px -18px rgba(37, 35, 30, 0.16);
+  --shadow-card-hover: 0 14px 32px -16px rgba(85, 107, 74, 0.22);
+  --shadow-btn: 0 6px 18px -8px rgba(85, 107, 74, 0.42);
+  --shadow-btn-hover: 0 10px 22px -6px rgba(85, 107, 74, 0.52);
+
+  --accent-primary: #556B4A;
+  --accent-primary-hover: #44583B;
+  --accent-secondary: #9A6B42;
+  --accent-soft: rgba(85, 107, 74, 0.12);
+
+  --bot-card-bg: #FBF9F4;
+  --bot-card-border: #D5CEC0;
+  --bot-card-text: #25231E;
+  --bot-card-muted: #5E594E;
+  --bot-tile-bg: #F3EFE5;
+  --bot-tile-border: #D8D1C3;
+  --bot-tile-text: #25231E;
+  --bot-tile-muted: #5E594E;
+  --bot-bubble-bg: #EFEAE0;
+  --bot-bubble-text: #25231E;
+  --bot-bubble-border: #C4BBA8;
+}
+
+/* ----------------------------------------------------------------------------
+   13. LUXURY DARK EMERALD & GOLD (Matte Deep Forest, Champagne Gold, Serif)
+   ---------------------------------------------------------------------------- */
+html[data-theme="luxury-emerald-gold"] {
+  --bg-page: #071512;
+  --bg-pattern:
+    radial-gradient(circle at 18% 12%, rgba(212, 175, 90, 0.11), transparent 44%),
+    radial-gradient(circle at 82% 84%, rgba(16, 185, 129, 0.12), transparent 48%);
+  --bg-pattern-size: 100% 100%, 100% 100%;
+  --surface-card: #0C201B;
+  --surface-elevated: #112B25;
+  --surface-subtle: #081814;
+  --surface-nav: rgba(7, 21, 18, 0.92);
+  --surface-sidebar: #081915;
+  --surface-footer: #061310;
+  --backdrop-blur: blur(16px);
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #F7F3E8;
+  --text-secondary: #A9BCB4;
+  --text-accent: #E2C275;
+  --text-on-accent: #071512;
+  --heading-transform: none;
+  --heading-tracking: 0em;
+
+  --border-width: 1px;
+  --border-color: rgba(212, 175, 90, 0.28);
+  --border-strong: rgba(212, 175, 90, 0.65);
+  --radius-card: 16px;
+  --radius-btn: 10px;
+  --radius-badge: 999px;
+  --radius-input: 10px;
+
+  --shadow-card: 0 20px 44px -22px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(212, 175, 90, 0.16);
+  --shadow-card-hover: 0 24px 48px -20px rgba(212, 175, 90, 0.18), inset 0 1px 0 rgba(212, 175, 90, 0.30);
+  --shadow-btn: 0 10px 26px -8px rgba(212, 175, 90, 0.42);
+  --shadow-btn-hover: 0 14px 32px -6px rgba(212, 175, 90, 0.56);
+
+  --accent-primary: #D4AF5A;
+  --accent-primary-hover: #E3C272;
+  --accent-secondary: #34D399;
+  --accent-soft: rgba(212, 175, 90, 0.14);
+
+  --bot-card-bg: #0D231E;
+  --bot-card-border: rgba(212, 175, 90, 0.36);
+  --bot-card-text: #F7F3E8;
+  --bot-card-muted: #A9BCB4;
+  --bot-tile-bg: #081814;
+  --bot-tile-border: rgba(212, 175, 90, 0.24);
+  --bot-tile-text: #F7F3E8;
+  --bot-tile-muted: #A9BCB4;
+  --bot-bubble-bg: #071512;
+  --bot-bubble-text: #F7F3E8;
+  --bot-bubble-border: rgba(212, 175, 90, 0.45);
+}
+
+/* ----------------------------------------------------------------------------
+   14. CLAYMORPHISM SOFT PASTEL (Lavender Sky, Puffy Matte 3D Cards, Coral CTA)
+   ---------------------------------------------------------------------------- */
+html[data-theme="claymorphism-pastel"] {
+  --bg-page: #EEF1FF;
+  --bg-pattern:
+    radial-gradient(circle at 14% 12%, rgba(196, 181, 253, 0.45), transparent 46%),
+    radial-gradient(circle at 86% 20%, rgba(186, 230, 253, 0.45), transparent 46%),
+    radial-gradient(circle at 52% 90%, rgba(254, 215, 170, 0.35), transparent 48%);
+  --bg-pattern-size: 100% 100%, 100% 100%, 100% 100%;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #F8F9FF;
+  --surface-subtle: #E8ECFF;
+  --surface-nav: rgba(244, 246, 255, 0.90);
+  --surface-sidebar: rgba(238, 241, 255, 0.96);
+  --surface-footer: #E6EAFF;
+  --backdrop-blur: blur(18px);
+
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #1E1B4B;
+  --text-secondary: #4C4A78;
+  --text-accent: #4F46E5;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+
+  --border-width: 2px;
+  --border-color: rgba(255, 255, 255, 0.95);
+  --border-strong: rgba(99, 102, 241, 0.35);
+  --radius-card: 28px;
+  --radius-btn: 999px;
+  --radius-badge: 999px;
+  --radius-input: 18px;
+
+  --shadow-card:
+    0 16px 32px -12px rgba(79, 70, 229, 0.18),
+    0 6px 14px -6px rgba(79, 70, 229, 0.10),
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -4px 10px rgba(99, 102, 241, 0.08);
+  --shadow-card-hover:
+    0 22px 38px -12px rgba(79, 70, 229, 0.25),
+    inset 0 3px 6px rgba(255, 255, 255, 0.98),
+    inset 0 -4px 10px rgba(99, 102, 241, 0.12);
+  --shadow-btn:
+    0 12px 24px -8px rgba(255, 106, 61, 0.48),
+    inset 0 2px 4px rgba(255, 255, 255, 0.45),
+    inset 0 -3px 6px rgba(194, 65, 12, 0.25);
+  --shadow-btn-hover:
+    0 16px 28px -8px rgba(255, 106, 61, 0.58),
+    inset 0 2px 4px rgba(255, 255, 255, 0.55);
+
+  --accent-primary: #FF6A3D;
+  --accent-primary-hover: #F25729;
+  --accent-secondary: #6366F1;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+
+  --bot-card-bg: #F8F9FF;
+  --bot-card-border: rgba(255, 255, 255, 0.95);
+  --bot-card-text: #1E1B4B;
+  --bot-card-muted: #4C4A78;
+  --bot-tile-bg: #FFFFFF;
+  --bot-tile-border: rgba(199, 210, 254, 0.7);
+  --bot-tile-text: #1E1B4B;
+  --bot-tile-muted: #4C4A78;
+  --bot-bubble-bg: #FFFFFF;
+  --bot-bubble-text: #1E1B4B;
+  --bot-bubble-border: rgba(199, 210, 254, 0.85);
+}
+
+/* ----------------------------------------------------------------------------
+   15. COMIC BOOK POP-ART (Ben-Day Halftone Dots, 3px Ink Outlines, Hard Shadow)
+   ---------------------------------------------------------------------------- */
+html[data-theme="comic-pop-art"] {
+  --bg-page: #FFF7CC;
+  --bg-pattern:
+    radial-gradient(circle, rgba(255, 92, 26, 0.18) 2px, transparent 2.2px),
+    radial-gradient(circle, rgba(0, 168, 232, 0.16) 1.5px, transparent 1.7px);
+  --bg-pattern-size: 22px 22px, 22px 22px;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FFF3B0;
+  --surface-subtle: #E0F7FF;
+  --surface-nav: #FFD426;
+  --surface-sidebar: #FFF2A6;
+  --surface-footer: #FFE66D;
+  --backdrop-blur: none;
+
+  --font-display: "Bangers", "Bricolage Grotesque", sans-serif;
+  --font-body: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #111111;
+  --text-secondary: #2E2E2E;
+  --text-accent: #0077B6;
+  --text-on-accent: #FFFFFF;
+  --heading-transform: none;
+  --heading-tracking: 0.04em;
+
+  --border-width: 3px;
+  --border-color: #111111;
+  --border-strong: #111111;
+  --radius-card: 10px;
+  --radius-btn: 8px;
+  --radius-badge: 6px;
+  --radius-input: 8px;
+
+  --shadow-card: 5px 5px 0px #111111;
+  --shadow-card-hover: 7px 7px 0px #111111;
+  --shadow-btn: 4px 4px 0px #111111;
+  --shadow-btn-hover: 2px 2px 0px #111111;
+
+  --accent-primary: #FF5C1A;
+  --accent-primary-hover: #E54809;
+  --accent-secondary: #00A8E8;
+  --accent-soft: #B8ECFF;
+
+  --bot-card-bg: #D9F5FF;
+  --bot-card-border: #111111;
+  --bot-card-text: #111111;
+  --bot-card-muted: #262626;
+  --bot-tile-bg: #FFFFFF;
+  --bot-tile-border: #111111;
+  --bot-tile-text: #111111;
+  --bot-tile-muted: #333333;
+  --bot-bubble-bg: #FFD426;
+  --bot-bubble-text: #111111;
+  --bot-bubble-border: #111111;
+}
+
+/* ----------------------------------------------------------------------------
+   16. ESPORTS TOURNAMENT HUD (Carbon-Fiber Weave, Metallic Bevels, Orange/Cyan)
+   ---------------------------------------------------------------------------- */
+html[data-theme="esports-hud"] {
+  --bg-page: #0B0E14;
+  --bg-pattern:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 94, 0, 0.03) 0px,
+      rgba(255, 94, 0, 0.03) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    radial-gradient(circle at 82% 14%, rgba(255, 94, 0, 0.16), transparent 44%),
+    radial-gradient(circle at 12% 80%, rgba(0, 212, 255, 0.12), transparent 46%);
+  --bg-pattern-size: 16px 16px, 16px 16px, 100% 100%, 100% 100%;
+  --surface-card: #131823;
+  --surface-elevated: #1A2130;
+  --surface-subtle: #0D111A;
+  --surface-nav: rgba(11, 14, 20, 0.94);
+  --surface-sidebar: #0D1119;
+  --surface-footer: #0A0D13;
+  --backdrop-blur: blur(12px);
+
+  --font-display: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-accent: #FF6E1A;
+  --text-on-accent: #0B0E14;
+  --heading-transform: uppercase;
+  --heading-tracking: 0.025em;
+
+  --border-width: 1.5px;
+  --border-color: rgba(255, 94, 0, 0.34);
+  --border-strong: #00D4FF;
+  --radius-card: 8px;
+  --radius-btn: 4px;
+  --radius-badge: 4px;
+  --radius-input: 6px;
+
+  --shadow-card: 0 14px 32px -14px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-card-hover: 0 16px 36px -12px rgba(255, 94, 0, 0.28), 0 0 0 1px rgba(0, 212, 255, 0.45);
+  --shadow-btn: 0 10px 26px -6px rgba(255, 94, 0, 0.55);
+  --shadow-btn-hover: 0 14px 32px -4px rgba(255, 94, 0, 0.72);
+
+  --accent-primary: #FF5E00;
+  --accent-primary-hover: #FF7724;
+  --accent-secondary: #00D4FF;
+  --accent-soft: rgba(255, 94, 0, 0.16);
+
+  --bot-card-bg: #121826;
+  --bot-card-border: rgba(255, 94, 0, 0.48);
+  --bot-card-text: #F8FAFC;
+  --bot-card-muted: #94A3B8;
+  --bot-tile-bg: #0C101A;
+  --bot-tile-border: rgba(0, 212, 255, 0.30);
+  --bot-tile-text: #F8FAFC;
+  --bot-tile-muted: #94A3B8;
+  --bot-bubble-bg: #0D121D;
+  --bot-bubble-text: #F8FAFC;
+  --bot-bubble-border: #FF5E00;
+}
+
+/* ============================================================================
+   SEMANTIC COMPONENT HOOKS DRIVEN BY ACTIVE THEME TOKENS
+   Smooth 200ms ease transitions without layout shift.
+   ============================================================================ */
+html,
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: var(--heading-tracking);
+}
+
+h1,
+h2 {
+  text-transform: var(--heading-transform);
+}
+
+/* Global canvas & shells */
+.preps-obsidian-grid,
+.preps-hero-gradient {
+  background-color: var(--bg-page);
+  background-image: var(--bg-pattern);
+  background-size: var(--bg-pattern-size);
+  color: var(--text-primary);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.ui-shell-navbar {
+  background-color: var(--surface-nav);
+  border-bottom-width: var(--border-width);
+  border-bottom-color: var(--border-color);
+  color: var(--text-primary);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.ui-shell-sidebar {
+  background-color: var(--surface-sidebar);
+  border-right-width: var(--border-width);
+  border-right-color: var(--border-color);
+  color: var(--text-primary);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.ui-shell-footer {
+  background-color: var(--surface-footer);
+  border-top-width: var(--border-width);
+  border-top-color: var(--border-color);
+  color: var(--text-primary);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+/* Cards & elevated surfaces */
+.preps-surface-card,
+.ui-theme-card,
+.preps-bento-card,
+.preps-light-card,
+.obsidian-card {
+  background-color: var(--surface-card);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  border-radius: var(--radius-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    border-radius 200ms ease,
+    color 200ms ease;
+}
+
+.ui-theme-card-interactive:hover,
+.preps-surface-card-interactive:hover {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.preps-surface-subcard {
+  background-color: var(--surface-subtle);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  border-radius: calc(var(--radius-card) * 0.65);
+  color: var(--text-primary);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+/* Text semantic helpers */
+.preps-text-primary {
+  color: var(--text-primary);
+}
+
+.preps-text-secondary {
+  color: var(--text-secondary);
+}
+
+.preps-text-accent {
+  color: var(--text-accent);
+}
+
+.preps-text-accent-primary {
+  color: var(--accent-primary);
+}
+
+/* Buttons & Badges */
+.preps-btn-primary {
+  background-color: var(--accent-primary);
+  color: var(--text-on-accent);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  border-radius: var(--radius-btn);
+  box-shadow: var(--shadow-btn);
+  font-family: var(--font-display);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 150ms ease,
+    border-radius 200ms ease;
+}
+
+.preps-btn-primary:hover {
+  background-color: var(--accent-primary-hover);
+  box-shadow: var(--shadow-btn-hover);
+}
+
+.preps-btn-secondary {
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  border-radius: var(--radius-btn);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-display);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    border-radius 200ms ease;
+}
+
+.preps-btn-secondary:hover {
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
+}
+
+.preps-badge {
+  background-color: var(--surface-card);
+  color: var(--text-accent);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  border-radius: var(--radius-badge);
+  box-shadow: var(--shadow-card);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, border-radius 200ms ease;
+}
+
+/* PrepsBot Scholar Workspace Card (Dedicated multi-theme treatment) */
+.preps-bot-card {
+  background-color: var(--bot-card-bg);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--bot-card-border);
+  border-radius: var(--radius-card);
+  color: var(--bot-card-text);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    border-radius 200ms ease,
+    color 200ms ease;
+}
+
+.preps-bot-text {
+  color: var(--bot-card-text);
+}
+
+.preps-bot-muted {
+  color: var(--bot-card-muted);
+}
+
+.preps-bot-bubble {
+  background-color: var(--bot-bubble-bg);
+  color: var(--bot-bubble-text);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--bot-bubble-border);
+  border-radius: var(--radius-btn);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.preps-bot-tile {
+  background-color: var(--bot-tile-bg);
+  color: var(--bot-tile-text);
+  border-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--bot-tile-border);
+  border-radius: var(--radius-btn);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease, color 180ms ease;
+}
+
+.preps-bot-tile:hover {
+  border-color: var(--accent-primary);
+}
+
+.preps-bot-tile-muted {
+  color: var(--bot-tile-muted);
+}
+
+.preps-marquee-bar {
+  background-color: var(--surface-nav);
+  border-top-width: var(--border-width);
+  border-bottom-width: var(--border-width);
+  border-style: solid;
+  border-color: var(--border-color);
+  color: var(--text-primary);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+/* ============================================================================
+   THEME-SPECIFIC SIGNATURE STRUCTURAL EXPRESSIONS
+   ============================================================================ */
+
+/* Neo-Brutalism & Comic Pop-Art: crisp press physics & high-contrast ink buttons */
+html[data-theme="neo-brutalism"] .preps-btn-primary:hover,
+html[data-theme="comic-pop-art"] .preps-btn-primary:hover,
+html[data-theme="retro-pixel-rpg"] .preps-btn-primary:hover {
+  transform: translate(2px, 2px);
+}
+
+html[data-theme="neo-brutalism"] .preps-hero-glow,
+html[data-theme="swiss-editorial"] .preps-hero-glow,
+html[data-theme="bauhaus-modernism"] .preps-hero-glow,
+html[data-theme="academic-notebook"] .preps-hero-glow,
+html[data-theme="comic-pop-art"] .preps-hero-glow,
+html[data-theme="japanese-zen"] .preps-hero-glow,
+html[data-theme="developer-cli"] .preps-hero-glow,
+html[data-theme="retro-pixel-rpg"] .preps-hero-glow {
+  opacity: 0 !important;
+}
+
+/* Developer CLI Terminal: authentic `[START FREE]` terminal prompt brackets */
+html[data-theme="developer-cli"] .preps-cli-prompt::before {
+  content: "[";
+  margin-right: 0.25rem;
+  opacity: 0.85;
+}
+
+html[data-theme="developer-cli"] .preps-cli-prompt::after {
+  content: "]";
+  margin-left: 0.25rem;
+  opacity: 0.85;
+}
+
+/* Cyberpunk Neon HUD & Esports HUD: angled chamfered corners on primary CTAs */
+html[data-theme="cyberpunk-hud"] .preps-btn-primary,
+html[data-theme="esports-hud"] .preps-btn-primary {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+html[data-theme="cyberpunk-hud"] .preps-bot-card {
+  box-shadow: 0 0 28px -6px rgba(0, 240, 255, 0.34), 0 0 18px -6px rgba(255, 46, 151, 0.34);
+}
+
+/* Luxury Emerald & Gold: champagne gold metallic CTA sheen */
+html[data-theme="luxury-emerald-gold"] .preps-btn-primary {
+  background: linear-gradient(135deg, #E5C77B 0%, #D4AF5A 52%, #B8913D 100%);
+  border-color: #F3DC9B;
+  color: #071512;
+}
+
+html[data-theme="luxury-emerald-gold"] .preps-btn-primary:hover {
+  background: linear-gradient(135deg, #F0D690 0%, #E0BC68 55%, #C9A04A 100%);
+}
+
+/* Academic Notebook: tactile sketch dashed accent divider & subtle tape feel */
+html[data-theme="academic-notebook"] .preps-bot-card {
+  border-style: dashed;
+}
+
+/* Bauhaus Modernism: primary color geometric top stripe on hero workspace card */
+html[data-theme="bauhaus-modernism"] .preps-bot-card {
+  background-image: linear-gradient(
+    90deg,
+    #E12D2B 0%,
+    #E12D2B 33.3%,
+    #1C4ED8 33.3%,
+    #1C4ED8 66.6%,
+    #FACC15 66.6%,
+    #FACC15 100%
+  );
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: top left;
+}
+
+/* Comic Pop-Art: expressive comic heading letter spacing */
+html[data-theme="comic-pop-art"] h1,
+html[data-theme="comic-pop-art"] h2 {
+  letter-spacing: 0.045em;
+}
+
+/* Developer CLI Terminal & HUD themes: calibrated display scale for wide monospace/uppercase fonts */
+html[data-theme="developer-cli"] h1 {
+  font-size: clamp(1.95rem, 2.7vw, 2.55rem);
+  line-height: 1.18;
+}
+
+html[data-theme="cyberpunk-hud"] h1,
+html[data-theme="esports-hud"] h1 {
+  font-size: clamp(2.05rem, 2.9vw, 2.8rem);
+  line-height: 1.14;
+}
+
+/* Retro 16-Bit Pixel RPG: crisp pixel-scaled headings so long titles stay well-contained */
+html[data-theme="retro-pixel-rpg"] h1 {
+  font-size: clamp(1.65rem, 2.5vw, 2.25rem);
+  line-height: 1.24;
+}
+
+html[data-theme="retro-pixel-rpg"] h2 {
+  font-size: clamp(1.3rem, 2.1vw, 1.85rem);
+  line-height: 1.28;
+}
+
+/* Obsidian glow helpers stay gentle on light themes */
+html[data-theme-mode="light"] .obsidian-glow-blue,
+html[data-theme-mode="light"] .obsidian-glow-cyan,
+html[data-theme-mode="light"] .obsidian-glow-orange,
+html[data-theme-mode="light"] .obsidian-glow-emerald,
+html[data-theme-mode="light"] .obsidian-glow-pink,
+html[data-theme-mode="light"] .obsidian-glow-purple,
+html[data-theme-mode="light"] .obsidian-glow-amber,
+html[data-theme-mode="light"] .obsidian-glow-lime,
+html[data-theme-mode="sepia"] .obsidian-glow-blue,
+html[data-theme-mode="sepia"] .obsidian-glow-cyan,
+html[data-theme-mode="sepia"] .obsidian-glow-orange,
+html[data-theme-mode="sepia"] .obsidian-glow-emerald,
+html[data-theme-mode="sepia"] .obsidian-glow-pink,
+html[data-theme-mode="sepia"] .obsidian-glow-purple,
+html[data-theme-mode="sepia"] .obsidian-glow-amber,
+html[data-theme-mode="sepia"] .obsidian-glow-lime {
+  background-image: none;
+  background-color: var(--surface-card);
+}

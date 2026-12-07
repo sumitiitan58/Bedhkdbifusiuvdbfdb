@@ -169,11 +169,17 @@ export function NotificationBellDrawer() {
           playClick();
           setOpen((o) => !o);
         }}
-        className="relative inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-300/80 dark:border-slate-400/[0.16] bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-[#94A3B8] hover:border-blue-500/50 dark:hover:border-[#00D4FF]/50 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+        className="relative inline-flex items-center justify-center h-9 w-9 preps-btn-secondary cursor-pointer"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF7A00] text-[#060A14] font-mono text-[10px] font-extrabold flex items-center justify-center tabular-nums">
+          <span
+            className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full font-mono text-[10px] font-extrabold flex items-center justify-center tabular-nums"
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              color: 'var(--text-on-accent)',
+            }}
+          >
             {unreadCount}
           </span>
         )}
@@ -183,11 +189,14 @@ export function NotificationBellDrawer() {
         <div
           role="dialog"
           aria-label="Notifications drawer"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden z-50"
+          className="absolute right-0 mt-2 w-80 sm:w-96 preps-surface-card overflow-hidden z-50"
         >
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div
+            className="px-4 py-3 flex items-center justify-between gap-2"
+            style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+          >
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-[#00D4FF]" />
+              <Sparkles className="w-4 h-4 preps-text-accent" />
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">Study Notifications</h3>
             </div>
             <div className="flex items-center gap-1.5">

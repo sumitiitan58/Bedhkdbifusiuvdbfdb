@@ -35,7 +35,7 @@ export function PageLayout({
       className={`relative min-h-screen flex transition-colors duration-200 overflow-x-clip ${
         isExamRoom
           ? 'bg-[#FFFFFF] dark:bg-[#060A14] text-[#0F172A] dark:text-[#F8FAFC]'
-          : 'preps-obsidian-grid text-[#0F172A] dark:text-[#F8FAFC]'
+          : 'preps-obsidian-grid preps-text-primary'
       }`}
     >
       {!hideSidebar && (

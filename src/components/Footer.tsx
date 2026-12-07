@@ -14,10 +14,10 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           <div className="md:col-span-5 space-y-3">
             <BrandLogo variant="footer" />
-            <p className="text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed max-w-md">
+            <p className="text-sm preps-text-secondary leading-relaxed max-w-md">
               100% Free JEE Main, JEE Advanced, NEET UG, Class 9–12 &amp; Global STEM study desk crafted by{' '}
-              <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">Sumit Kumar</span>{' '}
-              <span className="font-mono text-xs text-[#EA580C] dark:text-[#FF7A00]">({BRAND_CONFIG.creatorHandle})</span>{' '}
+              <span className="font-bold preps-text-primary">Sumit Kumar</span>{' '}
+              <span className="font-mono text-xs preps-text-accent-primary">({BRAND_CONFIG.creatorHandle})</span>{' '}
               — uniting handwritten notes, inline Chapter DPPs, authentic NTA CBT mocks, Scientific Tukka Lab, Apex Arena, and Preps AI tutoring.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -27,7 +27,7 @@ export function Footer() {
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white/80 dark:bg-white/[0.04] border border-slate-300/80 dark:border-slate-400/[0.14] text-xs font-semibold text-slate-700 dark:text-[#94A3B8] hover:border-[#2563EB]/60 dark:hover:border-[#00D4FF]/50 hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors"
+                  className="inline-flex items-center gap-1 px-3 py-1 preps-btn-secondary text-xs font-semibold"
                 >
                   <span>{s.label}</span>
                   <ExternalLink className="w-3 h-3 opacity-70" />
@@ -37,47 +37,47 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-3">
-            <h3 className="font-display text-sm font-bold tracking-wide text-slate-900 dark:text-[#F8FAFC]">
+            <h3 className="font-display text-sm font-bold tracking-wide preps-text-primary">
               Explore Prepskm
             </h3>
-            <ul className="mt-3 grid grid-cols-2 md:grid-cols-1 gap-y-2 gap-x-4 text-sm text-slate-600 dark:text-[#94A3B8]">
+            <ul className="mt-3 grid grid-cols-2 md:grid-cols-1 gap-y-2 gap-x-4 text-sm preps-text-secondary">
               {PUBLIC_NAV_ROUTES.filter((r) => r.path !== '/admin').map((route) => (
                 <li key={route.path}>
                   <Link
                     to={route.path}
-                    className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors"
+                    className="hover:underline transition-colors"
                   >
                     {route.label}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link to="/profile?tab=settings" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/profile?tab=settings" className="hover:underline transition-colors">
                   UI Styles &amp; Settings
                 </Link>
               </li>
               <li>
-                <Link to="/tukka-lab" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/tukka-lab" className="hover:underline transition-colors">
                   Tukka Lab &amp; Strategy
                 </Link>
               </li>
               <li>
-                <Link to="/social" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/social" className="hover:underline transition-colors">
                   Study Squads &amp; Duels
                 </Link>
               </li>
               <li>
-                <Link to="/contribute" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/contribute" className="hover:underline transition-colors">
                   Topper UGC Notes
                 </Link>
               </li>
               <li>
-                <Link to="/workspace" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/workspace" className="hover:underline transition-colors">
                   Focus Workspace
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-[#2563EB] dark:hover:text-[#00D4FF] transition-colors">
+                <Link to="/about" className="hover:underline transition-colors">
                   About Prepskm
                 </Link>
               </li>
@@ -85,15 +85,15 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-4 space-y-3">
-            <h3 className="font-display text-sm font-bold tracking-wide text-slate-900 dark:text-[#F8FAFC]">
+            <h3 className="font-display text-sm font-bold tracking-wide preps-text-primary">
               Classes &amp; Streams
             </h3>
-            <div className="flex flex-wrap gap-x-2 gap-y-1.5 text-sm text-slate-600 dark:text-[#94A3B8] leading-relaxed">
+            <div className="flex flex-wrap gap-x-2 gap-y-1.5 text-sm preps-text-secondary leading-relaxed">
               {allCohorts.map((c, idx) => (
                 <span key={c.id} className="inline-flex items-center gap-2">
                   <Link
                     to={`/materials?track=${encodeURIComponent(c.id)}`}
-                    className="hover:text-[#EA580C] dark:hover:text-[#FF7A00] hover:underline transition-colors"
+                    className="hover:underline transition-colors"
                   >
                     {c.shortLabel || c.label}
                   </Link>
