@@ -737,6 +737,8 @@ export default function AdminPage() {
       let fileSizeBytes: number | undefined;
       let mimeType: string | undefined;
 
+      const targetMaterialId = editingMaterialId ?? makeSafeDocId('mat');
+
       if (matFile) {
         const uploaded = await uploadPlatformFile({
           folder: 'materials',
@@ -747,6 +749,7 @@ export default function AdminPage() {
               : matMediaType === 'image'
                 ? 'image'
                 : 'document',
+          materialId: targetMaterialId,
           onProgress: setUploadPct,
         });
         finalFileUrl = uploaded.downloadUrl;
@@ -786,7 +789,7 @@ export default function AdminPage() {
 
       await saveMaterial(
         {
-          id: editingMaterialId ?? makeSafeDocId('mat'),
+          id: targetMaterialId,
           title: matTitle.trim(),
           slug: cleanSlug,
           seoSlug: cleanSlug,

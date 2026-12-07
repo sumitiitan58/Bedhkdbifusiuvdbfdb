@@ -268,7 +268,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     const u1 = subscribeSubjects(setFsSubjects, isAdmin);
     const u2 = subscribeSections(setFsSections, isAdmin);
     const u3 = subscribeChapters(setFsChapters, isAdmin);
-    const u4 = subscribeMaterials(setFsMaterials, isAdmin);
+    const u4 = subscribeMaterials(setFsMaterials, true);
     const u5 = subscribeLectures(setFsLectures, isAdmin);
     const u6 = subscribeIqSettings(setIqConfig, isAdmin);
     const uTests = subscribeMockTests(isAdmin, setFsTests);

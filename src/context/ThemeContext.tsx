@@ -11,6 +11,14 @@ import {
   type ThemeDefinition,
   type ThemeId,
 } from '../config/themes';
+import {
+  DEFAULT_LAYOUT_STYLE_ID,
+  LAYOUT_STORAGE_KEY,
+  getLayoutStyleById,
+  parseStoredLayoutStyleId,
+  type LayoutStyleDefinition,
+  type LayoutStyleId,
+} from '../config/layoutStyles';
 
 export type BackdropThemeId = 'nebula' | 'emerald' | 'solar' | 'arctic';
 
@@ -31,7 +39,7 @@ const BACKDROP_STORAGE_KEY = 'prepskm_backdrop_theme_v1';
 const LITE_MODE_STORAGE_KEY = 'prepskm_lite_mode_v1';
 
 export const THEME_MODES: Array<{ id: ThemeMode; label: string; bgHex: string }> = [
-  { id: 'dark', label: 'Dark Mode', bgHex: '#060A14' },
+  { id: 'dark', label: 'Dark Mode', bgHex: '#0B0E14' },
   { id: 'light', label: 'Light Mode', bgHex: '#FAFAFC' },
   { id: 'sepia', label: 'Paper / Sepia', bgHex: '#FDF9EC' },
 ];
@@ -47,6 +55,12 @@ export interface ThemeContextValue {
   openThemeStudio: () => void;
   closeThemeStudio: () => void;
   toggleThemeStudio: () => void;
+
+  /** 8 Switchable UI Shell / Navigation Layout Styles */
+  layoutStyle: LayoutStyleId;
+  activeLayoutConfig: LayoutStyleDefinition;
+  setLayoutStyle: (layoutId: LayoutStyleId) => void;
+  resetLayoutStyle: () => void;
 
   /** Backwards-compatible aliases used across existing Prepskm pages */
   theme: ThemeMode;
@@ -82,6 +96,15 @@ function getInitialActiveTheme(): ThemeId {
   }
 }
 
+function getInitialLayoutStyle(): LayoutStyleId {
+  if (typeof window === 'undefined') return DEFAULT_LAYOUT_STYLE_ID;
+  try {
+    return parseStoredLayoutStyleId(window.localStorage.getItem(LAYOUT_STORAGE_KEY));
+  } catch {
+    return DEFAULT_LAYOUT_STYLE_ID;
+  }
+}
+
 function getInitialBackdropTheme(): BackdropThemeId {
   if (typeof window === 'undefined') return 'nebula';
   try {
@@ -110,11 +133,13 @@ function getInitialLiteMode(): boolean {
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [activeTheme, setActiveThemeState] = useState<ThemeId>(getInitialActiveTheme);
+  const [layoutStyle, setLayoutStyleState] = useState<LayoutStyleId>(getInitialLayoutStyle);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState<boolean>(false);
   const [backdropTheme, setBackdropThemeState] = useState<BackdropThemeId>(getInitialBackdropTheme);
   const [liteMode, setLiteModeState] = useState<boolean>(getInitialLiteMode);
 
   const activeThemeConfig = useMemo(() => getThemeById(activeTheme), [activeTheme]);
+  const activeLayoutConfig = useMemo(() => getLayoutStyleById(layoutStyle), [layoutStyle]);
   const theme: ThemeMode = activeThemeConfig.baseMode;
 
   useEffect(() => {
@@ -146,6 +171,17 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       // Ignore storage quota errors
     }
   }, [activeTheme]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const config = getLayoutStyleById(layoutStyle);
+    root.setAttribute('data-layout-style', config.id);
+    try {
+      window.localStorage.setItem(LAYOUT_STORAGE_KEY, config.id);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [layoutStyle]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -181,6 +217,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       return nextId;
     });
     return nextId;
+  }, []);
+
+  const setLayoutStyle = useCallback((layoutId: LayoutStyleId) => {
+    setLayoutStyleState(getLayoutStyleById(layoutId).id);
+  }, []);
+
+  const resetLayoutStyle = useCallback(() => {
+    setLayoutStyleState(DEFAULT_LAYOUT_STYLE_ID);
   }, []);
 
   const openThemeStudio = useCallback(() => setIsThemeStudioOpen(true), []);
@@ -235,6 +279,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       openThemeStudio,
       closeThemeStudio,
       toggleThemeStudio,
+      layoutStyle,
+      activeLayoutConfig,
+      setLayoutStyle,
+      resetLayoutStyle,
       theme,
       setTheme,
       toggleTheme,
@@ -259,6 +307,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       openThemeStudio,
       closeThemeStudio,
       toggleThemeStudio,
+      layoutStyle,
+      activeLayoutConfig,
+      setLayoutStyle,
+      resetLayoutStyle,
       theme,
       setTheme,
       toggleTheme,

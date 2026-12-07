@@ -49,6 +49,7 @@ import {
 } from '../data/jeeConciseNotesCatalog';
 import { DEFAULT_IQ_CONFIG } from '../utils/scoringEngine';
 import { instantUploadAsset } from '../utils/instantUpload';
+import { deleteFirestorePdfChunks, isFirestorePdfUri } from '../utils/firestorePdfStore';
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
 
@@ -73,6 +74,7 @@ export async function uploadPlatformFile(params: {
   folder: 'materials' | 'lectures' | 'questions' | 'avatars' | 'thumbnails';
   file: File;
   kind?: 'image' | 'avatar' | 'thumbnail' | 'document' | 'video';
+  materialId?: string;
   onProgress?: (percent: number) => void;
 }): Promise<{ downloadUrl: string; storagePath: string; mode: string }> {
   // Strictly restrict all content management uploads (PDFs, lectures, questions, thumbnails)
@@ -84,6 +86,7 @@ export async function uploadPlatformFile(params: {
     file: params.file,
     folder: params.folder,
     kind: params.kind,
+    materialId: params.materialId,
     onProgress: params.onProgress,
   });
   return {
@@ -267,11 +270,11 @@ export function subscribeChapters(onData: (items: ChapterRecord[]) => void, live
 
 export function subscribeMaterials(
   onData: (items: StudyMaterialRecord[]) => void,
-  liveSync = false
+  liveSync = true
 ) {
   return subscribeOrFetchCatalog<StudyMaterialRecord>({
     cacheKey: 'materials',
-    firestoreQuery: query(collection(db, 'materials'), limit(250)),
+    firestoreQuery: query(collection(db, 'materials'), limit(300)),
     liveSync,
     mapDocs: (docs) =>
       docs
@@ -759,6 +762,7 @@ export async function saveMaterial(
         updatedAt: serverTimestamp(),
       });
     }
+    catalogMemoryCache.delete('materials');
   } catch (err) {
     handleFirestoreError(err, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
   }
@@ -768,7 +772,11 @@ export async function deleteMaterialDoc(material: StudyMaterialRecord) {
   assertAuthorizedAdminSession();
   try {
     await deleteDoc(doc(db, 'materials', material.id));
+    catalogMemoryCache.delete('materials');
     await deleteStorageFileIfPresent(material.storagePath);
+    if (isFirestorePdfUri(material.fileUrl)) {
+      await deleteFirestorePdfChunks(material.id);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `materials/${material.id}`);
   }

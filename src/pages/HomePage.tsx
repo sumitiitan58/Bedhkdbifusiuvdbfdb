@@ -20,81 +20,14 @@ import {
   Sparkles,
   Swords,
   Timer,
-  Volume2,
-  VolumeX,
   Zap,
 } from 'lucide-react';
-import { HOME_SCHOLAR_ROBOT_IMAGE } from '../utils/empireBuilderLogic';
 import { PageLayout } from '../layouts/PageLayout';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { SeoHead } from '../components/SeoHead';
+import { HeroWeeklyScheduleCard } from '../components/home/HeroWeeklyScheduleCard';
 import { useAuth } from '../context/AuthContext';
 import { playClick, playNav } from '../utils/soundEffects';
-import {
-  GEMINI_VOICES,
-  getPreferredGeminiVoice,
-  setPreferredGeminiVoice,
-  speakText,
-  stopSpeaking,
-  subscribeGeminiVoice,
-  type GeminiVoiceName,
-} from '../utils/speakText';
-
-interface OrbitalTask {
-  id: string;
-  label: string;
-  meta: string;
-  bubble: string;
-  voiceLine: string;
-  accentBorder: string;
-  dotColor: string;
-}
-
-const ORBITAL_TASKS: OrbitalTask[] = [
-  {
-    id: 'pyqs',
-    label: '15 PYQs · Physics',
-    meta: 'Electrostatics + Rotational',
-    bubble: '15 PYQs done! Solid speed.',
-    voiceLine: '15 PYQs done! Solid speed bhai, rotational mechanics pakka ho raha hai.',
-    accentBorder: 'hover:border-[#00D4FF]/55',
-    dotColor: 'bg-[#00D4FF]',
-  },
-  {
-    id: 'focus',
-    label: 'Focus Block · 25:00',
-    meta: 'Zero-distraction Pomodoro',
-    bubble: 'Focus block khatam! Zero distractions.',
-    voiceLine: 'Focus block khatam! Zero distractions, ekdum topper rhythm hai.',
-    accentBorder: 'hover:border-[#FF7A00]/55',
-    dotColor: 'bg-[#FF7A00]',
-  },
-  {
-    id: 'mock',
-    label: 'Mock Analysis · NTA',
-    meta: 'Error + Time breakdown',
-    bubble: 'Mock analysis ready — 3 silly traps fixed!',
-    voiceLine: 'Mock analysis ready hai! Teen silly traps pakad liye, next score jump karega.',
-    accentBorder: 'hover:border-[#2563EB]/60',
-    dotColor: 'bg-[#38BDF8]',
-  },
-  {
-    id: 'arena',
-    label: 'Apex Arena Duel',
-    meta: 'Formula Clash · +150 XP',
-    bubble: 'Apex Arena duel jeeta!',
-    voiceLine: 'Apex Arena duel jeeta! 150 XP aur streak dono safe hain.',
-    accentBorder: 'hover:border-[#FF7A00]/55',
-    dotColor: 'bg-[#FF7A00]',
-  },
-];
-
-const CYCLING_BUBBLES = [
-  'Aaj ka target? 25 PYQs! 🔥',
-  '15 PYQs done! Solid speed.',
-  'Focus block khatam! Zero distractions.',
-  'Apex Arena duel jeeta!',
-];
 
 const MARQUEE_ITEMS = [
   '100% Free Forever',
@@ -411,14 +344,6 @@ const SUBJECT_TRACKS = [
 export function HomePage() {
   const { firebaseUser, openOnboardingModal } = useAuth();
 
-  // Hero PrepBot Interactive Stage state
-  const [completedTasks, setCompletedTasks] = useState<string[]>(['pyqs']);
-  const [bubbleIndex, setBubbleIndex] = useState(0);
-  const [customBubble, setCustomBubble] = useState<string | null>(null);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [selectedVoice, setSelectedVoice] = useState<GeminiVoiceName>(() => getPreferredGeminiVoice());
-
   // Five Spaces switcher state
   const [activeSpaceId, setActiveSpaceId] = useState<string>(FIVE_SPACES[0].id);
 
@@ -460,24 +385,6 @@ export function HomePage() {
   // Bento 6: Daily Trifecta state
   const [trifectaDone, setTrifectaDone] = useState<string[]>(['t1']);
 
-  // Cycle Hinglish speech bubbles automatically when idle
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setCustomBubble(null);
-      setBubbleIndex((prev) => (prev + 1) % CYCLING_BUBBLES.length);
-    }, 4200);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  // Sync selected Gemini voice across pages & stop speech cleanly on unmount
-  useEffect(() => {
-    const unsub = subscribeGeminiVoice(setSelectedVoice);
-    return () => {
-      unsub();
-      stopSpeaking();
-    };
-  }, []);
-
   // 25m Deep Sprint countdown
   useEffect(() => {
     if (!sprintRunning) return;
@@ -510,76 +417,13 @@ export function HomePage() {
     return () => window.clearInterval(id);
   }, [duelActive, duelFeedback]);
 
-  const activeBubbleText = customBubble ?? CYCLING_BUBBLES[bubbleIndex];
   const activeSpace = FIVE_SPACES.find((s) => s.id === activeSpaceId) ?? FIVE_SPACES[0];
   const currentPyq = PYQ_SAMPLES[pyqIdx];
   const currentDuel = FORMULA_DUELS[duelIdx];
 
-  const triggerBuddySpeech = (line: string, forceSpeak = false, overrideVoice?: GeminiVoiceName) => {
-    if (!voiceEnabled && !forceSpeak) return;
-    void speakText(line, {
-      language: 'hinglish',
-      voiceName: overrideVoice ?? selectedVoice,
-      onStart: () => setIsSpeaking(true),
-      onEnd: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
-    });
-  };
-
-  const handleSelectGeminiVoice = (nextVoice: GeminiVoiceName) => {
-    playClick();
-    const saved = setPreferredGeminiVoice(nextVoice);
-    setSelectedVoice(saved);
-    if (voiceEnabled) {
-      triggerBuddySpeech(`Hey! ${saved} voice ready hai. Chalo Pure Rank ke liye padhte hain!`, true, saved);
-    }
-  };
-
-  const handleToggleVoice = () => {
-    playClick();
-    setVoiceEnabled((prev) => {
-      const next = !prev;
-      if (!next) {
-        stopSpeaking();
-        setIsSpeaking(false);
-      }
-      return next;
-    });
-  };
-
-  const handleHearBuddy = () => {
-    playClick();
-    const spokenLine =
-      customBubble ||
-      'Namaste champion! Aaj ka target hai 25 PYQs aur ek focus block. Chalo Pure Rank ke liye shuru karte hain!';
-    if (!voiceEnabled) setVoiceEnabled(true);
-    triggerBuddySpeech(spokenLine, true);
-  };
-
-  const handleToggleOrbitalTask = (task: OrbitalTask) => {
-    playClick();
-    setCompletedTasks((prev) => {
-      const alreadyDone = prev.includes(task.id);
-      const next = alreadyDone ? prev.filter((id) => id !== task.id) : [...prev, task.id];
-      if (!alreadyDone) {
-        setCustomBubble(task.bubble);
-        triggerBuddySpeech(task.voiceLine);
-      }
-      return next;
-    });
-  };
-
   const handlePyqChoice = (key: string) => {
     playClick();
     setSelectedPyqKey(key);
-    const isCorrect = key === currentPyq.correctKey;
-    if (isCorrect) {
-      setCustomBubble('Sahi pakda! +4 marks locked 🔥');
-      triggerBuddySpeech('Sahi pakda! Plus four marks locked, badhiya concept hai.');
-    } else {
-      setCustomBubble('Close! Solution dekho aur note karo.');
-      triggerBuddySpeech('Koi baat nahi, niche solution dekho aur mistake notebook mein note kar lo.');
-    }
   };
 
   const handleNextPyq = () => {
@@ -604,7 +448,6 @@ export function HomePage() {
       setDuelFeedback('correct');
       setDuelStreak((s) => s + 1);
       setDuelActive(false);
-      triggerBuddySpeech('Super fast! Formula streak badh gayi!');
     } else {
       setDuelFeedback('wrong');
       setDuelStreak(0);
@@ -657,7 +500,6 @@ export function HomePage() {
 
   const masteryPercent = Math.round((masteryDone.length / 5) * 100);
   const trifectaXp = trifectaDone.length * 50;
-  const heroXpEarnedToday = completedTasks.length * 40 + trifectaXp;
   const answeredCount = palette.filter((s) => s === 'answered').length;
   const markedCount = palette.filter((s) => s === 'marked').length;
 
@@ -794,268 +636,9 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Compact Study Hub Widget (PrepsBot Scholar Card — Fully Theme-Adaptive) */}
+            {/* RIGHT COLUMN: Interactive Weekly Schedule Card (Replaces Hero Character) */}
             <div className="lg:col-span-6 min-w-0">
-              <div
-                data-testid="prepsbot-scholar-card"
-                className="relative preps-bot-card p-4 sm:p-5 overflow-hidden"
-              >
-                {/* Subtle radial interior aura */}
-                <div
-                  aria-hidden="true"
-                  className="preps-hero-glow pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 50% 35%, var(--accent-soft), transparent 72%)',
-                  }}
-                />
-
-                {/* Top Control Strip: PrepSMBot Avatar Pill + Speech Bubble + Voice Controls */}
-                <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 mb-2.5">
-                  <div
-                    className="flex items-center gap-2.5 px-3 py-1.5 preps-bot-bubble max-w-xs sm:max-w-sm shadow-sm"
-                    data-testid="prepbot-speech-bubble"
-                  >
-                    <img
-                      src={HOME_SCHOLAR_ROBOT_IMAGE}
-                      alt="PrepsKM Scholar Robot Avatar"
-                      draggable={false}
-                      className="w-9 h-9 object-contain shrink-0 bg-transparent bot-motion-prepsbot"
-                    />
-                    <motion.p
-                      key={activeBubbleText}
-                      initial={{ opacity: 0.65, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.16 }}
-                      className="text-sm font-medium leading-snug"
-                    >
-                      {activeBubbleText}
-                    </motion.p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <label className="sr-only" htmlFor="home-gemini-voice-select">
-                      Select Voice
-                    </label>
-                    <select
-                      id="home-gemini-voice-select"
-                      aria-label="Tutor Voice"
-                      value={selectedVoice}
-                      onChange={(e) => handleSelectGeminiVoice(e.target.value as GeminiVoiceName)}
-                      className="h-8 px-2.5 preps-bot-tile text-[11px] font-mono font-semibold focus:outline-none"
-                    >
-                      {GEMINI_VOICES.map((voice) => (
-                        <option
-                          key={voice.id}
-                          value={voice.id}
-                          style={{ backgroundColor: 'var(--surface-card)', color: 'var(--text-primary)' }}
-                        >
-                          Voice: {voice.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={handleHearBuddy}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 preps-btn-primary text-xs font-bold whitespace-nowrap"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>{isSpeaking ? 'Speaking...' : 'Hear Buddy'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleToggleVoice}
-                      aria-label={voiceEnabled ? 'Mute PrepBot voice' : 'Unmute PrepBot voice'}
-                      title={voiceEnabled ? 'Voice On (click to mute)' : 'Voice Off (click to unmute)'}
-                      className="inline-flex items-center justify-center w-8 h-8 preps-bot-tile"
-                    >
-                      {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Central Stage: 3D Chroma-Keyed Mascot + 4 Compact Interactive Daily Task Cards */}
-                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-12 items-center gap-2.5 py-0.5">
-                  {/* Left 2 Orbiting Cards */}
-                  <div className="sm:col-span-4 space-y-2 order-2 sm:order-1">
-                    {ORBITAL_TASKS.slice(0, 2).map((task) => {
-                      const done = completedTasks.includes(task.id);
-                      return (
-                        <button
-                          key={task.id}
-                          type="button"
-                          onClick={() => handleToggleOrbitalTask(task)}
-                          aria-pressed={done}
-                          className="w-full text-left p-2.5 preps-bot-tile cursor-pointer"
-                          style={{
-                            borderColor: done ? 'var(--accent-primary)' : undefined,
-                          }}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="flex items-center gap-1.5 text-xs font-bold leading-tight">
-                              <span className={`w-2 h-2 rounded-full shrink-0 ${task.dotColor}`} />
-                              <span>{task.label}</span>
-                            </span>
-                            <span
-                              className="w-4 h-4 rounded flex items-center justify-center shrink-0 border"
-                              style={{
-                                backgroundColor: done ? 'var(--accent-primary)' : 'transparent',
-                                borderColor: done ? 'var(--accent-primary)' : 'var(--border-color)',
-                                color: done ? 'var(--text-on-accent)' : 'transparent',
-                              }}
-                            >
-                              <Check className="w-3 h-3 stroke-[3]" />
-                            </span>
-                          </div>
-                          <p className="text-[11px] preps-bot-tile-muted mt-0.5 pl-3.5">{task.meta}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Center Transparent Floating Education Scholar Robot (Zero Circle / Zero BG) */}
-                  <div className="sm:col-span-4 flex flex-col items-center justify-center gap-2 order-1 sm:order-2">
-                    <motion.button
-                      type="button"
-                      data-testid="home-scholar-robot"
-                      onClick={handleHearBuddy}
-                      aria-label="Tap PrepsKM Scholar Robot to hear study motivation"
-                      whileHover={{ y: -6, scale: 1.07, rotate: 2 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-                      className="group relative w-44 h-44 sm:w-52 sm:h-52 bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer focus:outline-none"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="preps-hero-glow pointer-events-none absolute inset-4 rounded-full blur-2xl opacity-45 group-hover:opacity-70 transition-opacity"
-                        style={{
-                          background:
-                            'radial-gradient(circle, var(--accent-soft) 0%, transparent 80%)',
-                        }}
-                      />
-                      <motion.img
-                        src={HOME_SCHOLAR_ROBOT_IMAGE}
-                        alt="PrepsKM Education Scholar Robot"
-                        draggable={false}
-                        animate={{
-                          y: [0, -10, 0],
-                          rotate: [-2.5, 2.5, -2.5],
-                          scale: isSpeaking ? [1, 1.04, 1] : [1, 1.015, 1],
-                        }}
-                        transition={{
-                          duration: isSpeaking ? 1.4 : 3.6,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                        }}
-                        className="relative z-10 w-full h-full object-contain select-none drop-shadow-[0_14px_22px_rgba(0,0,0,0.28)]"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-24 h-2.5 rounded-full bg-black/25 blur-md prepsbot-shadow"
-                      />
-                    </motion.button>
-                    <button
-                      type="button"
-                      onClick={handleHearBuddy}
-                      className="px-3.5 py-1.5 preps-bot-bubble text-[11px] font-mono font-bold whitespace-nowrap cursor-pointer"
-                    >
-                      PrepsBot Scholar · Tap to Talk
-                    </button>
-                  </div>
-
-                  {/* Right 2 Orbiting Cards */}
-                  <div className="sm:col-span-4 space-y-2 order-3">
-                    {ORBITAL_TASKS.slice(2, 4).map((task) => {
-                      const done = completedTasks.includes(task.id);
-                      return (
-                        <button
-                          key={task.id}
-                          type="button"
-                          onClick={() => handleToggleOrbitalTask(task)}
-                          aria-pressed={done}
-                          className="w-full text-left p-2.5 preps-bot-tile cursor-pointer"
-                          style={{
-                            borderColor: done ? 'var(--accent-primary)' : undefined,
-                          }}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="flex items-center gap-1.5 text-xs font-bold leading-tight">
-                              <span className={`w-2 h-2 rounded-full shrink-0 ${task.dotColor}`} />
-                              <span>{task.label}</span>
-                            </span>
-                            <span
-                              className="w-4 h-4 rounded flex items-center justify-center shrink-0 border"
-                              style={{
-                                backgroundColor: done ? 'var(--accent-primary)' : 'transparent',
-                                borderColor: done ? 'var(--accent-primary)' : 'var(--border-color)',
-                                color: done ? 'var(--text-on-accent)' : 'transparent',
-                              }}
-                            >
-                              <Check className="w-3 h-3 stroke-[3]" />
-                            </span>
-                          </div>
-                          <p className="text-[11px] preps-bot-tile-muted mt-0.5 pl-3.5">{task.meta}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Quick Shortcuts Row (PYQs, Mock Test, AI Chat, Apex Arena) */}
-                <div
-                  data-testid="hero-quick-shortcuts"
-                  className="relative z-20 grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3"
-                  style={{ borderTop: '1px solid var(--bot-card-border)' }}
-                >
-                  {HERO_QUICK_SHORTCUTS.map((sc) => {
-                    const Icon = sc.icon;
-                    return (
-                      <Link
-                        key={sc.id}
-                        to={sc.to}
-                        onClick={() => playNav()}
-                        className="flex items-center justify-center gap-1.5 px-2.5 py-2 preps-bot-tile text-xs font-bold whitespace-nowrap"
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                        <span>{sc.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-
-                {/* Live Daily Study Progress Tracker (Tasks + XP Earned Today) */}
-                <div
-                  className="relative z-20 mt-3 pt-2.5"
-                  style={{ borderTop: '1px solid var(--bot-card-border)' }}
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-                    <span className="preps-bot-muted font-medium">Daily Study Progress</span>
-                    <div className="flex items-center gap-2.5 font-mono font-bold tabular-nums">
-                      <span data-testid="daily-progress-label" className="preps-bot-text">
-                        {completedTasks.length} / {ORBITAL_TASKS.length} tasks
-                      </span>
-                      <span style={{ color: 'var(--bot-xp-color, var(--accent-primary))' }}>+{heroXpEarnedToday} XP today</span>
-                    </div>
-                  </div>
-                  <div
-                    className="h-2.5 rounded-full overflow-hidden"
-                    style={{
-                      backgroundColor: 'var(--bot-tile-bg)',
-                      border: '1px solid var(--bot-tile-border)',
-                    }}
-                  >
-                    <motion.div
-                      className="h-full rounded-full"
-                      style={{ backgroundColor: 'var(--accent-primary)' }}
-                      initial={false}
-                      animate={{ width: `${(completedTasks.length / ORBITAL_TASKS.length) * 100}%` }}
-                      transition={{ duration: 0.25, ease: 'easeOut' }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <HeroWeeklyScheduleCard />
             </div>
           </div>
         </ResponsiveContainer>

@@ -62,6 +62,7 @@ export default function App() {
                         <Routes>
                           <Route path="/" element={<HomePage />} />
                           <Route path="/workspace" element={<WorkspacePage />} />
+                          <Route path="/planner" element={<Navigate to="/workspace" replace />} />
                           <Route path="/learn" element={<LearnHub />} />
                           <Route path="/community" element={<Community />} />
                           <Route path="/pricing" element={<Pricing />} />

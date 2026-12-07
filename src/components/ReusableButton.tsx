@@ -15,14 +15,11 @@ interface SharedButtonProps {
 type ReusableButtonProps = SharedButtonProps & ButtonHTMLAttributes<HTMLButtonElement>;
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    'bg-[#0B1B3B] text-white hover:bg-[#183270] dark:bg-[#2563EB] dark:text-white dark:hover:bg-blue-500',
-  accent:
-    'bg-[#F97316] text-white hover:bg-[#EA580C] dark:bg-[#F97316] dark:text-white dark:hover:bg-[#EA580C]',
-  secondary:
-    'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800',
+  primary: 'preps-btn-primary',
+  accent: 'preps-btn-primary',
+  secondary: 'preps-btn-secondary',
   ghost:
-    'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-[#0B1B3B] dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white',
+    'bg-transparent preps-text-secondary hover:preps-text-primary hover:bg-black/5 dark:hover:bg-white/10',
   danger:
     'bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-600 dark:text-white dark:hover:bg-rose-500',
 };

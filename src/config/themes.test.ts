@@ -14,13 +14,21 @@ import {
   type ThemeCategory,
 } from './themes';
 
-test('THEMES exposes 16 unique visual identities across all 4 categories with prepskm-dark default', () => {
+test('THEMES exposes 16 unique visual identities across all 4 categories with esports-hud default', () => {
   assert.equal(THEMES.length, 16);
   assert.equal(THEME_STORAGE_KEY, 'prepskm_active_theme');
-  assert.equal(DEFAULT_THEME_ID, 'prepskm-dark');
+  assert.equal(DEFAULT_THEME_ID, 'esports-hud');
 
   const ids = new Set(THEMES.map((t) => t.id));
   assert.equal(ids.size, 16);
+
+  // Every theme must have a distinct primary accent palette color
+  const primarySwatches = new Set(THEMES.map((t) => t.swatches[1].toUpperCase()));
+  assert.equal(
+    primarySwatches.size,
+    16,
+    'Every theme should have a distinct primary accent color'
+  );
 
   const validCategories = new Set<ThemeCategory>([
     'Modern',
@@ -43,7 +51,7 @@ test('THEMES exposes 16 unique visual identities across all 4 categories with pr
   }
 
   const defaultTheme = getThemeById(DEFAULT_THEME_ID);
-  assert.equal(defaultTheme.id, 'prepskm-dark');
+  assert.equal(defaultTheme.id, 'esports-hud');
   assert.equal(defaultTheme.isDark, true);
   assert.equal(defaultTheme.isDefault, true);
 });
@@ -53,6 +61,7 @@ test('filterThemes supports category filter, search query, and combined filters'
 
   const techThemes = filterThemes(THEMES, 'Tech & Gaming', '');
   assert.ok(techThemes.every((t) => t.category === 'Tech & Gaming'));
+  assert.ok(techThemes.some((t) => t.id === 'esports-hud'));
   assert.ok(techThemes.some((t) => t.id === 'cyberpunk-hud'));
   assert.ok(techThemes.some((t) => t.id === 'developer-cli'));
 
@@ -96,12 +105,12 @@ test('parseStoredThemeId resolves active IDs, migrates legacy 10-style IDs, and 
   // Legacy mode fallback
   assert.equal(parseStoredThemeId(null, null, 'light'), 'minimalist-light');
   assert.equal(parseStoredThemeId(null, null, 'sepia'), 'academic-notebook');
-  assert.equal(parseStoredThemeId(null, null, 'dark'), 'prepskm-dark');
-  assert.equal(parseStoredThemeId('non-existent', null, null), 'prepskm-dark');
+  assert.equal(parseStoredThemeId(null, null, 'dark'), 'esports-hud');
+  assert.equal(parseStoredThemeId('non-existent', null, null), 'esports-hud');
 });
 
 test('getDefaultThemeForMode maps dark, light, and sepia modes accurately', () => {
-  assert.equal(getDefaultThemeForMode('dark'), 'prepskm-dark');
+  assert.equal(getDefaultThemeForMode('dark'), 'esports-hud');
   assert.equal(getDefaultThemeForMode('light'), 'minimalist-light');
   assert.equal(getDefaultThemeForMode('sepia'), 'academic-notebook');
 });

@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
+import JSZip from 'jszip';
 import {
   AlertTriangle,
   CheckCircle2,
+  Database,
+  FileArchive,
   FileText,
   FileUp,
   GitMerge,
@@ -13,6 +16,7 @@ import {
   Trash2,
   UploadCloud,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import { ReusableCard } from '../ReusableCard';
 import { ReusableButton } from '../ReusableButton';
@@ -69,6 +73,8 @@ export function BulkAiPdfUploaderPanel({
 
   const [plans, setPlans] = useState<ClassifiedPdfPlan[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  const [autoUploadImmediate, setAutoUploadImmediate] = useState(true);
+  const [extractingBundle, setExtractingBundle] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -245,18 +251,201 @@ export function BulkAiPdfUploaderPanel({
     }
   };
 
-  const handleFilesAdded = (fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList).filter(
-      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+  const publishBatch = async (queue: ClassifiedPdfPlan[], autoTriggered = false) => {
+    if (!authorized) {
+      setBanner({
+        type: 'err',
+        text: 'Unauthorized account. Only authorized Admin Gmail accounts can publish PDFs.',
+      });
+      return;
+    }
+
+    if (queue.length === 0) {
+      if (!autoTriggered) {
+        setBanner({
+          type: 'info',
+          text: 'Select at least one ready PDF row to publish.',
+        });
+      }
+      return;
+    }
+
+    const invalid = queue.find((p) => !p.subjectId || !p.chapterId || !p.cleanTitle.trim());
+    if (invalid) {
+      setBanner({
+        type: 'err',
+        text: `"${invalid.fileName}" is missing a chapter or title. Please assign a chapter before publishing.`,
+      });
+      return;
+    }
+
+    setPublishing(true);
+    setPublishProgress({ done: 0, total: queue.length });
+
+    let succeeded = 0;
+    let failed = 0;
+    let cursor = 0;
+    const CONCURRENCY = 4;
+
+    const processOne = async (plan: ClassifiedPdfPlan) => {
+      setPlans((prev) =>
+        prev.map((p) =>
+          p.id === plan.id ? { ...p, status: 'uploading', errorMessage: undefined } : p
+        )
+      );
+
+      try {
+        const materialId = makeSafeDocId('mat');
+        const uploaded = await uploadPlatformFile({
+          folder: 'materials',
+          file: plan.file,
+          kind: 'document',
+          materialId,
+        });
+
+        const chapterObj = chapterMap.get(plan.chapterId);
+        const subjectObj = subjectMap.get(plan.subjectId);
+        const cleanChapName = chapterObj
+          ? stripChapterNumberPrefix(chapterObj.name)
+          : 'Chapter';
+        const cleanTitle = plan.cleanTitle.trim().slice(0, 195);
+        const cleanSlug = generateCleanSlug(cleanTitle, 'material');
+        const seoDescription = `Download ${cleanTitle} (${plan.resourceType}) for ${cleanChapName} (${subjectObj?.name ?? 'Exam Prep'}) on Prepskm.`.slice(
+          0,
+          300
+        );
+
+        await saveMaterial(
+          {
+            id: materialId,
+            title: cleanTitle,
+            slug: cleanSlug,
+            seoSlug: cleanSlug,
+            seoDescription,
+            isPublished: true,
+            subjectId: plan.subjectId,
+            chapterId: plan.chapterId,
+            sectionName: plan.resourceType,
+            resourceType: plan.resourceType,
+            mediaType: 'pdf',
+            cohorts: plan.cohorts,
+            fileUrl: uploaded.downloadUrl,
+            storagePath: uploaded.storagePath || undefined,
+            fileName: plan.fileName,
+            fileSizeBytes: plan.file.size,
+            mimeType: plan.file.type || 'application/pdf',
+            uploadedBy: firebaseUser?.uid,
+          },
+          false
+        );
+
+        succeeded += 1;
+        setPlans((prev) =>
+          prev.map((p) =>
+            p.id === plan.id
+              ? { ...p, status: 'published', selected: false, errorMessage: undefined }
+              : p
+          )
+        );
+      } catch (err) {
+        failed += 1;
+        const msg = err instanceof Error ? err.message : 'Upload failed';
+        setPlans((prev) =>
+          prev.map((p) =>
+            p.id === plan.id ? { ...p, status: 'error', errorMessage: msg } : p
+          )
+        );
+      } finally {
+        setPublishProgress((prev) => ({ ...prev, done: prev.done + 1 }));
+      }
+    };
+
+    const worker = async () => {
+      while (cursor < queue.length) {
+        const item = queue[cursor];
+        cursor += 1;
+        if (item) {
+          await processOne(item);
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker())
     );
 
-    if (incoming.length === 0) {
-      setBanner({ type: 'err', text: 'Only PDF files (.pdf) are supported in the Bulk AI Uploader.' });
+    setPublishing(false);
+    if (succeeded > 0) {
+      playSuccess();
+    }
+
+    if (failed === 0) {
+      setBanner({
+        type: 'ok',
+        text: `Live in Database! ${succeeded} PDF${succeeded > 1 ? 's' : ''} saved globally to Firestore — immediately visible to every student on all devices.`,
+      });
+    } else {
+      setBanner({
+        type: 'err',
+        text: `Published ${succeeded} PDFs to database, ${failed} failed. Failed rows remain selected so you can retry.`,
+      });
+    }
+  };
+
+  const handleFilesAdded = async (fileList: FileList | File[]) => {
+    const rawFiles = Array.from(fileList);
+    const extractedPdfs: File[] = [];
+    const zipFiles = rawFiles.filter(
+      (f) => f.name.toLowerCase().endsWith('.zip') || f.type === 'application/zip' || f.type === 'application/x-zip-compressed'
+    );
+
+    for (const f of rawFiles) {
+      if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+        extractedPdfs.push(f);
+      }
+    }
+
+    if (zipFiles.length > 0) {
+      setExtractingBundle(true);
+      setBanner({
+        type: 'info',
+        text: `Unpacking ${zipFiles.length} ZIP bundle${zipFiles.length > 1 ? 's' : ''}...`,
+      });
+      try {
+        for (const zFile of zipFiles) {
+          const zip = await JSZip.loadAsync(zFile);
+          const entries = Object.values(zip.files).filter(
+            (entry) =>
+              !entry.dir &&
+              !entry.name.startsWith('__MACOSX/') &&
+              entry.name.toLowerCase().endsWith('.pdf')
+          );
+          for (const entry of entries) {
+            const blob = await entry.async('blob');
+            const baseName = entry.name.split('/').pop() || entry.name;
+            extractedPdfs.push(new File([blob], baseName, { type: 'application/pdf' }));
+          }
+        }
+      } catch (err) {
+        setBanner({
+          type: 'err',
+          text: `Could not read ZIP bundle: ${err instanceof Error ? err.message : 'Invalid archive'}`,
+        });
+      } finally {
+        setExtractingBundle(false);
+      }
+    }
+
+    if (extractedPdfs.length === 0) {
+      setBanner({
+        type: 'err',
+        text: 'Drop PDF files (.pdf) or a ZIP bundle (.zip) containing PDFs.',
+      });
       return;
     }
 
     const existingKeys = new Set(plans.map((p) => `${p.fileName}::${p.file.size}`));
-    const freshFiles = incoming.filter((f) => !existingKeys.has(`${f.name}::${f.size}`));
+    const freshFiles = extractedPdfs.filter((f) => !existingKeys.has(`${f.name}::${f.size}`));
 
     if (freshFiles.length === 0) {
       setBanner({ type: 'info', text: 'Those PDF files are already in your upload queue.' });
@@ -268,12 +457,30 @@ export function BulkAiPdfUploaderPanel({
     );
 
     setPlans((prev) => [...newlyClassified, ...prev]);
-    setBanner({
-      type: 'ok',
-      text: `Added ${newlyClassified.length} PDF${newlyClassified.length > 1 ? 's' : ''} to queue. Auto-sorting JEE/NEET tracks, chapters & categories...`,
-    });
 
-    void runGeminiClassification(newlyClassified);
+    const readyNow = newlyClassified.filter(
+      (p) => p.confidence !== 'review' && Boolean(p.subjectId) && Boolean(p.chapterId)
+    );
+    const needsReviewNow = newlyClassified.filter(
+      (p) => p.confidence === 'review' || !p.subjectId || !p.chapterId
+    );
+
+    if (autoUploadImmediate && readyNow.length > 0) {
+      setBanner({
+        type: 'info',
+        text: `Instant Upload ON: Uploading ${readyNow.length} matched PDF${readyNow.length > 1 ? 's' : ''} straight to the shared Firestore database...${needsReviewNow.length > 0 ? ` (${needsReviewNow.length} flagged for AI/manual review)` : ''}`,
+      });
+      void publishBatch(readyNow, true);
+      if (needsReviewNow.length > 0) {
+        void runGeminiClassification(needsReviewNow);
+      }
+    } else {
+      setBanner({
+        type: 'ok',
+        text: `Added ${newlyClassified.length} PDF${newlyClassified.length > 1 ? 's' : ''} to queue. Auto-sorting JEE/NEET tracks, chapters & categories...`,
+      });
+      void runGeminiClassification(newlyClassified);
+    }
   };
 
   const updatePlanRow = (
@@ -413,146 +620,10 @@ export function BulkAiPdfUploaderPanel({
   };
 
   const handlePublishSelected = async () => {
-    if (!authorized) {
-      setBanner({
-        type: 'err',
-        text: 'Unauthorized account. Only authorized Admin Gmail accounts can publish PDFs.',
-      });
-      return;
-    }
-
     const queue = plans.filter(
       (p) => p.selected && (p.status === 'ready' || p.status === 'error')
     );
-
-    if (queue.length === 0) {
-      setBanner({
-        type: 'info',
-        text: 'Select at least one ready PDF row to publish.',
-      });
-      return;
-    }
-
-    // Ensure every selected item has a valid subject and chapter
-    const invalid = queue.find((p) => !p.subjectId || !p.chapterId || !p.cleanTitle.trim());
-    if (invalid) {
-      setBanner({
-        type: 'err',
-        text: `"${invalid.fileName}" is missing a chapter or title. Please assign a chapter before publishing.`,
-      });
-      return;
-    }
-
-    setPublishing(true);
-    setBanner(null);
-    setPublishProgress({ done: 0, total: queue.length });
-
-    let succeeded = 0;
-    let failed = 0;
-    let cursor = 0;
-    const CONCURRENCY = 2;
-
-    const processOne = async (plan: ClassifiedPdfPlan) => {
-      setPlans((prev) =>
-        prev.map((p) =>
-          p.id === plan.id ? { ...p, status: 'uploading', errorMessage: undefined } : p
-        )
-      );
-
-      try {
-        const uploaded = await uploadPlatformFile({
-          folder: 'materials',
-          file: plan.file,
-          kind: 'document',
-        });
-
-        const chapterObj = chapterMap.get(plan.chapterId);
-        const subjectObj = subjectMap.get(plan.subjectId);
-        const cleanChapName = chapterObj
-          ? stripChapterNumberPrefix(chapterObj.name)
-          : 'Chapter';
-        const cleanTitle = plan.cleanTitle.trim().slice(0, 195);
-        const cleanSlug = generateCleanSlug(cleanTitle, 'material');
-        const seoDescription = `Download ${cleanTitle} (${plan.resourceType}) for ${cleanChapName} (${subjectObj?.name ?? 'Exam Prep'}) on Prepskm.`.slice(
-          0,
-          300
-        );
-
-        await saveMaterial(
-          {
-            id: makeSafeDocId('mat'),
-            title: cleanTitle,
-            slug: cleanSlug,
-            seoSlug: cleanSlug,
-            seoDescription,
-            isPublished: true,
-            subjectId: plan.subjectId,
-            chapterId: plan.chapterId,
-            sectionName: plan.resourceType,
-            resourceType: plan.resourceType,
-            mediaType: 'pdf',
-            cohorts: plan.cohorts,
-            fileUrl: uploaded.downloadUrl,
-            storagePath: uploaded.storagePath || undefined,
-            fileName: plan.fileName,
-            fileSizeBytes: plan.file.size,
-            mimeType: plan.file.type || 'application/pdf',
-            uploadedBy: firebaseUser?.uid,
-          },
-          false
-        );
-
-        succeeded += 1;
-        setPlans((prev) =>
-          prev.map((p) =>
-            p.id === plan.id
-              ? { ...p, status: 'published', selected: false, errorMessage: undefined }
-              : p
-          )
-        );
-      } catch (err) {
-        failed += 1;
-        const msg = err instanceof Error ? err.message : 'Upload failed';
-        setPlans((prev) =>
-          prev.map((p) =>
-            p.id === plan.id ? { ...p, status: 'error', errorMessage: msg } : p
-          )
-        );
-      } finally {
-        setPublishProgress((prev) => ({ ...prev, done: prev.done + 1 }));
-      }
-    };
-
-    const worker = async () => {
-      while (cursor < queue.length) {
-        const item = queue[cursor];
-        cursor += 1;
-        if (item) {
-          await processOne(item);
-        }
-      }
-    };
-
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker())
-    );
-
-    setPublishing(false);
-    if (succeeded > 0) {
-      playSuccess();
-    }
-
-    if (failed === 0) {
-      setBanner({
-        type: 'ok',
-        text: `Published ${succeeded} PDF${succeeded > 1 ? 's' : ''} into their exact JEE/NEET chapters with automatic Dropper mirroring!`,
-      });
-    } else {
-      setBanner({
-        type: 'err',
-        text: `Published ${succeeded} PDFs, ${failed} failed. Failed rows remain selected so you can retry.`,
-      });
-    }
+    await publishBatch(queue, false);
   };
 
   if (!authorized) {
@@ -592,16 +663,41 @@ export function BulkAiPdfUploaderPanel({
           </div>
         </div>
 
-        {/* Multi-PDF Dropzone */}
+        {/* Instant Database Auto-Publish Control Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-emerald-200">
+            <Database className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              <strong className="font-bold text-white">Global Cloud Database Sync:</strong> Every
+              PDF (inline &amp; chunked up to 15 MB) is saved directly in Firestore so every student
+              on every device sees it instantly.
+            </span>
+          </div>
+          <label className="inline-flex items-center gap-2 cursor-pointer shrink-0 font-bold text-white">
+            <input
+              type="checkbox"
+              checked={autoUploadImmediate}
+              onChange={(e) => {
+                playClick();
+                setAutoUploadImmediate(e.target.checked);
+              }}
+              className="h-4 w-4 rounded accent-emerald-500 cursor-pointer"
+            />
+            <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <span>Instant Auto-Upload on Drop</span>
+          </label>
+        </div>
+
+        {/* Multi-PDF & ZIP Bundle Dropzone */}
         <input
           ref={fileInputRef}
           type="file"
           multiple
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.zip,application/zip,application/x-zip-compressed"
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
-              handleFilesAdded(e.target.files);
+              void handleFilesAdded(e.target.files);
               e.target.value = '';
             }
           }}
@@ -616,7 +712,7 @@ export function BulkAiPdfUploaderPanel({
             e.preventDefault();
             setDragActive(false);
             if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-              handleFilesAdded(e.dataTransfer.files);
+              void handleFilesAdded(e.dataTransfer.files);
             }
           }}
           onClick={() => fileInputRef.current?.click()}
@@ -634,9 +730,18 @@ export function BulkAiPdfUploaderPanel({
               : 'border-slate-700/90 hover:border-sky-400/70 bg-[#090F1D]'
           }`}
         >
-          <UploadCloud className="w-10 h-10 text-sky-400 mx-auto mb-2.5" />
+          {extractingBundle ? (
+            <Loader2 className="w-10 h-10 text-sky-400 mx-auto mb-2.5 animate-spin" />
+          ) : (
+            <div className="flex items-center justify-center gap-3 mb-2.5">
+              <UploadCloud className="w-10 h-10 text-sky-400" />
+              <FileArchive className="w-8 h-8 text-emerald-400" />
+            </div>
+          )}
           <p className="text-sm sm:text-base font-bold text-white">
-            Drop 100+ PDFs here or click to browse files
+            {extractingBundle
+              ? 'Unpacking PDF bundle...'
+              : 'Drop 100+ PDFs or a .ZIP PDF Bundle here — Auto-uploads straight to Database'}
           </p>
           <p className="text-xs text-slate-400 mt-1">
             Example filenames:{' '}
@@ -647,9 +752,9 @@ export function BulkAiPdfUploaderPanel({
             <span className="text-slate-300">
               NEET_Biomolecules_Short_Notes.pdf
             </span>
-            ,{' '}
-            <span className="text-slate-300">
-              JEE_Class11_Rotational_Motion_DPP.pdf
+            , or{' '}
+            <span className="text-emerald-300 font-semibold">
+              JEE_Physics_Bundle.zip
             </span>
           </p>
         </div>

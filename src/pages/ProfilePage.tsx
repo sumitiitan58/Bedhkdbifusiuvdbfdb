@@ -171,7 +171,8 @@ export default function ProfilePage() {
             <div
               role="tablist"
               aria-label="Profile sections"
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/90 border border-slate-300/70 dark:border-slate-800"
+              className="inline-flex items-center gap-1 p-1 preps-surface-subcard"
+              style={{ borderRadius: 'var(--radius-btn)' }}
             >
               <button
                 type="button"
@@ -179,11 +180,12 @@ export default function ProfilePage() {
                 data-testid="profile-tab-overview"
                 aria-selected={activeTab === 'profile'}
                 onClick={() => handleTabChange('profile')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'profile'
-                    ? 'bg-[#2563EB] text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                    ? 'preps-btn-primary'
+                    : 'preps-text-secondary hover:preps-text-primary'
                 }`}
+                style={{ borderRadius: 'calc(var(--radius-btn) - 2px)' }}
               >
                 <UserCircle2 className="w-3.5 h-3.5" />
                 <span>Profile</span>
@@ -194,11 +196,12 @@ export default function ProfilePage() {
                 data-testid="profile-tab-settings"
                 aria-selected={activeTab === 'settings'}
                 onClick={() => handleTabChange('settings')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'settings'
-                    ? 'bg-[#2563EB] text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                    ? 'preps-btn-primary'
+                    : 'preps-text-secondary hover:preps-text-primary'
                 }`}
+                style={{ borderRadius: 'calc(var(--radius-btn) - 2px)' }}
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Settings</span>

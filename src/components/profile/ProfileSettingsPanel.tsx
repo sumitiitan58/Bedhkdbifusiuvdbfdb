@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ReusableCard } from '../ReusableCard';
 import { ThemeSelectorGrid } from '../theme/ThemeSelectorGrid';
+import { LayoutStyleSelector } from '../theme/LayoutStyleSelector';
 import { useTheme } from '../../context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../context/LanguageContext';
 import {
@@ -53,7 +54,12 @@ export function ProfileSettingsPanel() {
 
   return (
     <div className="space-y-6" data-testid="profile-settings-panel">
-      {/* SECTION 1: 16 STUDENT UI STYLES (Synced live with Navbar Theme Studio) */}
+      {/* SECTION 0: 8 SWITCHABLE UI SHELL & NAVIGATION LAYOUT STYLES */}
+      <ReusableCard>
+        <LayoutStyleSelector />
+      </ReusableCard>
+
+      {/* SECTION 1: 16 STUDENT VISUAL THEMES (Distinct Color Palette per Theme) */}
       <ReusableCard className="space-y-5">
         <div
           className="space-y-1 pb-4"
@@ -61,17 +67,17 @@ export function ProfileSettingsPanel() {
         >
           <p className="text-xs font-bold preps-text-accent flex items-center gap-1.5">
             <Palette className="w-3.5 h-3.5" />
-            <span>Appearance · Theme Studio</span>
+            <span>Appearance · 16 Distinct Color Palettes</span>
           </p>
           <h2 className="font-display text-2xl font-bold preps-text-primary">
-            Choose Your UI Style (16 Full-Site Themes)
+            Choose Your Theme &amp; Color Palette
           </h2>
           <p className="text-sm preps-text-secondary">
             Active style:{' '}
             <strong className="font-semibold preps-text-primary">
               {activeThemeConfig.name}
             </strong>{' '}
-            · Synced instantly with the Navbar Theme Switcher and saved on this device.
+            · Each theme applies a unique color palette, typography, and surface geometry across every page.
           </p>
         </div>
 
@@ -82,10 +88,10 @@ export function ProfileSettingsPanel() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <ReusableCard className="lg:col-span-6 space-y-5">
           <div>
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="font-display text-lg font-bold preps-text-primary">
               Theme Mode &amp; Eye Comfort
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            <p className="text-xs preps-text-secondary mt-0.5">
               Quickly switch between Dark, Light, or Sepia modes, or fine-tune reading comfort.
             </p>
           </div>
@@ -104,36 +110,28 @@ export function ProfileSettingsPanel() {
                     playClick();
                     setTheme(mode.id);
                   }}
-                  className={`flex flex-col items-start gap-1.5 p-3 rounded-xl border text-left transition-colors ${
-                    active
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-white/70 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]/60'
+                  className={`flex flex-col items-start gap-1.5 p-3 text-left transition-all ${
+                    active ? 'preps-btn-primary' : 'preps-btn-secondary'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-bold whitespace-nowrap">{mode.label}</span>
-                  <span
-                    className={`text-[11px] leading-tight ${
-                      active ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {mode.detail}
-                  </span>
+                  <span className="text-[11px] leading-tight opacity-80">{mode.detail}</span>
                 </button>
               );
             })}
           </div>
 
           {/* Toggle Rows */}
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 pt-1">
+          <div className="divide-y pt-1" style={{ borderColor: 'var(--border-color)' }}>
             {/* Paper E-Ink Eye-Care */}
             <div className="py-3 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <BookOpenText className="w-4 h-4 text-[#EA580C] dark:text-[#FF7A00] shrink-0" />
+                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                  <BookOpenText className="w-4 h-4 preps-text-accent shrink-0" />
                   <span>Warm Paper Eye-Care Filter</span>
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs preps-text-secondary mt-0.5">
                   Softens glare across notes &amp; mocks during marathon late-night sessions
                 </p>
               </div>
@@ -145,10 +143,8 @@ export function ProfileSettingsPanel() {
                   playToggle(!paperEyeCare);
                   togglePaperEyeCare();
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
-                  paperEyeCare
-                    ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                  paperEyeCare ? 'preps-btn-primary' : 'preps-btn-secondary'
                 }`}
               >
                 {paperEyeCare ? 'Enabled' : 'Off'}
@@ -156,13 +152,16 @@ export function ProfileSettingsPanel() {
             </div>
 
             {/* Lite Low-Data Mode */}
-            <div className="py-3 flex items-center justify-between gap-4">
+            <div
+              className="py-3 flex items-center justify-between gap-4"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-[#2563EB] dark:text-[#38BDF8] shrink-0" />
+                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 preps-text-accent shrink-0" />
                   <span>Lite Performance Mode</span>
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs preps-text-secondary mt-0.5">
                   Hides decorative grids &amp; background textures for ultra-fast low-end devices
                 </p>
               </div>
@@ -174,10 +173,8 @@ export function ProfileSettingsPanel() {
                   playToggle(!liteMode);
                   toggleLiteMode();
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
-                  liteMode
-                    ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                  liteMode ? 'preps-btn-primary' : 'preps-btn-secondary'
                 }`}
               >
                 {liteMode ? 'Enabled' : 'Off'}
@@ -185,17 +182,20 @@ export function ProfileSettingsPanel() {
             </div>
 
             {/* UI & Exam Sound Effects */}
-            <div className="pt-3 flex items-center justify-between gap-4">
+            <div
+              className="pt-3 flex items-center justify-between gap-4"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <p className="text-sm font-semibold preps-text-primary flex items-center gap-1.5">
                   {soundOn ? (
-                    <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <Volume2 className="w-4 h-4 preps-text-accent shrink-0" />
                   ) : (
-                    <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
+                    <VolumeX className="w-4 h-4 preps-text-secondary shrink-0" />
                   )}
                   <span>UI &amp; Exam Sound Effects</span>
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs preps-text-secondary mt-0.5">
                   Tactile clicks, completion chimes, and CBT countdown alerts
                 </p>
               </div>
@@ -209,10 +209,8 @@ export function ProfileSettingsPanel() {
                   setSoundOn(next);
                   if (next) playToggle(true);
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
-                  soundOn
-                    ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                    : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                className={`px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                  soundOn ? 'preps-btn-primary' : 'preps-btn-secondary'
                 }`}
               >
                 {soundOn ? 'Sound On' : 'Muted'}
@@ -225,18 +223,18 @@ export function ProfileSettingsPanel() {
         <ReusableCard className="lg:col-span-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#2563EB] dark:text-[#38BDF8]" />
+              <h2 className="font-display text-lg font-bold preps-text-primary flex items-center gap-2">
+                <Globe className="w-4 h-4 preps-text-accent" />
                 <span>Interface Language</span>
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              <p className="text-xs preps-text-secondary mt-0.5">
                 Current:{' '}
-                <strong className="font-semibold text-slate-900 dark:text-white">
+                <strong className="font-semibold preps-text-primary">
                   {currentLanguageMeta.nativeLabel} ({currentLanguageMeta.label})
                 </strong>
               </p>
             </div>
-            <span className="font-mono text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-xs font-bold uppercase preps-text-secondary">
               {lang}
             </span>
           </div>
@@ -257,19 +255,13 @@ export function ProfileSettingsPanel() {
                     playClick();
                     setLang(opt.code);
                   }}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl border text-left transition-colors ${
-                    selected
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-white/70 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]/60'
+                  className={`flex items-center justify-between gap-2 px-3.5 py-3 text-left transition-all ${
+                    selected ? 'preps-btn-primary' : 'preps-btn-secondary'
                   }`}
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-bold truncate">{opt.nativeLabel}</p>
-                    <p
-                      className={`text-[11px] truncate ${
-                        selected ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
+                    <p className="text-[11px] truncate opacity-80">
                       {opt.label} · {opt.region}
                     </p>
                   </div>

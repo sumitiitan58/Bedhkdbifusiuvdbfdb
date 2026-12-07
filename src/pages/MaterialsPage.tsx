@@ -1243,34 +1243,34 @@ export default function MaterialsPage() {
              MAIN VIEW — Unified Study Materials + Inline Chapter DPPs
              ================================================================ */
           <>
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] text-blue-600 dark:text-[#C6FF00]">
+            <div className="flex flex-col gap-4">
+              <div className="space-y-1.5 max-w-3xl">
+                <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] preps-text-accent">
                   Chapter Library &amp; Inline DPPs · {selectedCohortLabel}
                 </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                  <span className="hand-underscore-blue">Study Materials</span>
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold preps-text-primary tracking-tight">
+                  <span>Study Materials</span>
                 </h1>
-                <p className="text-base text-slate-600 dark:text-slate-400 max-w-2xl">
+                <p className="text-sm sm:text-base preps-text-secondary leading-relaxed">
                   Revise chapter-wise Short Notes, Formula Sheets, Mind Maps, and PYQs — or switch to Inline Chapter DPPs for timed practice right here.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
                   aria-label="Study materials workspace mode"
-                  className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                  className="preps-surface-subcard inline-flex flex-wrap items-center gap-1 p-1.5"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={libraryMode === 'chapters'}
                     onClick={() => handleSwitchMode('chapters')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
                       libraryMode === 'chapters'
-                        ? 'bg-[#0B1B3B] text-white dark:bg-[#2563EB] shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B3B] dark:hover:text-white'
+                        ? 'preps-btn-primary'
+                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
                     }`}
                   >
                     <BookOpen className="w-4 h-4" />
@@ -1284,10 +1284,10 @@ export default function MaterialsPage() {
                     role="tab"
                     aria-selected={libraryMode === 'formula-sheets'}
                     onClick={() => handleSwitchMode('formula-sheets')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
                       libraryMode === 'formula-sheets'
-                        ? 'bg-[#0284C7] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B3B] dark:hover:text-white'
+                        ? 'preps-btn-primary'
+                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
                     }`}
                   >
                     <FileSpreadsheet className="w-4 h-4" />
@@ -1301,10 +1301,10 @@ export default function MaterialsPage() {
                     role="tab"
                     aria-selected={libraryMode === 'dpps'}
                     onClick={() => handleSwitchMode('dpps')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
                       libraryMode === 'dpps'
-                        ? 'bg-[#F97316] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0B1B3B] dark:hover:text-white'
+                        ? 'preps-btn-primary'
+                        : 'rounded-lg preps-text-secondary hover:preps-text-primary'
                     }`}
                   >
                     <ClipboardList className="w-4 h-4" />
@@ -1324,7 +1324,8 @@ export default function MaterialsPage() {
               <div
                 role="tablist"
                 aria-label="Study material subjects"
-                className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-4"
+                className="flex flex-wrap items-center gap-2 border-b pb-4"
+                style={{ borderColor: 'var(--border-color)' }}
               >
                 {(libraryMode === 'dpps' || libraryMode === 'formula-sheets') && (
                   <button
@@ -1335,20 +1336,14 @@ export default function MaterialsPage() {
                       playClick();
                       setSelectedSubjectId('all');
                     }}
-                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold transition-all whitespace-nowrap ${
                       selectedSubjectId === 'all' || !selectedSubjectId
-                        ? 'bg-[#0B1B3B] text-white dark:bg-[#2563EB] shadow-xs'
-                        : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'preps-btn-primary'
+                        : 'preps-btn-secondary'
                     }`}
                   >
                     <span>All Subjects</span>
-                    <span
-                      className={`font-mono text-xs tabular-nums ${
-                        selectedSubjectId === 'all' || !selectedSubjectId
-                          ? 'text-white/80'
-                          : 'text-slate-400'
-                      }`}
-                    >
+                    <span className="font-mono text-xs tabular-nums opacity-80">
                       {libraryMode === 'dpps' ? cohortDpps.length : cohortFormulaSheets.length}
                     </span>
                   </button>
@@ -1372,18 +1367,12 @@ export default function MaterialsPage() {
                         playClick();
                         setSelectedSubjectId(sub.id);
                       }}
-                      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${
-                        active
-                          ? 'bg-[#0B1B3B] text-white dark:bg-[#2563EB] shadow-xs'
-                          : 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold transition-all whitespace-nowrap ${
+                        active ? 'preps-btn-primary' : 'preps-btn-secondary'
                       }`}
                     >
                       <span>{sub.name}</span>
-                      <span
-                        className={`font-mono text-xs tabular-nums ${
-                          active ? 'text-white/80' : 'text-slate-400'
-                        }`}
-                      >
+                      <span className="font-mono text-xs tabular-nums opacity-80">
                         {subCount}
                       </span>
                     </button>
@@ -1401,7 +1390,7 @@ export default function MaterialsPage() {
                         ? 'Search Formula Sheets'
                         : 'Search chapters'}
                   </label>
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 preps-text-secondary absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="chapter-search"
                     type="search"
@@ -1414,7 +1403,8 @@ export default function MaterialsPage() {
                     }
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm preps-surface-subcard focus:outline-none focus:ring-2"
+                    style={{ borderRadius: 'var(--radius-input)' }}
                   />
                 </div>
 
@@ -1433,7 +1423,8 @@ export default function MaterialsPage() {
                       else nextParams.delete('track');
                       setSearchParams(nextParams, { replace: true });
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium preps-surface-subcard focus:outline-none"
+                    style={{ borderRadius: 'var(--radius-input)' }}
                   >
                     <option value={cohortId}>My Active Track</option>
                     <option value="all">All Classes &amp; Exam Tracks</option>
@@ -1454,10 +1445,8 @@ export default function MaterialsPage() {
                         setOnlyBookmarked((b) => !b);
                       }}
                       aria-pressed={onlyBookmarked}
-                      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
-                        onlyBookmarked
-                          ? 'bg-[#F97316] text-white border-[#F97316]'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#2563EB]'
+                      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-all ${
+                        onlyBookmarked ? 'preps-btn-primary' : 'preps-btn-secondary'
                       }`}
                     >
                       <Bookmark className="w-4 h-4" />
@@ -1478,17 +1467,15 @@ export default function MaterialsPage() {
                           playClick();
                           setFormulaClassFilter(cls);
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                          formulaClassFilter === cls
-                            ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                            : 'border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-sky-400/60'
+                        className={`px-3 py-1.5 text-xs font-bold transition-all ${
+                          formulaClassFilter === cls ? 'preps-btn-primary' : 'preps-btn-secondary'
                         }`}
                       >
                         {cls === 'all' ? 'All Classes (11th + 12th)' : cls}
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs font-mono text-slate-400 tabular-nums">
+                  <p className="text-xs font-mono preps-text-secondary tabular-nums">
                     Showing {filteredFormulaSheets.length} of {cohortFormulaSheets.length} Formula Sheets
                   </p>
                 </div>

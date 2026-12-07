@@ -150,7 +150,7 @@
           var storedLegacy = localStorage.getItem('prepskm_ui_style_v1');
           var legacyMode = localStorage.getItem('prepskm_theme_mode_v3') || 'dark';
 
-          var resolved = 'prepskm-dark';
+          var resolved = 'esports-hud';
           if (storedTheme && themeModes[storedTheme]) {
             resolved = storedTheme;
           } else if (storedTheme && legacyMap[storedTheme]) {
@@ -170,6 +170,18 @@
           root.setAttribute('data-theme', resolved);
           root.dataset.uiStyle = resolved;
           root.dataset.themeMode = mode;
+          var validLayouts = {
+            'classic-left': true,
+            'top-bar-only': true,
+            'right-rail': true,
+            'floating-dock': true,
+            'expanded-sidebar': true,
+            'floating-pill-nav': true,
+            'compact-minimal': true,
+            'dual-studio': true,
+          };
+          var savedLayout = localStorage.getItem('prepskm_layout_style');
+          root.setAttribute('data-layout-style', savedLayout && validLayouts[savedLayout] ? savedLayout : 'classic-left');
           if (mode === 'dark') {
             root.classList.add('dark');
             root.style.colorScheme = 'dark';
@@ -183,9 +195,10 @@
           }
         } catch (e) {
           document.documentElement.classList.add('dark');
-          document.documentElement.setAttribute('data-theme', 'prepskm-dark');
+          document.documentElement.setAttribute('data-theme', 'esports-hud');
+          document.documentElement.setAttribute('data-layout-style', 'classic-left');
           document.documentElement.dataset.themeMode = 'dark';
-          document.documentElement.dataset.uiStyle = 'prepskm-dark';
+          document.documentElement.dataset.uiStyle = 'esports-hud';
           document.documentElement.style.colorScheme = 'dark';
         }
       })();

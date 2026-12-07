@@ -175,6 +175,19 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidMaterialPdfChunk(data, materialId, chunkId) {
+      return data.keys().hasAll(['id', 'materialId', 'index', 'totalChunks', 'data', 'mimeType', 'fileName', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'materialId', 'index', 'totalChunks', 'data', 'mimeType', 'fileName', 'createdAt']) &&
+        data.id == chunkId &&
+        data.materialId == materialId &&
+        data.index is number && data.index >= 0 && data.index < 60 &&
+        data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 60 &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 550000 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+        data.createdAt is timestamp;
+    }
+
     function isValidLecture(data, lectureId) {
       return data.keys().hasAll(['id', 'title', 'subjectId', 'chapterId', 'lectureNumber', 'cohorts', 'videoUrl', 'durationMinutes', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'title', 'subjectId', 'chapterId', 'lectureNumber', 'cohorts', 'videoUrl', 'thumbnailUrl', 'description', 'sectionName', 'seoSlug', 'storagePath', 'durationMinutes', 'notesUrl', 'createdAt', 'updatedAt']) &&
@@ -566,7 +579,7 @@ service cloud.firestore {
       allow delete: if isValidId(chapterId) && isAdmin();
     }
 
-    // 6. Study Materials
+    // 6. Study Materials + Shared Chunked PDF Storage
     match /materials/{materialId} {
       allow get: if isValidId(materialId);
       allow list: if true;
@@ -575,6 +588,18 @@ service cloud.firestore {
       allow update: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming(), materialId) &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isValidId(materialId) && isAdmin();
+
+      match /pdfChunks/{chunkId} {
+        allow get: if isValidId(materialId) && isValidId(chunkId);
+        allow list: if isValidId(materialId);
+        allow create: if isValidId(materialId) && isValidId(chunkId) && isAdmin() &&
+          isValidMaterialPdfChunk(incoming(), materialId, chunkId) &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(materialId) && isValidId(chunkId) && isAdmin() &&
+          isValidMaterialPdfChunk(incoming(), materialId, chunkId) &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(materialId) && isValidId(chunkId) && isAdmin();
+      }
     }
 
     // 7. Video Lectures

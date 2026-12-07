@@ -12,44 +12,110 @@ export const WEEK_DAY_LABELS: Record<WeeklyDay, string> = {
   Sun: 'Sunday',
 };
 
+const JS_DAY_TO_WEEKLY: WeeklyDay[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function getTodayWeeklyDay(date: Date = new Date()): WeeklyDay {
+  return JS_DAY_TO_WEEKLY[date.getDay()] ?? 'Mon';
+}
+
+export function getCurrentWeekRangeLabel(date: Date = new Date()): string {
+  const day = date.getDay(); // 0 = Sun, 1 = Mon, ...
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + diffToMonday);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+
+  const monMonth = SHORT_MONTHS[monday.getMonth()];
+  const sunMonth = SHORT_MONTHS[sunday.getMonth()];
+
+  if (monMonth === sunMonth) {
+    return `${monMonth} ${monday.getDate()} – ${sunday.getDate()}`;
+  }
+  return `${monMonth} ${monday.getDate()} – ${sunMonth} ${sunday.getDate()}`;
+}
+
+export function formatScheduleDurationBadge(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  if (safe >= 60 && safe % 60 === 0) {
+    const hrs = safe / 60;
+    return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`;
+  }
+  if (safe >= 60) {
+    const hrs = Math.floor(safe / 60);
+    const rem = safe % 60;
+    return `${hrs}h ${rem}m`;
+  }
+  return `${safe} min`;
+}
+
 export function createDefaultWeeklySchedule(): WeeklyScheduleItem[] {
   return [
     {
       id: 'ws-mon-1',
       day: 'Mon',
-      timeSlot: '06:30 – 08:30',
+      timeSlot: '08:30 AM',
       subject: 'Physics',
-      topic: 'Electrostatics & Gauss Law — Concept + 20 PYQs',
-      durationMinutes: 120,
-      completed: false,
+      topic: 'Electrostatics PYQs',
+      durationMinutes: 90,
+      completed: true,
       priority: 'High',
     },
     {
       id: 'ws-mon-2',
       day: 'Mon',
-      timeSlot: '17:00 – 18:30',
+      timeSlot: '11:00 AM',
       subject: 'Chemistry',
-      topic: 'NCERT Chemical Bonding & VSEPR Table Drill',
-      durationMinutes: 90,
+      topic: 'Organic DPPs',
+      durationMinutes: 60,
+      completed: false,
+      priority: 'High',
+    },
+    {
+      id: 'ws-mon-3',
+      day: 'Mon',
+      timeSlot: '04:00 PM',
+      subject: 'NTA CBT',
+      topic: 'Mock Test #08',
+      durationMinutes: 180,
+      completed: false,
+      priority: 'High',
+    },
+    {
+      id: 'ws-mon-4',
+      day: 'Mon',
+      timeSlot: '08:00 PM',
+      subject: 'Maths',
+      topic: 'Calculus Whiteboard',
+      durationMinutes: 75,
       completed: false,
       priority: 'Normal',
     },
     {
       id: 'ws-tue-1',
       day: 'Tue',
-      timeSlot: '06:30 – 08:30',
+      timeSlot: '08:30 AM',
       subject: 'Mathematics',
-      topic: 'Definite Integration — King & Queen Properties',
-      durationMinutes: 120,
+      topic: 'Definite Integration PYQs',
+      durationMinutes: 90,
       completed: false,
       priority: 'High',
     },
     {
       id: 'ws-tue-2',
       day: 'Tue',
-      timeSlot: '18:00 – 19:15',
+      timeSlot: '11:30 AM',
       subject: 'Physics',
-      topic: 'Current Electricity Circuit Reductions DPP',
+      topic: 'Current Electricity DPP',
+      durationMinutes: 60,
+      completed: false,
+      priority: 'Normal',
+    },
+    {
+      id: 'ws-tue-3',
+      day: 'Tue',
+      timeSlot: '05:00 PM',
+      subject: 'Chemistry',
+      topic: 'Chemical Bonding NCERT Map',
       durationMinutes: 75,
       completed: false,
       priority: 'Normal',
@@ -57,82 +123,132 @@ export function createDefaultWeeklySchedule(): WeeklyScheduleItem[] {
     {
       id: 'ws-wed-1',
       day: 'Wed',
-      timeSlot: '06:30 – 08:30',
+      timeSlot: '08:30 AM',
       subject: 'Chemistry',
-      topic: 'Chemical Kinetics Rate Orders + Half-Life Numericals',
-      durationMinutes: 120,
+      topic: 'Chemical Kinetics Numericals',
+      durationMinutes: 90,
       completed: false,
       priority: 'High',
     },
     {
       id: 'ws-wed-2',
       day: 'Wed',
-      timeSlot: '17:30 – 19:00',
+      timeSlot: '02:00 PM',
       subject: 'Biology',
-      topic: 'NCERT Cell Cycle, Genetics & Active Recall Diagrams',
+      topic: 'Genetics Active Recall Diagrams',
       durationMinutes: 90,
+      completed: false,
+      priority: 'Normal',
+    },
+    {
+      id: 'ws-wed-3',
+      day: 'Wed',
+      timeSlot: '07:30 PM',
+      subject: 'Physics',
+      topic: 'Formula Clash Speed Sprint',
+      durationMinutes: 45,
       completed: false,
       priority: 'Normal',
     },
     {
       id: 'ws-thu-1',
       day: 'Thu',
-      timeSlot: '06:30 – 08:30',
+      timeSlot: '08:30 AM',
       subject: 'Physics',
-      topic: 'Rotational Motion Torque & Pure Rolling Problems',
-      durationMinutes: 120,
+      topic: 'Rotational Motion Torque PYQs',
+      durationMinutes: 90,
       completed: false,
       priority: 'High',
     },
     {
       id: 'ws-thu-2',
       day: 'Thu',
-      timeSlot: '18:00 – 19:30',
+      timeSlot: '12:00 PM',
       subject: 'Mathematics',
-      topic: 'Matrices, Determinants & Adjoint Properties',
-      durationMinutes: 90,
+      topic: 'Matrices & Determinants DPP',
+      durationMinutes: 75,
+      completed: false,
+      priority: 'Normal',
+    },
+    {
+      id: 'ws-thu-3',
+      day: 'Thu',
+      timeSlot: '06:00 PM',
+      subject: 'Chemistry',
+      topic: 'GOC & Isomerism Whiteboard',
+      durationMinutes: 60,
       completed: false,
       priority: 'Normal',
     },
     {
       id: 'ws-fri-1',
       day: 'Fri',
-      timeSlot: '06:30 – 08:30',
+      timeSlot: '08:30 AM',
       subject: 'Chemistry',
-      topic: 'Organic Reaction Mechanisms & Named Reactions Revision',
-      durationMinutes: 120,
+      topic: 'Named Reactions Revision',
+      durationMinutes: 90,
       completed: false,
       priority: 'High',
     },
     {
       id: 'ws-fri-2',
       day: 'Fri',
-      timeSlot: '17:30 – 19:00',
+      timeSlot: '04:00 PM',
       subject: 'Physics',
-      topic: 'Optics & Modern Physics Formula Sheet Walkthrough',
-      durationMinutes: 90,
+      topic: 'Optics & Modern Physics Sheets',
+      durationMinutes: 75,
+      completed: false,
+      priority: 'Normal',
+    },
+    {
+      id: 'ws-fri-3',
+      day: 'Fri',
+      timeSlot: '08:00 PM',
+      subject: 'Maths',
+      topic: 'Vectors & 3D Geometry PYQs',
+      durationMinutes: 60,
       completed: false,
       priority: 'Normal',
     },
     {
       id: 'ws-sat-1',
       day: 'Sat',
-      timeSlot: '09:00 – 12:00',
-      subject: 'CBT Mock',
-      topic: 'Full-Length Timed NTA CBT Mock Test (No Distractions)',
+      timeSlot: '09:00 AM',
+      subject: 'NTA CBT',
+      topic: 'Full-Length Timed Mock Test',
       durationMinutes: 180,
+      completed: false,
+      priority: 'High',
+    },
+    {
+      id: 'ws-sat-2',
+      day: 'Sat',
+      timeSlot: '04:00 PM',
+      subject: 'Analysis',
+      topic: 'Error Log & Pacing Audit',
+      durationMinutes: 90,
       completed: false,
       priority: 'High',
     },
     {
       id: 'ws-sun-1',
       day: 'Sun',
-      timeSlot: '10:00 – 12:00',
-      subject: 'Analysis',
-      topic: 'Mistake Notebook Review + Weak Chapter Retest',
+      timeSlot: '10:00 AM',
+      subject: 'Revision',
+      topic: 'Mistake Notebook Recovery Drill',
       durationMinutes: 120,
       completed: false,
       priority: 'High',
+    },
+    {
+      id: 'ws-sun-2',
+      day: 'Sun',
+      timeSlot: '05:00 PM',
+      subject: 'Apex Arena',
+      topic: 'Weekly Formula Clash Tournament',
+      durationMinutes: 60,
+      completed: false,
+      priority: 'Normal',
     },
   ];
 }

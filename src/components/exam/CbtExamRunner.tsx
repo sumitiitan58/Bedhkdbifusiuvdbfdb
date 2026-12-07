@@ -577,6 +577,12 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
     return counts;
   }, [answers, markedIds, sortedQuestions, visitedIds]);
 
+  // Ghost Race Mode benchmark (must stay above all early returns to preserve Hook order)
+  const previousTestAttempt = useMemo(
+    () => attempts.find((a) => a.testId === test.id),
+    [attempts, test.id]
+  );
+
   if (sortedQuestions.length === 0) {
     return (
       <ReusableCard className="max-w-xl mx-auto my-10 text-center">
@@ -790,10 +796,6 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
   const resolvedQuestionImg = resolveQuestionImageSrc(currentQ, imageTheme);
 
   // Ghost Race Mode calculation (uses best previous attempt on this test or benchmark pace)
-  const previousTestAttempt = useMemo(
-    () => attempts.find((a) => a.testId === test.id),
-    [attempts, test.id]
-  );
   const elapsedExamSec = Math.max(1, totalDurationSec - remainingSeconds);
   const ghostTargetSecPerQ = previousTestAttempt
     ? Math.max(20, Math.round(previousTestAttempt.totalTimeSeconds / Math.max(1, sortedQuestions.length)))
@@ -1358,9 +1360,7 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
                       kind: 'question',
                     });
                   }}
-                  className={`w-full max-w-[760px] h-auto object-contain mx-auto rounded-lg transition-opacity duration-150 ${
-                    imageLoaded ? 'opacity-100 cursor-zoom-in' : 'opacity-0 pointer-events-none'
-                  }`}
+                  className="w-full max-w-[760px] h-auto object-contain mx-auto rounded-lg cursor-zoom-in opacity-100"
                 />
               </div>
             ) : (

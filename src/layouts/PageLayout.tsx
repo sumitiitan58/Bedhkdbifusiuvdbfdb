@@ -6,7 +6,9 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { MobileBottomNav } from '../components/MobileBottomNav';
 import { OnboardingModal } from '../components/OnboardingModal';
+import { FloatingBottomDock } from '../components/layout/FloatingBottomDock';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 export interface PageLayoutProps {
   children: ReactNode;
@@ -26,13 +28,22 @@ export function PageLayout({
   className = '',
 }: PageLayoutProps) {
   const { migrationNotice, dismissMigrationNotice } = useAuth();
+  const { activeLayoutConfig } = useTheme();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const showBottomBar = !hideFooter && !hideMobileNav;
   const isExamRoom = hideFooter && hideSidebar && hideMobileNav;
 
+  const sidebarPosition = activeLayoutConfig.sidebarPosition;
+  const desktopSidebarHidden = hideSidebar || sidebarPosition === 'none';
+  const forceExpandedSidebar = activeLayoutConfig.sidebarMode === 'expanded';
+  const showDesktopBottomDock = !isExamRoom && !hideSidebar && activeLayoutConfig.showBottomDock;
+
   return (
     <div
+      data-layout-style={activeLayoutConfig.id}
       className={`relative min-h-screen flex transition-colors duration-200 overflow-x-clip ${
+        sidebarPosition === 'right' && !desktopSidebarHidden ? 'lg:flex-row-reverse' : 'flex-row'
+      } ${
         isExamRoom
           ? 'bg-[#FFFFFF] dark:bg-[#060A14] text-[#0F172A] dark:text-[#F8FAFC]'
           : 'preps-obsidian-grid preps-text-primary'
@@ -42,6 +53,9 @@ export function PageLayout({
         <AppSidebar
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
+          position={sidebarPosition === 'right' ? 'right' : 'left'}
+          forceExpanded={forceExpandedSidebar}
+          desktopHidden={desktopSidebarHidden}
         />
       )}
 
@@ -77,7 +91,7 @@ export function PageLayout({
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className={`flex-1 w-full flex flex-col ${
             containerMode === 'contained' ? 'w-full max-w-[1280px] mx-auto px-4 md:px-6 py-8' : ''
-          } ${showBottomBar ? 'pb-24' : ''} ${className}`}
+          } ${showBottomBar || showDesktopBottomDock ? 'pb-24' : ''} ${className}`}
         >
           {children}
         </motion.main>
@@ -85,6 +99,7 @@ export function PageLayout({
         {!hideFooter && <Footer />}
       </div>
 
+      {showDesktopBottomDock && <FloatingBottomDock />}
       {showBottomBar && <MobileBottomNav />}
       <OnboardingModal />
     </div>

@@ -169,9 +169,18 @@ const PRIMARY_ICONS: Record<string, typeof Home> = {
 interface AppSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  position?: 'left' | 'right';
+  forceExpanded?: boolean;
+  desktopHidden?: boolean;
 }
 
-export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
+export function AppSidebar({
+  mobileOpen,
+  onCloseMobile,
+  position = 'left',
+  forceExpanded = false,
+  desktopHidden = false,
+}: AppSidebarProps) {
   const location = useLocation();
   const { isAdmin, openOnboardingModal, cohortId, selectCohort } = useAuth();
   const { allCohorts, attempts, questions, resolvedMistakeIds } = usePlatformData();
@@ -195,11 +204,26 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
     ).length;
   }, [attempts, questions, resolvedMistakeIds]);
 
+  const isDesktopCollapsed = forceExpanded ? false : sidebarCollapsed;
+  const isRightRail = position === 'right';
+
   const renderSidebarInner = (isMobileDrawer: boolean) => {
-    const collapsed = !isMobileDrawer && sidebarCollapsed;
+    const collapsed = !isMobileDrawer && isDesktopCollapsed;
 
     return (
-      <div className="flex flex-col h-full ui-shell-sidebar transition-colors duration-200">
+      <div
+        className="flex flex-col h-full ui-shell-sidebar transition-colors duration-200"
+        style={
+          !isMobileDrawer && isRightRail
+            ? {
+                borderRightWidth: 0,
+                borderLeftWidth: 'var(--border-width)',
+                borderLeftStyle: 'solid',
+                borderLeftColor: 'var(--border-color)',
+              }
+            : undefined
+        }
+      >
         {/* Header / Chevron Rail Toggle */}
         <div
           className={`h-16 flex items-center shrink-0 ${
@@ -238,22 +262,30 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   {t('sidebar.deepTools', 'Deep Tools')}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  toggleSidebarCollapsed();
-                }}
-                aria-label={collapsed ? 'Expand deep tools sidebar' : 'Collapse deep tools sidebar'}
-                title={collapsed ? 'Expand Deep Tools (236px)' : 'Collapse to Icon Rail (68px)'}
-                className="inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
-              >
-                {collapsed ? (
-                  <ChevronRight className="w-4 h-4 preps-text-accent" />
-                ) : (
-                  <ChevronLeft className="w-4 h-4 preps-text-accent" />
-                )}
-              </button>
+              {!forceExpanded && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    toggleSidebarCollapsed();
+                  }}
+                  aria-label={collapsed ? 'Expand deep tools sidebar' : 'Collapse deep tools sidebar'}
+                  title={collapsed ? 'Expand Deep Tools (236px)' : 'Collapse to Icon Rail (68px)'}
+                  className="inline-flex items-center justify-center h-9 w-9 preps-btn-secondary shrink-0"
+                >
+                  {collapsed ? (
+                    isRightRail ? (
+                      <ChevronLeft className="w-4 h-4 preps-text-accent" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 preps-text-accent" />
+                    )
+                  ) : isRightRail ? (
+                    <ChevronRight className="w-4 h-4 preps-text-accent" />
+                  ) : (
+                    <ChevronLeft className="w-4 h-4 preps-text-accent" />
+                  )}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -349,7 +381,9 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
                   {collapsed && (
                     <span
                       role="tooltip"
-                      className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-full ml-3 px-2.5 py-1.5 preps-surface-card preps-text-primary text-xs font-semibold whitespace-nowrap z-50"
+                      className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute ${
+                        isRightRail ? 'right-full mr-3' : 'left-full ml-3'
+                      } px-2.5 py-1.5 preps-surface-card preps-text-primary text-xs font-semibold whitespace-nowrap z-50`}
                     >
                       {label}
                     </span>
@@ -437,20 +471,23 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: AppSidebarProps) {
 
   return (
     <>
-      {/* Desktop Collapsible Left Deep-Tools Sidebar: 68px icon rail -> 236px expanded */}
-      <aside
-        className={`hidden lg:block shrink-0 transition-[width] duration-200 ${
-          sidebarCollapsed ? 'w-[68px]' : 'w-[236px]'
-        }`}
-      >
-        <div
-          className={`fixed top-0 left-0 bottom-0 z-40 transition-[width] duration-200 ${
-            sidebarCollapsed ? 'w-[68px]' : 'w-[236px]'
+      {/* Desktop Deep-Tools Sidebar: Left or Right, Collapsible or Always Expanded */}
+      {!desktopHidden && (
+        <aside
+          data-testid={`desktop-sidebar-${position}`}
+          className={`hidden lg:block shrink-0 transition-[width] duration-200 ${
+            isDesktopCollapsed ? 'w-[68px]' : 'w-[236px]'
           }`}
         >
-          {renderSidebarInner(false)}
-        </div>
-      </aside>
+          <div
+            className={`fixed top-0 bottom-0 z-40 transition-[width] duration-200 ${
+              isRightRail ? 'right-0' : 'left-0'
+            } ${isDesktopCollapsed ? 'w-[68px]' : 'w-[236px]'}`}
+          >
+            {renderSidebarInner(false)}
+          </div>
+        </aside>
+      )}
 
       {/* Mobile Drawer (< 1024px) */}
       <AnimatePresence>

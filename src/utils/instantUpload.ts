@@ -1,5 +1,10 @@
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { storage } from '../firebase/config';
+import {
+  isFirestorePdfUri,
+  resolveFirestorePdfUrl,
+  uploadPdfChunksToFirestore,
+} from './firestorePdfStore';
 
 const IDB_NAME = 'prepskm_instant_assets_v1';
 const IDB_STORE = 'blobs';
@@ -77,6 +82,12 @@ async function loadBlobFromIndexedDb(id: string): Promise<Blob | null> {
 
 export async function resolveAssetUrl(url: string | undefined): Promise<string> {
   if (!url) return '';
+
+  // Shared Firestore chunked PDF (globally readable by every student on any device)
+  if (isFirestorePdfUri(url)) {
+    return resolveFirestorePdfUrl(url);
+  }
+
   if (!url.startsWith(BLOB_PREFIX)) return url;
 
   const cached = resolvedBlobCache.get(url);
@@ -189,7 +200,7 @@ function tryStorageUploadWithTimeout(
         } catch {
           // ignore
         }
-        reject(new Error('Storage upload timed out at 0% — switching to instant fallback.'));
+        reject(new Error('Storage upload timed out at 0% — switching to database storage.'));
       }
     }, timeoutMs);
 
@@ -231,16 +242,17 @@ export interface InstantUploadResult {
   fileName: string;
   fileSizeBytes: number;
   mimeType: string;
-  mode: 'inline-compressed' | 'inline-document' | 'cloud-storage' | 'local-indexeddb';
+  mode: 'inline-compressed' | 'inline-document' | 'cloud-storage' | 'firestore-chunked' | 'local-indexeddb';
 }
 
 export async function instantUploadAsset(params: {
   file: File;
   folder: 'materials' | 'lectures' | 'questions' | 'avatars' | 'thumbnails';
   kind?: 'image' | 'avatar' | 'thumbnail' | 'document' | 'video';
+  materialId?: string;
   onProgress?: (percent: number) => void;
 }): Promise<InstantUploadResult> {
-  const { file, folder, onProgress } = params;
+  const { file, folder, materialId, onProgress } = params;
   const kind =
     params.kind ??
     (file.type.startsWith('image/')
@@ -249,7 +261,7 @@ export async function instantUploadAsset(params: {
         ? 'video'
         : 'document');
 
-  onProgress?.(25);
+  onProgress?.(20);
 
   // 1. All images (avatars, video thumbnails, cropped questions, notes images) -> Instant canvas compression (<80ms)
   if (kind === 'image' || kind === 'avatar' || kind === 'thumbnail' || file.type.startsWith('image/')) {
@@ -267,7 +279,7 @@ export async function instantUploadAsset(params: {
     };
   }
 
-  // 2. Documents/PDFs <= 460KB -> Instant Base64 Data URL stored right inside Firestore (<100ms, works on every device!)
+  // 2. Documents/PDFs <= 460KB -> Instant Base64 Data URL stored right inside Firestore (<100ms, globally visible!)
   if (kind === 'document' && file.size <= MAX_INLINE_DOC_BYTES) {
     const dataUrl = await readFileAsDataUrl(file);
     onProgress?.(100);
@@ -281,10 +293,10 @@ export async function instantUploadAsset(params: {
     };
   }
 
-  // 3. Larger PDFs or Videos -> Try Cloud Storage with strict 3.5s stall guard, then instant IndexedDB fallback
+  // 3. Larger PDFs -> Try Cloud Storage with fast 2.2s stall guard, then store directly in Firestore pdfChunks (globally visible!)
   try {
-    onProgress?.(40);
-    const cloud = await tryStorageUploadWithTimeout(file, folder, 3500, onProgress);
+    onProgress?.(35);
+    const cloud = await tryStorageUploadWithTimeout(file, folder, 2200, onProgress);
     return {
       downloadUrl: cloud.downloadUrl,
       storagePath: cloud.storagePath,
@@ -294,6 +306,25 @@ export async function instantUploadAsset(params: {
       mode: 'cloud-storage',
     };
   } catch {
+    // For materials PDFs, persist directly to Firestore subcollection so EVERY student on ANY device can open it!
+    if (kind === 'document' && folder === 'materials') {
+      const targetMaterialId =
+        materialId || `mat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const firestoreUri = await uploadPdfChunksToFirestore({
+        materialId: targetMaterialId,
+        file,
+        onProgress,
+      });
+      return {
+        downloadUrl: firestoreUri,
+        storagePath: '',
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        mimeType: file.type || 'application/pdf',
+        mode: 'firestore-chunked',
+      };
+    }
+
     onProgress?.(85);
     const blobId = `${folder}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     await saveBlobToIndexedDb(blobId, file);

@@ -116,6 +116,22 @@
       },
       "required": ["id", "title", "subjectId", "chapterId", "sectionName", "resourceType", "cohorts", "fileUrl", "createdAt", "updatedAt"]
     },
+    "MaterialPdfChunk": {
+      "title": "MaterialPdfChunk",
+      "description": "Ordered base64 binary chunk (<= 320 KB raw) for large study material PDFs stored in Firestore for universal cross-device visibility.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "materialId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "index": { "type": "number" },
+        "totalChunks": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 550000 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "materialId", "index", "totalChunks", "data", "mimeType", "fileName", "createdAt"]
+    },
     "VideoLecture": {
       "title": "VideoLecture",
       "description": "Video lecture lesson with thumbnail, description, and SEO metadata.",
@@ -382,6 +398,7 @@
     "/sections/{sectionId}": { "schema": { "$ref": "#/entities/Section" }, "description": "Dynamic resource sections" },
     "/chapters/{chapterId}": { "schema": { "$ref": "#/entities/Chapter" }, "description": "Dynamic chapters" },
     "/materials/{materialId}": { "schema": { "$ref": "#/entities/StudyMaterial" }, "description": "Chapter section PDFs, videos, thumbnails, and notes" },
+    "/materials/{materialId}/pdfChunks/{chunkId}": { "schema": { "$ref": "#/entities/MaterialPdfChunk" }, "description": "Chunked PDF binary slices readable by all students" },
     "/lectures/{lectureId}": { "schema": { "$ref": "#/entities/VideoLecture" }, "description": "Video lectures" },
     "/mockTests/{testId}": { "schema": { "$ref": "#/entities/MockTest" }, "description": "CBT Mocks & DPPs" },
     "/questions/{questionId}": { "schema": { "$ref": "#/entities/TestQuestion" }, "description": "Test questions" },

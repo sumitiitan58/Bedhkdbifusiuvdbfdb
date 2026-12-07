@@ -4,70 +4,74 @@
    Modals, Footer, Inner Pages) adapts via `<html data-theme="<theme-id>">`.
    ============================================================================ */
 
-/* Base fallback tokens (Default Prepskm Dark) */
-:root,
-html[data-theme="prepskm-dark"] {
-  /* Surfaces & Backgrounds */
-  --bg-page: #060A14;
+/* Base fallback tokens (Default: Esports Tournament HUD) */
+:root {
+  --bg-page: #0B0E14;
   --bg-pattern:
-    radial-gradient(circle at 14% 12%, rgba(37, 99, 235, 0.16), transparent 40%),
-    radial-gradient(circle at 86% 16%, rgba(0, 212, 255, 0.10), transparent 42%),
-    radial-gradient(circle at 52% 86%, rgba(255, 122, 0, 0.08), transparent 46%),
-    linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
-  --bg-pattern-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
-  --surface-card: rgba(13, 19, 36, 0.84);
-  --surface-elevated: #0E1830;
-  --surface-subtle: rgba(6, 10, 20, 0.76);
-  --surface-nav: rgba(6, 10, 20, 0.88);
-  --surface-sidebar: rgba(6, 10, 20, 0.95);
-  --surface-footer: rgba(6, 10, 20, 0.94);
-  --backdrop-blur: blur(16px);
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 94, 0, 0.03) 0px,
+      rgba(255, 94, 0, 0.03) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    radial-gradient(circle at 82% 14%, rgba(255, 94, 0, 0.16), transparent 44%),
+    radial-gradient(circle at 12% 80%, rgba(0, 212, 255, 0.12), transparent 46%);
+  --bg-pattern-size: 16px 16px, 16px 16px, 100% 100%, 100% 100%;
+  --surface-card: #131823;
+  --surface-elevated: #1A2130;
+  --surface-subtle: #0D111A;
+  --surface-nav: rgba(11, 14, 20, 0.94);
+  --surface-sidebar: #0D1119;
+  --surface-footer: #0A0D13;
+  --backdrop-blur: blur(12px);
 
-  /* Typography */
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-body: "DM Sans", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
-  --text-accent: #00D4FF;
-  --text-on-accent: #060A14;
-  --heading-transform: none;
-  --heading-tracking: -0.02em;
+  --text-accent: #FF6E1A;
+  --text-on-accent: #0B0E14;
+  --heading-transform: uppercase;
+  --heading-tracking: 0.025em;
 
-  /* Borders & Geometry */
-  --border-width: 1px;
-  --border-color: rgba(148, 163, 184, 0.18);
-  --border-strong: rgba(0, 212, 255, 0.42);
-  --radius-card: 20px;
-  --radius-btn: 12px;
-  --radius-badge: 999px;
-  --radius-input: 12px;
+  --border-width: 1.5px;
+  --border-color: rgba(255, 94, 0, 0.34);
+  --border-strong: #00D4FF;
+  --radius-card: 8px;
+  --radius-btn: 4px;
+  --radius-badge: 4px;
+  --radius-input: 6px;
 
-  /* Depth & Shadows */
-  --shadow-card: 0 18px 40px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --shadow-card-hover: 0 22px 46px -22px rgba(0, 212, 255, 0.22);
-  --shadow-btn: 0 10px 28px -8px rgba(255, 122, 0, 0.45);
-  --shadow-btn-hover: 0 14px 32px -6px rgba(255, 122, 0, 0.58);
+  --shadow-card: 0 14px 32px -14px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-card-hover: 0 16px 36px -12px rgba(255, 94, 0, 0.28), 0 0 0 1px rgba(0, 212, 255, 0.45);
+  --shadow-btn: 0 10px 26px -6px rgba(255, 94, 0, 0.55);
+  --shadow-btn-hover: 0 14px 32px -4px rgba(255, 94, 0, 0.72);
 
-  /* Accents */
-  --accent-primary: #FF7A00;
-  --accent-primary-hover: #F97316;
+  --accent-primary: #FF5E00;
+  --accent-primary-hover: #FF7724;
   --accent-secondary: #00D4FF;
-  --accent-soft: rgba(0, 212, 255, 0.14);
+  --accent-soft: rgba(255, 94, 0, 0.16);
 
-  /* PrepsBot Scholar Workspace Card */
-  --bot-card-bg: rgba(11, 17, 32, 0.88);
-  --bot-card-border: rgba(56, 189, 248, 0.22);
+  --bot-card-bg: #121826;
+  --bot-card-border: rgba(255, 94, 0, 0.48);
   --bot-card-text: #F8FAFC;
   --bot-card-muted: #94A3B8;
-  --bot-tile-bg: rgba(6, 10, 20, 0.85);
-  --bot-tile-border: rgba(148, 163, 184, 0.18);
+  --bot-tile-bg: #0C101A;
+  --bot-tile-border: rgba(0, 212, 255, 0.30);
   --bot-tile-text: #F8FAFC;
   --bot-tile-muted: #94A3B8;
-  --bot-bubble-bg: rgba(6, 10, 20, 0.92);
+  --bot-bubble-bg: #0D121D;
   --bot-bubble-text: #F8FAFC;
-  --bot-bubble-border: rgba(0, 212, 255, 0.35);
+  --bot-bubble-border: #FF5E00;
 
   /* Sync legacy --ui-* tokens for inner pages */
   --ui-font-display: var(--font-display);
@@ -90,6 +94,65 @@ html[data-theme="prepskm-dark"] {
   --ui-card-radius: var(--radius-card);
   --ui-canvas-pattern: var(--bg-pattern);
   --ui-canvas-size: var(--bg-pattern-size);
+}
+
+/* 1. MIDNIGHT BLUEPRINT SKY (Electric Sky Blue + Solar Amber on Navy Grid) */
+html[data-theme="prepskm-dark"] {
+  --bg-page: #060A14;
+  --bg-pattern:
+    radial-gradient(circle at 14% 12%, rgba(56, 189, 248, 0.18), transparent 40%),
+    radial-gradient(circle at 86% 16%, rgba(14, 165, 233, 0.12), transparent 42%),
+    radial-gradient(circle at 52% 86%, rgba(245, 158, 11, 0.08), transparent 46%),
+    linear-gradient(rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+  --bg-pattern-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  --surface-card: rgba(13, 19, 36, 0.86);
+  --surface-elevated: #0E1830;
+  --surface-subtle: rgba(6, 10, 20, 0.78);
+  --surface-nav: rgba(6, 10, 20, 0.88);
+  --surface-sidebar: rgba(6, 10, 20, 0.95);
+  --surface-footer: rgba(6, 10, 20, 0.94);
+  --backdrop-blur: blur(16px);
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-accent: #38BDF8;
+  --text-on-accent: #04111F;
+  --heading-transform: none;
+  --heading-tracking: -0.02em;
+
+  --border-width: 1px;
+  --border-color: rgba(56, 189, 248, 0.22);
+  --border-strong: rgba(56, 189, 248, 0.55);
+  --radius-card: 20px;
+  --radius-btn: 12px;
+  --radius-badge: 999px;
+  --radius-input: 12px;
+
+  --shadow-card: 0 18px 40px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card-hover: 0 22px 46px -22px rgba(56, 189, 248, 0.26);
+  --shadow-btn: 0 10px 28px -8px rgba(56, 189, 248, 0.48);
+  --shadow-btn-hover: 0 14px 32px -6px rgba(56, 189, 248, 0.62);
+
+  --accent-primary: #38BDF8;
+  --accent-primary-hover: #0EA5E9;
+  --accent-secondary: #F59E0B;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+
+  --bot-card-bg: rgba(11, 17, 32, 0.88);
+  --bot-card-border: rgba(56, 189, 248, 0.26);
+  --bot-card-text: #F8FAFC;
+  --bot-card-muted: #94A3B8;
+  --bot-tile-bg: rgba(6, 10, 20, 0.85);
+  --bot-tile-border: rgba(148, 163, 184, 0.18);
+  --bot-tile-text: #F8FAFC;
+  --bot-tile-muted: #94A3B8;
+  --bot-bubble-bg: rgba(6, 10, 20, 0.92);
+  --bot-bubble-text: #F8FAFC;
+  --bot-bubble-border: rgba(56, 189, 248, 0.40);
 }
 
 /* ----------------------------------------------------------------------------
@@ -130,10 +193,10 @@ html[data-theme="neo-brutalism"] {
   --shadow-btn: 4px 4px 0px #0B0B0B;
   --shadow-btn-hover: 2px 2px 0px #0B0B0B;
 
-  --accent-primary: #FF6B00;
-  --accent-primary-hover: #FF8524;
+  --accent-primary: #FFD426;
+  --accent-primary-hover: #FACC15;
   --accent-secondary: #1E5BFF;
-  --accent-soft: #FFE8CC;
+  --accent-soft: #FEF08A;
 
   /* Cobalt Blue PrepsBot Workspace Card matching lookbook p.2 */
   --bot-card-bg: #1E5BFF;
@@ -188,13 +251,13 @@ html[data-theme="minimalist-light"] {
 
   --shadow-card: 0 12px 32px -16px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
   --shadow-card-hover: 0 20px 42px -18px rgba(15, 23, 42, 0.18);
-  --shadow-btn: 0 8px 20px -6px rgba(255, 122, 26, 0.42);
-  --shadow-btn-hover: 0 12px 26px -6px rgba(255, 122, 26, 0.52);
+  --shadow-btn: 0 8px 20px -6px rgba(37, 99, 235, 0.36);
+  --shadow-btn-hover: 0 12px 26px -6px rgba(37, 99, 235, 0.48);
 
-  --accent-primary: #FF7A1A;
-  --accent-primary-hover: #EA6A0E;
-  --accent-secondary: #2563EB;
-  --accent-soft: rgba(37, 99, 235, 0.09);
+  --accent-primary: #2563EB;
+  --accent-primary-hover: #1D4ED8;
+  --accent-secondary: #0F172A;
+  --accent-soft: rgba(37, 99, 235, 0.10);
 
   --bot-card-bg: #FFFFFF;
   --bot-card-border: rgba(15, 23, 42, 0.09);
@@ -232,29 +295,29 @@ html[data-theme="spatial-glass"] {
   --font-body: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
   --text-primary: #F8FAFC;
-  --text-secondary: #C7D2FE;
-  --text-accent: #FDBA74;
-  --text-on-accent: #130B24;
+  --text-secondary: #DDD6FE;
+  --text-accent: #C084FC;
+  --text-on-accent: #FFFFFF;
   --heading-transform: none;
   --heading-tracking: -0.02em;
 
   --border-width: 1px;
   --border-color: rgba(255, 255, 255, 0.20);
-  --border-strong: rgba(255, 255, 255, 0.38);
+  --border-strong: rgba(192, 132, 252, 0.50);
   --radius-card: 24px;
   --radius-btn: 999px;
   --radius-badge: 999px;
   --radius-input: 16px;
 
   --shadow-card: 0 22px 48px -18px rgba(4, 6, 22, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  --shadow-card-hover: 0 26px 56px -16px rgba(129, 140, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  --shadow-btn: 0 12px 30px -6px rgba(255, 138, 61, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  --shadow-btn-hover: 0 16px 36px -6px rgba(255, 138, 61, 0.68);
+  --shadow-card-hover: 0 26px 56px -16px rgba(168, 85, 247, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-btn: 0 12px 30px -6px rgba(168, 85, 247, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-btn-hover: 0 16px 36px -6px rgba(168, 85, 247, 0.68);
 
-  --accent-primary: #FF8A3D;
-  --accent-primary-hover: #FB923C;
-  --accent-secondary: #A78BFA;
-  --accent-soft: rgba(167, 139, 250, 0.18);
+  --accent-primary: #A855F7;
+  --accent-primary-hover: #9333EA;
+  --accent-secondary: #FB7185;
+  --accent-soft: rgba(168, 85, 247, 0.20);
 
   --bot-card-bg: rgba(255, 255, 255, 0.10);
   --bot-card-border: rgba(255, 255, 255, 0.24);
@@ -275,8 +338,8 @@ html[data-theme="spatial-glass"] {
 html[data-theme="bento-dark-saas"] {
   --bg-page: #09090B;
   --bg-pattern:
-    radial-gradient(ellipse 68% 45% at 50% -10%, rgba(249, 115, 22, 0.13), transparent 70%),
-    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.04), transparent 45%);
+    radial-gradient(ellipse 68% 45% at 50% -10%, rgba(20, 184, 166, 0.14), transparent 70%),
+    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.05), transparent 45%);
   --bg-pattern-size: 100% 100%, 100% 100%;
   --surface-card: #111114;
   --surface-elevated: #18181B;
@@ -291,7 +354,7 @@ html[data-theme="bento-dark-saas"] {
   --font-mono: "JetBrains Mono", monospace;
   --text-primary: #FAFAFA;
   --text-secondary: #A1A1AA;
-  --text-accent: #FB923C;
+  --text-accent: #2DD4BF;
   --text-on-accent: #09090B;
   --heading-transform: none;
   --heading-tracking: -0.03em;
@@ -305,14 +368,14 @@ html[data-theme="bento-dark-saas"] {
   --radius-input: 10px;
 
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 14px 36px -22px rgba(0, 0, 0, 0.95);
-  --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 18px 42px -20px rgba(249, 115, 22, 0.18);
-  --shadow-btn: 0 8px 24px -8px rgba(249, 115, 22, 0.42);
-  --shadow-btn-hover: 0 12px 28px -8px rgba(249, 115, 22, 0.56);
+  --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 18px 42px -20px rgba(20, 184, 166, 0.20);
+  --shadow-btn: 0 8px 24px -8px rgba(244, 244, 245, 0.22);
+  --shadow-btn-hover: 0 12px 28px -8px rgba(244, 244, 245, 0.34);
 
-  --accent-primary: #F97316;
-  --accent-primary-hover: #FB923C;
-  --accent-secondary: #E4E4E7;
-  --accent-soft: rgba(249, 115, 22, 0.14);
+  --accent-primary: #F4F4F5;
+  --accent-primary-hover: #FFFFFF;
+  --accent-secondary: #14B8A6;
+  --accent-soft: rgba(20, 184, 166, 0.14);
 
   --bot-card-bg: #111114;
   --bot-card-border: #27272A;
@@ -485,9 +548,9 @@ html[data-theme="retro-pixel-rpg"] {
   --shadow-btn: 4px 4px 0px #060916;
   --shadow-btn-hover: 2px 2px 0px #060916;
 
-  --accent-primary: #FF8C1A;
-  --accent-primary-hover: #FFA23A;
-  --accent-secondary: #FACC15;
+  --accent-primary: #FACC15;
+  --accent-primary-hover: #FDE047;
+  --accent-secondary: #F43F5E;
   --accent-soft: rgba(250, 204, 21, 0.16);
 
   --bot-card-bg: #1A2752;
@@ -525,7 +588,7 @@ html[data-theme="academic-notebook"] {
   --font-mono: "JetBrains Mono", monospace;
   --text-primary: #172554;
   --text-secondary: #334155;
-  --text-accent: #C2410C;
+  --text-accent: #1E3A8A;
   --text-on-accent: #FFFFFF;
   --heading-transform: none;
   --heading-tracking: -0.01em;
@@ -540,12 +603,12 @@ html[data-theme="academic-notebook"] {
 
   --shadow-card: 3px 4px 0px rgba(23, 37, 84, 0.14);
   --shadow-card-hover: 5px 6px 0px rgba(23, 37, 84, 0.22);
-  --shadow-btn: 3px 3px 0px #172554;
-  --shadow-btn-hover: 1px 1px 0px #172554;
+  --shadow-btn: 3px 3px 0px #0F172A;
+  --shadow-btn-hover: 1px 1px 0px #0F172A;
 
-  --accent-primary: #EA580C;
-  --accent-primary-hover: #C2410C;
-  --accent-secondary: #1D4ED8;
+  --accent-primary: #1E3A8A;
+  --accent-primary-hover: #172554;
+  --accent-secondary: #BE123C;
   --accent-soft: #FEF08A;
 
   --bot-card-bg: #FFFDF4;
@@ -600,10 +663,10 @@ html[data-theme="swiss-editorial"] {
   --shadow-btn: none;
   --shadow-btn-hover: 3px 3px 0px #18181B;
 
-  --accent-primary: #EA431F;
-  --accent-primary-hover: #D23614;
+  --accent-primary: #E03116;
+  --accent-primary-hover: #C2260E;
   --accent-secondary: #18181B;
-  --accent-soft: rgba(234, 67, 31, 0.10);
+  --accent-soft: rgba(224, 49, 22, 0.10);
 
   --bot-card-bg: #FFFFFF;
   --bot-card-border: #18181B;
@@ -660,9 +723,9 @@ html[data-theme="bauhaus-modernism"] {
   --shadow-btn: 4px 4px 0px #141414;
   --shadow-btn-hover: 2px 2px 0px #141414;
 
-  --accent-primary: #E12D2B;
-  --accent-primary-hover: #C81E1D;
-  --accent-secondary: #1C4ED8;
+  --accent-primary: #DC2626;
+  --accent-primary-hover: #B91C1C;
+  --accent-secondary: #1D4ED8;
   --accent-soft: #FEF08A;
 
   --bot-card-bg: #FFFFFF;
@@ -721,7 +784,7 @@ html[data-theme="japanese-zen"] {
 
   --accent-primary: #556B4A;
   --accent-primary-hover: #44583B;
-  --accent-secondary: #9A6B42;
+  --accent-secondary: #B4654A;
   --accent-soft: rgba(85, 107, 74, 0.12);
 
   --bot-card-bg: #FBF9F4;
@@ -906,8 +969,8 @@ html[data-theme="comic-pop-art"] {
   --shadow-btn: 4px 4px 0px #111111;
   --shadow-btn-hover: 2px 2px 0px #111111;
 
-  --accent-primary: #FF5C1A;
-  --accent-primary-hover: #E54809;
+  --accent-primary: #E11D48;
+  --accent-primary-hover: #BE123C;
   --accent-secondary: #00A8E8;
   --accent-soft: #B8ECFF;
 
@@ -1365,3 +1428,23 @@ html[data-theme-mode="sepia"] .obsidian-glow-lime {
   background-image: none;
   background-color: var(--surface-card);
 }
+
+/* Authentic NTA Exam-Day Light Mode override during active live CBT exams */
+html[data-nta-exam-mode="light"] {
+  --bg-page: #F4F6FA;
+  --bg-pattern: none;
+  --bg-pattern-size: auto;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #F8FAFC;
+  --surface-subtle: #F1F5F9;
+  --surface-nav: rgba(255, 255, 255, 0.96);
+  --surface-sidebar: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --border-width: 1px;
+  --border-color: #CBD5E1;
+  --border-strong: #94A3B8;
+  --shadow-card: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+  --shadow-card-hover: 0 6px 16px -6px rgba(15, 23, 42, 0.12);
+}
+

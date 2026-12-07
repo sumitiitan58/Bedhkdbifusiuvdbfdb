@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { NotificationBellDrawer } from './NotificationBellDrawer';
+import { TopToolsRibbon } from './layout/TopToolsRibbon';
 import { PUBLIC_NAV_ROUTES, isRouteActive } from '../utils/navigation';
 import { useAuth } from '../context/AuthContext';
 import { usePrepskm2 } from '../context/Prepskm2Context';
@@ -36,7 +37,7 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
   const { firebaseUser, profile, isGuest, openOnboardingModal } = useAuth();
   const { progression, setCommandPaletteOpen, setZenMode } = usePrepskm2();
   const { t } = useLanguage();
-  const { activeThemeConfig, openThemeStudio } = useTheme();
+  const { activeThemeConfig, activeLayoutConfig, openThemeStudio } = useTheme();
 
   const avatarSrc = profile?.photoURL || firebaseUser?.photoURL || '';
   const rawDisplayName = profile?.displayName?.trim() || firebaseUser?.displayName?.trim() || '';
@@ -44,12 +45,30 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
     Boolean(rawDisplayName) && rawDisplayName.toLowerCase() !== 'prepskm student';
   const displayFirstName = rawDisplayName ? rawDisplayName.split(' ')[0] : 'Profile';
 
+  const isFloatingPill = activeLayoutConfig.headerVariant === 'floating-pill';
+  const isCompact = activeLayoutConfig.headerVariant === 'compact';
+
   return (
-    <header
-      data-testid="top-navbar"
-      className="sticky top-0 z-30 h-16 ui-shell-navbar transition-colors duration-200"
-    >
-      <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-6 h-full flex items-center justify-between gap-3">
+    <div className="sticky top-0 z-30">
+      <header
+        data-testid="top-navbar"
+        className={`ui-shell-navbar transition-all duration-200 ${
+          isFloatingPill
+            ? 'mx-3 sm:mx-5 mt-2.5 h-14 rounded-2xl shadow-xl border'
+            : isCompact
+              ? 'h-13'
+              : 'h-16'
+        }`}
+        style={
+          isFloatingPill
+            ? {
+                borderColor: 'var(--border-strong)',
+                borderRadius: 'calc(var(--radius-card) + 2px)',
+              }
+            : undefined
+        }
+      >
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-6 h-full flex items-center justify-between gap-3">
         {/* Left: Mobile Drawer Trigger + Brand Logo */}
         <div className="flex items-center gap-2 shrink-0">
           {!hideSidebarToggle && onOpenSidebar && (
@@ -246,7 +265,9 @@ export function Navbar({ onOpenSidebar, hideSidebarToggle = false }: NavbarProps
             </button>
           )}
         </div>
-      </div>
-    </header>
+        </div>
+      </header>
+      {activeLayoutConfig.showTopRibbon && !hideSidebarToggle && <TopToolsRibbon />}
+    </div>
   );
 }

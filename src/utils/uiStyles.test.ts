@@ -10,13 +10,13 @@ import {
   parseStoredUiStyleId,
 } from './uiStyles';
 
-test('UI_STYLES bridges all 16 theme presets with prepskm-dark as default', () => {
+test('UI_STYLES bridges all 16 theme presets with esports-hud as default', () => {
   assert.equal(UI_STYLES.length, 16);
   const uniqueIds = new Set(UI_STYLES.map((s) => s.id));
   assert.equal(uniqueIds.size, 16);
 
   const defaultPreset = getUiStyleById(DEFAULT_UI_STYLE_ID);
-  assert.equal(defaultPreset.id, 'prepskm-dark');
+  assert.equal(defaultPreset.id, 'esports-hud');
   assert.equal(defaultPreset.isDark, true);
   assert.equal(defaultPreset.baseMode, 'dark');
 });
@@ -38,12 +38,12 @@ test('parseStoredUiStyleId validates stored style and migrates legacy style/mode
   assert.equal(parseStoredUiStyleId('emerald-bio-lab', 'dark'), 'luxury-emerald-gold');
   assert.equal(parseStoredUiStyleId('invalid-style', 'light'), 'minimalist-light');
   assert.equal(parseStoredUiStyleId(null, 'sepia'), 'academic-notebook');
-  assert.equal(parseStoredUiStyleId(null, 'dark'), 'prepskm-dark');
-  assert.equal(parseStoredUiStyleId(undefined, undefined), 'prepskm-dark');
+  assert.equal(parseStoredUiStyleId(null, 'dark'), 'esports-hud');
+  assert.equal(parseStoredUiStyleId(undefined, undefined), 'esports-hud');
 });
 
 test('getDefaultStyleForThemeMode maps light, sepia, and dark to matching presets', () => {
-  assert.equal(getDefaultStyleForThemeMode('dark'), 'prepskm-dark');
+  assert.equal(getDefaultStyleForThemeMode('dark'), 'esports-hud');
   assert.equal(getDefaultStyleForThemeMode('light'), 'minimalist-light');
   assert.equal(getDefaultStyleForThemeMode('sepia'), 'academic-notebook');
 });

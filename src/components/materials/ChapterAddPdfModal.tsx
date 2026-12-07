@@ -158,11 +158,14 @@ export function ChapterAddPdfModal({
       let fileSizeBytes: number | undefined;
       let mimeType: string | undefined = 'application/pdf';
 
+      const materialId = makeSafeDocId('mat');
+
       if (sourceMode === 'file' && file) {
         const uploaded = await uploadPlatformFile({
           folder: 'materials',
           file,
           kind: 'document',
+          materialId,
           onProgress: setUploadPct,
         });
         finalFileUrl = uploaded.downloadUrl;
@@ -182,7 +185,7 @@ export function ChapterAddPdfModal({
 
       await saveMaterial(
         {
-          id: makeSafeDocId('mat'),
+          id: materialId,
           title: title.trim(),
           slug: cleanSlug,
           seoSlug: cleanSlug,
