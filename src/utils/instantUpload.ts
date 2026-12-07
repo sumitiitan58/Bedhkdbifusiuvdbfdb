@@ -1,9 +1,10 @@
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
-import { storage } from '../firebase/config';
+import { getDownloadURL, ref, uploadBytes, uploadBytesResumable } from 'firebase/storage';
+import { storage, storageBucketName } from '../firebase/config';
 import {
   isFirestorePdfUri,
   resolveFirestorePdfUrl,
 } from './firestorePdfStore';
+import { formatFirebaseStorageUploadError } from './pdfStorageHelpers';
 
 const IDB_NAME = 'prepskm_instant_assets_v1';
 const IDB_STORE = 'blobs';
@@ -292,15 +293,42 @@ export async function instantUploadAsset(params: {
 
   // 2. Documents & PDFs -> ALWAYS upload binary to Firebase Cloud Storage (never inline/chunk inside Firestore!)
   if (kind === 'document' || file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    const cloud = await tryStorageUploadWithTimeout(file, folder, 15_000, onProgress, materialId);
-    return {
-      downloadUrl: cloud.downloadUrl,
-      storagePath: cloud.storagePath,
-      fileName: file.name,
-      fileSizeBytes: file.size,
-      mimeType: file.type || 'application/pdf',
-      mode: 'cloud-storage',
-    };
+    try {
+      const cloud = await tryStorageUploadWithTimeout(file, folder, 15_000, onProgress, materialId);
+      return {
+        downloadUrl: cloud.downloadUrl,
+        storagePath: cloud.storagePath,
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        mimeType: file.type || 'application/pdf',
+        mode: 'cloud-storage',
+      };
+    } catch (resumableErr) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const safeId = materialId ? `${materialId.replace(/[^a-zA-Z0-9_-]/g, '')}_` : '';
+      const storagePath = `${folder}/${safeId}${Date.now()}_${safeName}`;
+      try {
+        storageUnavailableThisSession = false;
+        const fileRef = ref(storage, storagePath);
+        const snap = await uploadBytes(fileRef, file, {
+          contentType: file.type || 'application/pdf',
+        });
+        const downloadUrl = await getDownloadURL(snap.ref);
+        onProgress?.(100);
+        return {
+          downloadUrl,
+          storagePath,
+          fileName: file.name,
+          fileSizeBytes: file.size,
+          mimeType: file.type || 'application/pdf',
+          mode: 'cloud-storage',
+        };
+      } catch (directErr) {
+        throw new Error(
+          formatFirebaseStorageUploadError(directErr ?? resumableErr, storageBucketName)
+        );
+      }
+    }
   }
 
   // 3. Other large media (videos, etc.) -> Fast Storage check, then IndexedDB fallback

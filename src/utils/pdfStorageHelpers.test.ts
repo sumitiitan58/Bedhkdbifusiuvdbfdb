@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   assertFirestoreMetadataOnlyPdfPayload,
   buildFirebasePdfStoragePath,
+  formatFirebaseStorageUploadError,
 } from './pdfStorageHelpers.ts';
 
 describe('Firebase Cloud Storage PDF path & Firestore metadata-only guards', () => {
@@ -62,5 +63,23 @@ describe('Firebase Cloud Storage PDF path & Firestore metadata-only guards', () 
         }),
       /Firebase Cloud Storage/i
     );
+  });
+
+  it('formats Firebase Cloud Storage errors clearly with bucket context instead of opaque 404s', () => {
+    const bucket = 'gen-lang-client-0125433687.firebasestorage.app';
+
+    const unauth = formatFirebaseStorageUploadError({ code: 'storage/unauthorized' }, bucket);
+    assert.match(unauth, /permission denied/i);
+    assert.match(unauth, /storage\.rules/i);
+
+    const missingBucket = formatFirebaseStorageUploadError(
+      { code: 'storage/bucket-not-found' },
+      bucket
+    );
+    assert.match(missingBucket, /not found/i);
+    assert.match(missingBucket, /gen-lang-client-0125433687\.firebasestorage\.app/);
+
+    const quota = formatFirebaseStorageUploadError({ code: 'storage/quota-exceeded' }, bucket);
+    assert.match(quota, /quota exceeded/i);
   });
 });

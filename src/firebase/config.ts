@@ -68,7 +68,11 @@ function createResilientAuth(): Auth {
 
 export const db = createResilientFirestore();
 export const auth = createResilientAuth();
-export const storage = getStorage(app);
+export const storageBucketName = firebaseConfig.storageBucket;
+export const storage = getStorage(
+  app,
+  storageBucketName ? `gs://${storageBucketName.replace(/^gs:\/\//, '')}` : undefined
+);
 /**
  * Primary Firebase GoogleAuthProvider uses basic sign-in scopes ONLY (profile & email)
  * so login never triggers Google OAuth sensitive-scope verification warnings or 100-user caps.

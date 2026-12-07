@@ -75,3 +75,41 @@ export function assertFirestoreMetadataOnlyPdfPayload(payload: {
 
   return { estimatedBytes };
 }
+
+/**
+ * Converts Firebase Cloud Storage SDK errors into clear, actionable admin messages
+ * (never masking them behind unrelated HTTP 404 fallback errors).
+ */
+export function formatFirebaseStorageUploadError(
+  err: unknown,
+  bucketName = 'gen-lang-client-0125433687.firebasestorage.app'
+): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+
+  switch (code) {
+    case 'storage/unauthorized':
+      return `Firebase Cloud Storage permission denied on bucket "${bucketName}". Publish storage.rules with your admin Gmail allowed and sign in again.`;
+    case 'storage/unauthenticated':
+      return 'Firebase authentication expired. Please sign in again with your Admin Gmail before uploading PDFs.';
+    case 'storage/bucket-not-found':
+      return `Firebase Cloud Storage bucket "${bucketName}" was not found. Verify storageBucket in Firebase Console -> Build -> Storage.`;
+    case 'storage/project-not-found':
+      return `Firebase project for bucket "${bucketName}" was not found. Check firebaseConfig.`;
+    case 'storage/quota-exceeded':
+      return `Firebase Cloud Storage quota exceeded on bucket "${bucketName}". Check usage in Firebase Console -> Storage.`;
+    case 'storage/retry-limit-exceeded':
+      return `Firebase Cloud Storage upload timed out on "${bucketName}". Check your internet connection or Storage CORS/rules and retry.`;
+    case 'storage/canceled':
+      return 'PDF upload was canceled.';
+    default:
+      if (/bucket|404|not found/i.test(rawMessage)) {
+        return `Firebase Cloud Storage bucket "${bucketName}" returned Not Found: ${rawMessage}`;
+      }
+      return `Firebase Cloud Storage upload failed (${code || 'storage-error'}): ${rawMessage}`;
+  }
+}
+
