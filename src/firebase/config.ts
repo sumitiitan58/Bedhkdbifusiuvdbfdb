@@ -17,8 +17,9 @@ import {
   memoryLocalCache,
   type Firestore,
 } from 'firebase/firestore';
+import { getDatabase, type Database } from 'firebase/database';
 import { getStorage } from 'firebase/storage';
-import firebaseConfig from '../../firebase-applet-config.json';
+import appletFirebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAILS = [
   'saurav586kumar@gmail.com',
@@ -26,10 +27,31 @@ export const ADMIN_EMAILS = [
   'sumitk31207@gmail.com',
 ] as const;
 
+const DEFAULT_RTDB_URL = 'https://gen-lang-client-0125433687-default-rtdb.firebaseio.com';
+
+const rawConfig = appletFirebaseConfig as {
+  apiKey: string;
+  authDomain: string;
+  databaseURL?: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  firestoreDatabaseId?: string;
+};
+
+export const firebaseConfig = {
+  apiKey: rawConfig.apiKey,
+  authDomain: rawConfig.authDomain,
+  databaseURL: rawConfig.databaseURL || DEFAULT_RTDB_URL,
+  projectId: rawConfig.projectId,
+  storageBucket: rawConfig.storageBucket,
+  messagingSenderId: rawConfig.messagingSenderId,
+  appId: rawConfig.appId,
+};
+
 export const app = initializeApp(firebaseConfig);
-const firestoreDatabaseId = (
-  firebaseConfig as { firestoreDatabaseId?: string }
-).firestoreDatabaseId;
+const firestoreDatabaseId = rawConfig.firestoreDatabaseId;
 
 /**
  * Use Firestore memory cache instead of IndexedDB persistentLocalCache to prevent
@@ -66,7 +88,16 @@ function createResilientAuth(): Auth {
   }
 }
 
+function createResilientRtdb(): Database | null {
+  try {
+    return getDatabase(app, firebaseConfig.databaseURL);
+  } catch {
+    return null;
+  }
+}
+
 export const db = createResilientFirestore();
+export const rtdb = createResilientRtdb();
 export const auth = createResilientAuth();
 export const storageBucketName = firebaseConfig.storageBucket;
 export const storage = getStorage(

@@ -334,8 +334,13 @@ export function usePrepsVoice({
       }
     };
 
+    const startedAt = Date.now();
     rec.onerror = (ev) => {
-      if (ev.error === 'not-allowed') {
+      if (
+        ev.error === 'not-allowed' ||
+        ev.error === 'service-not-allowed' ||
+        ev.error === 'audio-capture'
+      ) {
         wakeEnabledRef.current = false;
         setWakeWordEnabled(false);
         setVoiceError('Allow microphone permission to use Hands-Free "Preps AI" Voice Mode.');
@@ -345,6 +350,12 @@ export function usePrepsVoice({
     rec.onend = () => {
       if (wakeRecRef.current === rec) {
         wakeRecRef.current = null;
+      }
+      // Avoid nagging mic prompts if recognition ended immediately (< 1.5s) without speech
+      if (Date.now() - startedAt < 1500 && !wakeTriggered) {
+        wakeEnabledRef.current = false;
+        setWakeWordEnabled(false);
+        return;
       }
       if (wakeEnabledRef.current && !recognitionRef.current && !isSpeakingRef.current) {
         window.setTimeout(() => {
@@ -357,7 +368,8 @@ export function usePrepsVoice({
     try {
       rec.start();
     } catch {
-      // ignore duplicate start race
+      wakeEnabledRef.current = false;
+      setWakeWordEnabled(false);
     }
   }, [startListening]);
 

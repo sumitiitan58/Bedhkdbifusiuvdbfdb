@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { applyWhiteChromaKey } from '../../utils/chromaKey';
-import prepsbotFallbackImg from '../../assets/images/bot_prepsbot_cutout.png';
+const prepsbotFallbackImg = '/assets/aistudio/IMG_1644_501ed773.png';
 
 interface ChromaKeyMascotVideoProps {
   src?: string;

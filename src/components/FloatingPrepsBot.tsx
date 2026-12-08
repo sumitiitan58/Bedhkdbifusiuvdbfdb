@@ -59,6 +59,9 @@ interface SpeechRecognitionLike {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
+const BUDDY_MASCOT_SRC = '/assets/aistudio/IMG_1644_501ed773.png';
+const BUDDY_MIC_OPT_IN_KEY = 'prepskm_buddy_mic_opt_in_v1';
+
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as {
@@ -66,6 +69,55 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
     webkitSpeechRecognition?: SpeechRecognitionCtor;
   };
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
+/**
+ * Safari and iOS browsers re-prompt microphone permission on every `SpeechRecognition.start()` call.
+ * On those engines we run clean single-turn push-to-talk instead of an auto-restart loop.
+ */
+function isSingleShotSpeechBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|CriOS|FxiOS/i.test(ua);
+  return isIos || isSafari;
+}
+
+async function queryMicrophonePermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+  if (typeof navigator === 'undefined' || !navigator.permissions?.query) {
+    return 'unknown';
+  }
+  try {
+    const status = await navigator.permissions.query({
+      name: 'microphone' as PermissionName,
+    });
+    if (status.state === 'granted' || status.state === 'denied' || status.state === 'prompt') {
+      return status.state;
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+function readMicOptIn(): boolean {
+  try {
+    return window.localStorage.getItem(BUDDY_MIC_OPT_IN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeMicOptIn(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(BUDDY_MIC_OPT_IN_KEY, '1');
+    } else {
+      window.localStorage.removeItem(BUDDY_MIC_OPT_IN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 /**
@@ -266,69 +318,33 @@ async function capturePageScreenshotPng(): Promise<string> {
 function MinimalBuddyCharacter({
   awake,
   speaking,
-  size = 46,
+  size = 54,
 }: {
   awake: boolean;
   speaking: boolean;
   size?: number;
 }) {
   return (
-    <svg
+    <img
+      src={BUDDY_MASCOT_SRC}
+      alt="PrepsBot 3D Mascot"
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      aria-hidden="true"
-      className={`shrink-0 transition-transform duration-200 ${
-        speaking ? 'scale-110' : awake ? 'scale-105' : 'hover:scale-110'
+      draggable={false}
+      className={`shrink-0 object-contain select-none pointer-events-none transition-transform duration-200 ${
+        speaking ? 'scale-110 -translate-y-0.5' : awake ? 'scale-105' : 'hover:scale-110'
       }`}
       style={{
-        filter: awake
-          ? 'drop-shadow(0 8px 16px rgba(99, 102, 241, 0.42))'
-          : 'drop-shadow(0 6px 12px rgba(15, 23, 42, 0.28))',
+        width: `${size}px`,
+        height: `${size}px`,
+        background: 'transparent',
+        filter: speaking
+          ? 'drop-shadow(0 6px 14px rgba(255, 103, 61, 0.45))'
+          : awake
+            ? 'drop-shadow(0 6px 14px rgba(56, 189, 248, 0.42))'
+            : 'drop-shadow(0 5px 10px rgba(15, 23, 42, 0.28))',
       }}
-    >
-      {/* Subtle aura halo ONLY when awake — zero solid background box */}
-      {awake && (
-        <circle
-          cx="24"
-          cy="26"
-          r="21"
-          stroke={speaking ? '#FF673D' : '#6366F1'}
-          strokeWidth="2"
-          strokeDasharray="6 4"
-          opacity="0.72"
-        />
-      )}
-      {/* Graduation Cap */}
-      <path d="M24 5L42 12.5L24 19.5L6 12.5L24 5Z" fill="#4F46E5" />
-      <path d="M13 15.8V21.5C13 23.8 18 25.6 24 25.6C30 25.6 35 23.8 35 21.5V15.8" fill="#6366F1" />
-      <path d="M39.5 13.5V21" stroke="#FF7A45" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="39.5" cy="22.5" r="2.2" fill="#FF7A45" />
-      {/* Clay Buddy Head */}
-      <rect
-        x="9"
-        y="19"
-        width="30"
-        height="22.5"
-        rx="11.25"
-        fill="#FFFDF9"
-        stroke="#C7D2FE"
-        strokeWidth="2"
-      />
-      {/* Visor */}
-      <rect x="13.5" y="23.5" width="21" height="11.5" rx="5.75" fill="#1E1B4B" />
-      {/* Expressive Glowing Eyes */}
-      <circle cx="19.2" cy="29.2" r={awake ? 2.5 : 2.1} fill={speaking ? '#FB923C' : '#38BDF8'} />
-      <circle cx="28.8" cy="29.2" r={awake ? 2.5 : 2.1} fill={speaking ? '#FB923C' : '#38BDF8'} />
-      {/* Friendly Smile */}
-      <path
-        d={speaking ? 'M20 37.2Q24 40.4 28 37.2' : 'M20.5 37.6C22 39 26 39 27.5 37.6'}
-        stroke="#FF673D"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
+    />
   );
 }
 
@@ -781,95 +797,24 @@ export function FloatingPrepsBot() {
     executeRef.current = executeInput;
   }, [executeInput]);
 
-  // Continuous "Hello Buddy" Web Speech Wake-Word Engine
-  const startVoiceListener = useCallback(() => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
-    if (recognitionRef.current) return;
+  const lastMicStartRef = useRef<number>(0);
+  const rapidMicEndsRef = useRef<number>(0);
+  const micRestartTimerRef = useRef<number | null>(null);
 
-    try {
-      const rec = new Ctor();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = 'en-IN';
-
-      rec.onresult = (event: SpeechRecognitionEventLike) => {
-        let interim = '';
-        let finalText = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const item = event.results[i];
-          const text = item?.[0]?.transcript || '';
-          if (item?.isFinal) {
-            finalText += ` ${text}`;
-          } else {
-            interim += ` ${text}`;
-          }
-        }
-
-        const cleanInterim = interim.trim();
-        const cleanFinal = finalText.trim();
-
-        // Instant interim wake detection on "Hello Buddy"
-        if (!awakeRef.current && cleanInterim) {
-          const wakeInterim = detectBuddyWakeWord(cleanInterim);
-          if (wakeInterim.woke && !wakeInterim.remainder) {
-            setAwake(true);
-            scheduleAutoSleep(35000);
-            setHeardInterim('Hello Buddy...');
-          }
-        } else if (awakeRef.current && cleanInterim) {
-          setHeardInterim(cleanInterim);
-        }
-
-        if (!cleanFinal) return;
-        setHeardInterim('');
-
-        const wake = detectBuddyWakeWord(cleanFinal);
-        if (wake.woke) {
-          stopBuddySpeech();
-          void executeRef.current(cleanFinal, true);
-        } else if (awakeRef.current) {
-          // Already awake -> converse continuously like a real dost without repeating "Hello Buddy"
-          stopBuddySpeech();
-          void executeRef.current(cleanFinal, true);
-        }
-      };
-
-      rec.onerror = (ev) => {
-        if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
-          wantMicRef.current = false;
-          setMicActive(false);
-          recognitionRef.current = null;
-        }
-      };
-
-      rec.onend = () => {
-        recognitionRef.current = null;
-        if (wantMicRef.current) {
-          window.setTimeout(() => {
-            if (wantMicRef.current) startVoiceListener();
-          }, 320);
-        } else {
-          setMicActive(false);
-        }
-      };
-
-      recognitionRef.current = rec;
-      wantMicRef.current = true;
-      rec.start();
-      setMicActive(true);
-    } catch {
-      wantMicRef.current = false;
-      setMicActive(false);
-      recognitionRef.current = null;
-    }
-  }, [scheduleAutoSleep]);
-
-  const stopVoiceListener = useCallback(() => {
+  const stopVoiceListener = useCallback((clearOptIn = false) => {
     wantMicRef.current = false;
     setMicActive(false);
+    if (clearOptIn) {
+      writeMicOptIn(false);
+    }
+    if (micRestartTimerRef.current !== null) {
+      window.clearTimeout(micRestartTimerRef.current);
+      micRestartTimerRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.onerror = null;
         recognitionRef.current.stop();
       } catch {
         // ignore
@@ -878,19 +823,185 @@ export function FloatingPrepsBot() {
     }
   }, []);
 
-  // Arm hands-free "Hello Buddy" listener automatically after first user gesture (respects browser mic policy)
-  useEffect(() => {
-    const armOnce = () => {
-      if (!wantMicRef.current && getSpeechRecognitionCtor()) {
-        startVoiceListener();
+  /**
+   * Permission-safe "Hello Buddy" Web Speech Engine:
+   * - Never auto-prompts on random page clicks.
+   * - On Safari/iOS (where every `start()` re-prompts), uses clean single-shot mode (zero nagging).
+   * - On Chrome/Edge, only restarts on `onend` when mic permission is ALREADY `granted` and the tab
+   *   is visible — halting immediately on denied/rapid-end so browser permission dialogs never repeat.
+   */
+  const startVoiceListener = useCallback(
+    async (explicitUserGesture = false) => {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        if (explicitUserGesture) {
+          showWhisper('Is browser mein voice recognition support nahi hai bhai — likh ke bol de!', false, 5000);
+        }
+        return;
       }
-    };
-    window.addEventListener('pointerdown', armOnce, { once: true, passive: true });
-    window.addEventListener('keydown', armOnce, { once: true, passive: true });
+      if (recognitionRef.current) return;
+
+      const permState = await queryMicrophonePermission();
+      if (permState === 'denied') {
+        wantMicRef.current = false;
+        setMicActive(false);
+        writeMicOptIn(false);
+        if (explicitUserGesture) {
+          showWhisper('Mic blocked hai browser settings mein — allow karke phir tap kar bhai!', false, 6000);
+        }
+        return;
+      }
+
+      // Never trigger a browser permission prompt unless the user explicitly clicked the Mic button!
+      if (!explicitUserGesture && permState !== 'granted') {
+        wantMicRef.current = false;
+        setMicActive(false);
+        return;
+      }
+
+      const singleShot = isSingleShotSpeechBrowser();
+      if (explicitUserGesture) {
+        rapidMicEndsRef.current = 0;
+        if (!singleShot) {
+          writeMicOptIn(true);
+        }
+      }
+
+      try {
+        const rec = new Ctor();
+        rec.continuous = !singleShot;
+        rec.interimResults = true;
+        rec.lang = 'en-IN';
+
+        rec.onresult = (event: SpeechRecognitionEventLike) => {
+          rapidMicEndsRef.current = 0;
+          let interim = '';
+          let finalText = '';
+          for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            const item = event.results[i];
+            const text = item?.[0]?.transcript || '';
+            if (item?.isFinal) {
+              finalText += ` ${text}`;
+            } else {
+              interim += ` ${text}`;
+            }
+          }
+
+          const cleanInterim = interim.trim();
+          const cleanFinal = finalText.trim();
+
+          // Instant interim wake detection on "Hello Buddy"
+          if (!awakeRef.current && cleanInterim) {
+            const wakeInterim = detectBuddyWakeWord(cleanInterim);
+            if (wakeInterim.woke && !wakeInterim.remainder) {
+              setAwake(true);
+              scheduleAutoSleep(35000);
+              setHeardInterim('Hello Buddy...');
+            }
+          } else if (awakeRef.current && cleanInterim) {
+            setHeardInterim(cleanInterim);
+          }
+
+          if (!cleanFinal) return;
+          setHeardInterim('');
+
+          const wake = detectBuddyWakeWord(cleanFinal);
+          if (wake.woke) {
+            stopBuddySpeech();
+            void executeRef.current(cleanFinal, true);
+          } else if (awakeRef.current) {
+            // Already awake -> converse continuously like a real dost without repeating "Hello Buddy"
+            stopBuddySpeech();
+            void executeRef.current(cleanFinal, true);
+          }
+        };
+
+        rec.onerror = (ev) => {
+          const code = ev?.error || '';
+          if (
+            code === 'not-allowed' ||
+            code === 'service-not-allowed' ||
+            code === 'audio-capture' ||
+            code === 'permission-denied'
+          ) {
+            wantMicRef.current = false;
+            setMicActive(false);
+            writeMicOptIn(false);
+            recognitionRef.current = null;
+          }
+        };
+
+        rec.onend = () => {
+          recognitionRef.current = null;
+          const elapsedMs = Date.now() - lastMicStartRef.current;
+
+          if (singleShot || !wantMicRef.current) {
+            wantMicRef.current = false;
+            setMicActive(false);
+            return;
+          }
+
+          // Break rapid-end restart loops immediately (prevents Safari/mobile/iframe permission nagging)
+          if (elapsedMs < 1500) {
+            rapidMicEndsRef.current += 1;
+            if (rapidMicEndsRef.current >= 2) {
+              wantMicRef.current = false;
+              setMicActive(false);
+              writeMicOptIn(false);
+              return;
+            }
+          } else {
+            rapidMicEndsRef.current = 0;
+          }
+
+          if (document.visibilityState !== 'visible') {
+            setMicActive(false);
+            return;
+          }
+
+          micRestartTimerRef.current = window.setTimeout(() => {
+            micRestartTimerRef.current = null;
+            if (!wantMicRef.current) return;
+            // Only silently resume when permission is ALREADY granted (zero new popup guaranteed!)
+            void queryMicrophonePermission().then((state) => {
+              if (state === 'granted' && wantMicRef.current) {
+                void startVoiceListener(false);
+              } else {
+                wantMicRef.current = false;
+                setMicActive(false);
+              }
+            });
+          }, 550);
+        };
+
+        lastMicStartRef.current = Date.now();
+        recognitionRef.current = rec;
+        wantMicRef.current = !singleShot;
+        rec.start();
+        setMicActive(true);
+      } catch {
+        wantMicRef.current = false;
+        setMicActive(false);
+        recognitionRef.current = null;
+      }
+    },
+    [scheduleAutoSleep, showWhisper]
+  );
+
+  // Silent background restore ONLY if user previously enabled Mic AND permission is already 'granted' (ZERO prompt!)
+  useEffect(() => {
+    let cancelled = false;
+    if (readMicOptIn() && !isSingleShotSpeechBrowser() && getSpeechRecognitionCtor()) {
+      void queryMicrophonePermission().then((state) => {
+        if (!cancelled && state === 'granted') {
+          void startVoiceListener(false);
+        }
+      });
+    }
+
     return () => {
-      window.removeEventListener('pointerdown', armOnce);
-      window.removeEventListener('keydown', armOnce);
-      stopVoiceListener();
+      cancelled = true;
+      stopVoiceListener(false);
       stopBuddySpeech();
       if (sleepTimerRef.current) window.clearTimeout(sleepTimerRef.current);
       if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
@@ -917,13 +1028,14 @@ export function FloatingPrepsBot() {
     if (!awake) {
       setAwake(true);
       scheduleAutoSleep(35000);
-      if (!micActive && getSpeechRecognitionCtor()) {
-        startVoiceListener();
+      // Only silently resume voice if mic permission is already granted — never pop up mic dialog on mascot click!
+      if (!micActive && readMicOptIn() && !isSingleShotSpeechBrowser()) {
+        void startVoiceListener(false);
       }
-      showWhisper('Haan bhai bol! "Hello Buddy" bol ya likh — koi bhi command ya dost wali baat!');
+      showWhisper('Haan bhai bol! Mic tap kar ya likh — koi bhi command ya dost wali baat!', false, 7000);
       window.setTimeout(() => inputRef.current?.focus(), 60);
     } else {
-      // Single tap while awake minimizes cleanly back to zero-bg minimal icon
+      // Single tap while awake minimizes cleanly back to zero-bg minimal mascot
       setAwake(false);
       setShowCommandsSheet(false);
       stopBuddySpeech();
@@ -1106,8 +1218,8 @@ export function FloatingPrepsBot() {
               type="button"
               onClick={() => {
                 playClick();
-                if (micActive) stopVoiceListener();
-                else startVoiceListener();
+                if (micActive) stopVoiceListener(true);
+                else void startVoiceListener(true);
               }}
               title={micActive ? 'Mic Listening (Hello Buddy)' : 'Enable Hello Buddy Mic'}
               aria-label={micActive ? 'Stop Buddy microphone' : 'Start Buddy microphone'}
@@ -1152,16 +1264,16 @@ export function FloatingPrepsBot() {
           </form>
         )}
 
-        {/* ZERO-BACKGROUND Minimal Floating Buddy Character */}
+        {/* ZERO-BACKGROUND Minimal Floating Buddy Mascot */}
         <button
           type="button"
           onClick={handleBuddyClick}
           aria-label={awake ? 'Put Buddy on standby' : 'Wake Buddy (or say Hello Buddy)'}
-          title={awake ? 'Buddy Active — Say anything or tap to rest' : 'Say "Hello Buddy" or tap'}
+          title={awake ? 'Buddy Active — Say anything or tap to rest' : 'Tap Buddy or enable Mic for "Hello Buddy"'}
           className="relative bg-transparent border-0 p-0 m-0 flex items-center justify-center cursor-pointer focus:outline-none"
           style={{ background: 'transparent', border: 'none', boxShadow: 'none' }}
         >
-          <MinimalBuddyCharacter awake={awake} speaking={speaking} size={46} />
+          <MinimalBuddyCharacter awake={awake} speaking={speaking} size={54} />
           {/* Tiny 7px live status dot (emerald when listening for "Hello Buddy", coral when active/speaking) */}
           <span
             aria-hidden="true"

@@ -58,6 +58,7 @@ import {
   fetchServerMaterialsCatalog,
   MATERIALS_DELETED_EVENT,
   MATERIALS_UPDATED_EVENT,
+  subscribeRtdbMaterials,
 } from '../utils/serverPdfUpload';
 
 const GUEST_PROGRESS_KEY = 'prepskm_guest_progress_v2';
@@ -147,6 +148,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [fsSections, setFsSections] = useState<SectionRecord[]>([]);
   const [fsChapters, setFsChapters] = useState<ChapterRecord[]>([]);
   const [fsMaterials, setFsMaterials] = useState<StudyMaterialRecord[]>([]);
+  const [rtdbMaterials, setRtdbMaterials] = useState<StudyMaterialRecord[]>([]);
   const [serverMaterials, setServerMaterials] = useState<StudyMaterialRecord[]>([]);
   const [fsLectures, setFsLectures] = useState<VideoLectureRecord[]>([]);
   const [fsTests, setFsTests] = useState<MockTestRecord[]>([]);
@@ -291,11 +293,16 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       });
     };
 
+    const unsubRtdb = subscribeRtdbMaterials((rows) => {
+      if (active) setRtdbMaterials(rows);
+    });
+
     const handleMaterialDeleted = (ev: Event) => {
       const detail = (ev as CustomEvent<{ materialId?: string }>).detail;
       const matId = detail?.materialId;
       if (!matId) return;
       setServerMaterials((prev) => prev.filter((item) => item.id !== matId));
+      setRtdbMaterials((prev) => prev.filter((item) => item.id !== matId));
       setFsMaterials((prev) => prev.filter((item) => item.id !== matId));
     };
 
@@ -303,6 +310,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     window.addEventListener(MATERIALS_DELETED_EVENT, handleMaterialDeleted);
     return () => {
       active = false;
+      unsubRtdb();
       window.removeEventListener(MATERIALS_UPDATED_EVENT, handleMaterialUpdated);
       window.removeEventListener(MATERIALS_DELETED_EVENT, handleMaterialDeleted);
     };
@@ -580,11 +588,14 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     for (const item of baseList) {
       byId.set(item.id, item);
     }
+    for (const item of rtdbMaterials) {
+      byId.set(item.id, item);
+    }
     for (const item of serverMaterials) {
       byId.set(item.id, item);
     }
     return Array.from(byId.values());
-  }, [fsMaterials, serverMaterials]);
+  }, [fsMaterials, rtdbMaterials, serverMaterials]);
 
   const mergedCatalog = useMemo(
     () =>

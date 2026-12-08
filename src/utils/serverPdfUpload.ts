@@ -5,7 +5,13 @@ import {
   uploadBytesResumable,
   type UploadMetadata,
 } from 'firebase/storage';
-import { auth, storage, storageBucketName } from '../firebase/config';
+import {
+  onValue,
+  ref as rtdbRef,
+  remove as rtdbRemove,
+  set as rtdbSet,
+} from 'firebase/database';
+import { auth, rtdb, storage, storageBucketName } from '../firebase/config';
 import { saveMaterial } from '../services/firestoreService';
 import type { StudyMaterialRecord } from '../types';
 import {
@@ -279,12 +285,81 @@ async function mirrorCatalogMetadataIfAvailable(
   }
 }
 
+function sanitizeRtdbKey(id: string): string {
+  return id.replace(/[.#$/\[\]]/g, '_').slice(0, 128);
+}
+
+async function saveMaterialMetadataToRtdb(material: StudyMaterialRecord): Promise<boolean> {
+  if (!rtdb || !material.id) return false;
+  try {
+    const cleanPayload: Record<string, unknown> = {
+      id: material.id,
+      title: material.title,
+      subjectId: material.subjectId,
+      chapterId: material.chapterId,
+      sectionName: material.sectionName || 'General',
+      resourceType: material.resourceType,
+      mediaType: material.mediaType,
+      cohorts: Array.isArray(material.cohorts) ? material.cohorts : [],
+      fileUrl: material.fileUrl,
+      storagePath: material.storagePath || '',
+      fileName: material.fileName || '',
+      fileSizeBytes: material.fileSizeBytes ?? 0,
+      mimeType: material.mimeType || 'application/pdf',
+      description: material.description || '',
+      uploadedBy: material.uploadedBy || '',
+      createdAtIso: material.createdAtIso || new Date().toISOString(),
+      updatedAtIso: new Date().toISOString(),
+    };
+    await rtdbSet(rtdbRef(rtdb, `materials/${sanitizeRtdbKey(material.id)}`), cleanPayload);
+    return true;
+  } catch (err) {
+    console.warn('[Prepskm] RTDB material metadata sync skipped:', err);
+    return false;
+  }
+}
+
+async function deleteMaterialMetadataFromRtdb(materialId: string): Promise<void> {
+  if (!rtdb || !materialId) return;
+  try {
+    await rtdbRemove(rtdbRef(rtdb, `materials/${sanitizeRtdbKey(materialId)}`));
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+export function subscribeRtdbMaterials(
+  onData: (materials: StudyMaterialRecord[]) => void
+): () => void {
+  if (!rtdb) {
+    return () => {};
+  }
+  const materialsNode = rtdbRef(rtdb, 'materials');
+  return onValue(
+    materialsNode,
+    (snapshot) => {
+      const val = snapshot.val() as Record<string, StudyMaterialRecord> | null;
+      if (!val || typeof val !== 'object') {
+        onData([]);
+        return;
+      }
+      const list = Object.values(val)
+        .filter((item) => item && typeof item.id === 'string' && typeof item.fileUrl === 'string')
+        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+      onData(list);
+    },
+    (err) => {
+      console.warn('[Prepskm] RTDB materials subscription skipped:', err.message);
+    }
+  );
+}
+
 /**
- * Production PDF Upload Pipeline (100% Direct Firebase Cloud Storage + Metadata-Only Firestore):
+ * Production PDF Upload Pipeline (100% Direct Firebase Cloud Storage + Metadata-Only Firestore & RTDB):
  * 1) Uploads the PDF file directly from the browser to Firebase Cloud Storage (`gs://gen-lang-client-0125433687.firebasestorage.app`).
  *    Works on Netlify, Vercel, Firebase Hosting, AI Studio Preview, and localhost with ZERO custom upload server dependency.
- * 2) Validates that the Firestore document contains ONLY the permanent download URL + compact metadata (< 64 KB << 1 MB).
- * 3) Saves the metadata document to Firestore `materials/{id}` so every student on every device sees the PDF immediately.
+ * 2) Validates that the database document contains ONLY the permanent download URL + compact metadata (< 64 KB << 1 MB).
+ * 3) Saves the metadata document to Firebase Realtime Database & Firestore `materials/{id}` so every student sees the PDF immediately.
  */
 export async function uploadPdfMaterialReliably(params: {
   material: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso' | 'fileUrl'>;
@@ -328,32 +403,34 @@ export async function uploadPdfMaterialReliably(params: {
     mimeType: 'application/pdf',
   };
 
-  // Hard guard: verify ONLY download URL + compact metadata (< 64 KB << 1 MB) enters Firestore
+  // Hard guard: verify ONLY download URL + compact metadata (< 64 KB << 1 MB) enters Firestore / RTDB
   assertFirestoreMetadataOnlyPdfPayload(metadataRecord);
-
-  // Step 2: Save ONLY the download URL + compact metadata (< 1 KB) to Firestore `materials/{id}`
-  let syncedToFirebase = false;
-  let firebaseQuotaWarning = false;
-  try {
-    await saveMaterial(metadataRecord, isEdit);
-    syncedToFirebase = true;
-  } catch (err) {
-    if (isQuotaError(err)) {
-      firebaseQuotaWarning = true;
-    } else {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new Error(
-        `PDF uploaded to Firebase Cloud Storage, but saving metadata to Firestore failed: ${msg}`
-      );
-    }
-  }
-
-  onProgress?.(95);
 
   const fullMaterial: StudyMaterialRecord = {
     ...metadataRecord,
     createdAtIso: nowIso,
   };
+
+  // Step 2: Save ONLY the download URL + compact metadata (< 1 KB) to Firebase RTDB & Firestore
+  const savedToRtdb = await saveMaterialMetadataToRtdb(fullMaterial);
+
+  let syncedToFirestore = false;
+  let firebaseQuotaWarning = false;
+  try {
+    await saveMaterial(metadataRecord, isEdit);
+    syncedToFirestore = true;
+  } catch (err) {
+    if (isQuotaError(err)) {
+      firebaseQuotaWarning = !savedToRtdb;
+    } else if (!savedToRtdb) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `PDF uploaded to Firebase Cloud Storage, but saving metadata to Firebase failed: ${msg}`
+      );
+    }
+  }
+
+  onProgress?.(95);
 
   // Step 3: Optionally mirror tiny URL metadata to local Express catalog if running on dev server
   const mirrored = await mirrorCatalogMetadataIfAvailable(metadataRecord, idToken);
@@ -366,13 +443,13 @@ export async function uploadPdfMaterialReliably(params: {
     storagePath,
     fileSizeBytes: file.size,
     storageBackend: 'firebase-storage',
-    syncedToFirebase,
+    syncedToFirebase: syncedToFirestore || savedToRtdb,
     firebaseQuotaWarning,
   };
 }
 
 /**
- * Persists a URL-based or edited material metadata record to Firebase Firestore (and optional local catalog).
+ * Persists a URL-based or edited material metadata record to Firebase RTDB & Firestore.
  */
 export async function saveUrlMaterialReliably(params: {
   material: Omit<StudyMaterialRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>;
@@ -382,28 +459,33 @@ export async function saveUrlMaterialReliably(params: {
   assertFirestoreMetadataOnlyPdfPayload(material);
   const idToken = await getAdminBearerToken();
 
-  let syncedToFirebase = false;
+  const fullMaterial: StudyMaterialRecord = {
+    ...material,
+    createdAtIso: new Date().toISOString(),
+  };
+
+  const savedToRtdb = await saveMaterialMetadataToRtdb(fullMaterial);
+
+  let syncedToFirestore = false;
   let firebaseQuotaWarning = false;
   try {
     await saveMaterial(material, isEdit);
-    syncedToFirebase = true;
+    syncedToFirestore = true;
   } catch (err) {
     if (isQuotaError(err)) {
-      firebaseQuotaWarning = true;
-    } else {
+      firebaseQuotaWarning = !savedToRtdb;
+    } else if (!savedToRtdb) {
       throw err;
     }
   }
 
   const mirrored = await mirrorCatalogMetadataIfAvailable(material, idToken);
-  dispatchMaterialUpdated(
-    mirrored ?? {
-      ...material,
-      createdAtIso: new Date().toISOString(),
-    }
-  );
+  dispatchMaterialUpdated(mirrored ?? fullMaterial);
 
-  return { syncedToFirebase, firebaseQuotaWarning };
+  return {
+    syncedToFirebase: syncedToFirestore || savedToRtdb,
+    firebaseQuotaWarning,
+  };
 }
 
 export async function fetchServerMaterialsCatalog(): Promise<StudyMaterialRecord[]> {
@@ -434,6 +516,7 @@ export async function fetchServerMaterialsCatalog(): Promise<StudyMaterialRecord
 
 export async function deleteServerMaterialIfPresent(materialId: string): Promise<void> {
   dispatchMaterialDeleted(materialId);
+  await deleteMaterialMetadataFromRtdb(materialId);
   if (serverCatalogAvailable === false) return;
 
   try {
