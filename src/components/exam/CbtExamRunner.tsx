@@ -161,7 +161,7 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
 
   // Pre-exam instructions gate for all CBT exams (and DPPs can begin immediately or read instructions)
   const [hasStartedExam, setHasStartedExam] = useState(false);
-  const [agreedInstructions, setAgreedInstructions] = useState(true);
+  const [agreedInstructions, setAgreedInstructions] = useState(false);
   const [showSyllabusDrawer, setShowSyllabusDrawer] = useState(false);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -707,7 +707,7 @@ export function CbtExamRunner({ test, questions, onExit }: CbtExamRunnerProps) {
             </div>
 
             {/* Room-Exit Warning Notice */}
-            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+            <div className="mb-6 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
               <AlertTriangle className="w-5 h-5 text-[#F97316] shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">Exam Room Integrity Guard Active</p>

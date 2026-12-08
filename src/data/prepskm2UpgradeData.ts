@@ -635,7 +635,7 @@ export const PREDICTOR_2027_CHAPTERS: PredictorChapterItem[] = [
 export interface NcertHighlightLine {
   id: string;
   classLevel: 'Class 11' | 'Class 12';
-  subject: 'Biology' | 'Chemistry' | 'Physics';
+  subject: 'Biology' | 'Chemistry' | 'Physics' | 'Mathematics';
   chapter: string;
   pageRef: string;
   sectionHeading: string;
@@ -794,6 +794,50 @@ export const NCERT_TO_PYQ_HIGHLIGHTS: NcertHighlightLine[] = [
         options: ['Zero everywhere inside the cavity', 'Equal to E0 along the field', 'Equal to E0/2', 'Non-uniform and proportional to r'],
         correctIndex: 0,
         explanation: 'Induced surface charges on the conductor cancel E0 completely inside the cavity (electrostatic shielding, NCERT Ch. 2 p. 68).',
+      },
+    ],
+  },
+  {
+    id: 'ncert-math-1',
+    classLevel: 'Class 12',
+    subject: 'Mathematics',
+    chapter: 'Integrals — Properties of Definite Integrals',
+    pageRef: 'NCERT Class 12 · Ch. 7 · p. 342 (Property P4)',
+    sectionHeading: "King's Property of Definite Integration",
+    contextBefore: 'Definite integrals over [0, a] often simplify dramatically without finding the antiderivative explicitly.',
+    highlightedSentence:
+      'Property P4: ∫₀ᵃ f(x) dx = ∫₀ᵃ f(a − x) dx, which allows pairing complementary trigonometric and algebraic integrands directly.',
+    contextAfter: 'Adding the original integral I and the transformed integral I frequently collapses the integrand to a constant.',
+    linkedPyqs: [
+      {
+        id: 'npyq-m1-1',
+        examYear: 'JEE Main 2025 · Jan',
+        question: 'Using Property P4 of NCERT Definite Integrals, the value of ∫₀^(π/2) [sin²⁰²⁵x / (sin²⁰²⁵x + cos²⁰²⁵x)] dx is:',
+        options: ['π / 4', 'π / 2', '1', '0'],
+        correctIndex: 0,
+        explanation: 'Applying x → π/2 − x swaps sin x and cos x; adding 2I = ∫₀^(π/2) 1 dx = π/2 ⇒ I = π/4.',
+      },
+    ],
+  },
+  {
+    id: 'ncert-math-2',
+    classLevel: 'Class 12',
+    subject: 'Mathematics',
+    chapter: 'Matrices & Determinants — Adjoint & Inverse',
+    pageRef: 'NCERT Class 12 · Ch. 4 · Theorem 2 (p. 127)',
+    sectionHeading: 'Determinant of Adjoint of a Non-Singular Matrix',
+    contextBefore: 'For any square matrix A of order n, A(adj A) = (adj A)A = |A| I.',
+    highlightedSentence:
+      'If A is a non-singular square matrix of order n, then |adj A| = |A|^(n − 1).',
+    contextAfter: 'Repeated adjoints follow |adj(adj A)| = |A|^((n − 1)²), a staple JEE Main single-step numerical.',
+    linkedPyqs: [
+      {
+        id: 'npyq-m2-1',
+        examYear: 'JEE Main 2024 · Jan',
+        question: 'If A is a 3 × 3 matrix with |A| = 4, then what is the value of |adj(2A)|?',
+        options: ['1024', '256', '64', '512'],
+        correctIndex: 0,
+        explanation: '|2A| = 2³|A| = 8 × 4 = 32. By NCERT Theorem 2 for n = 3, |adj(2A)| = |2A|^(3−1) = 32² = 1024.',
       },
     ],
   },

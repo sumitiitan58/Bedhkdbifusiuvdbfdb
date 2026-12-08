@@ -62,7 +62,7 @@ const LEAGUE_BOARDS = {
 export default function SocialSquadsPage() {
   const { profile, firebaseUser } = useAuth();
   const { progression } = usePrepskm2();
-  const [activeTab, setActiveTab] = useState<'duel' | 'squads' | 'streaks' | 'sunday'>('duel');
+  const [activeTab, setActiveTab] = useState<'duel' | 'squads' | 'streaks' | 'sunday'>('squads');
 
   // 1v1 Async Formula Duel
   const [duelStarted, setDuelStarted] = useState(false);
@@ -71,9 +71,22 @@ export default function SocialSquadsPage() {
   const [duelStartTs, setDuelStartTs] = useState<number>(0);
   const [duelDoneSec, setDuelDoneSec] = useState<number | null>(null);
   const [copiedDuelLink, setCopiedDuelLink] = useState(false);
+  const [rivalIdx, setRivalIdx] = useState(0);
 
-  const duelQuestions = UNIVERSAL_BLUEPRINT_QUESTIONS.slice(0, 5);
-  const opponentBenchmark = { handle: '@aarav_jee27', score: 4, elapsedSec: 74 };
+  const DUEL_RIVALS = [
+    { handle: '@rohan_kota', score: 4, elapsedSec: 68, tag: 'Kota · JEE' },
+    { handle: '@ananya_del', score: 4, elapsedSec: 72, tag: 'Delhi · NEET' },
+    { handle: '@dev_blr', score: 3, elapsedSec: 79, tag: 'Bengaluru · JEE' },
+    { handle: '@mei_sg', score: 5, elapsedSec: 64, tag: 'Singapore · IB HL' },
+  ];
+  const opponentBenchmark = DUEL_RIVALS[rivalIdx % DUEL_RIVALS.length];
+
+  const duelQuestions = useMemo(() => {
+    const pool = UNIVERSAL_BLUEPRINT_QUESTIONS;
+    if (pool.length <= 1) return pool;
+    const offset = (1 + rivalIdx * 2) % pool.length;
+    return [...pool.slice(offset), ...pool.slice(0, offset)].slice(0, 5);
+  }, [rivalIdx]);
 
   const handleAnswerDuel = (key: string) => {
     const q = duelQuestions[duelIdx];
@@ -162,8 +175,8 @@ export default function SocialSquadsPage() {
         <div className="flex flex-wrap gap-2 pb-2 border-b border-slate-800">
           {(
             [
-              { id: 'duel', label: '1v1 Formula Duels', icon: Swords },
               { id: 'squads', label: 'Silent Study Squads', icon: Users },
+              { id: 'duel', label: '1v1 Formula Duels', icon: Swords },
               { id: 'streaks', label: 'Co-Op Streaks & Nudges', icon: Flame },
               { id: 'sunday', label: 'Sunday Global Mocks & Leagues', icon: Globe },
             ] as const
@@ -225,6 +238,16 @@ export default function SocialSquadsPage() {
                   >
                     <Swords className="w-4 h-4" />
                     Start 1v1 Sprint Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setRivalIdx((prev) => (prev + 1) % DUEL_RIVALS.length);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                  >
+                    Switch Rival ({opponentBenchmark.tag})
                   </button>
                   <button
                     type="button"

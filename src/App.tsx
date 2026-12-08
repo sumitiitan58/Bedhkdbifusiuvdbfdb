@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoadingScreen } from './components/LoadingScreen';
 import { ThemeProvider } from './context/ThemeProvider';
@@ -44,6 +44,31 @@ const AdminPage = lazy(() => import('./pages/AdminPage'));
 const PdfCropperPage = lazy(() => import('./pages/PdfCropperPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
+function RouteProgressBar() {
+  const location = useLocation();
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    setVisible(true);
+    const id = window.setTimeout(() => setVisible(false), 320);
+    return () => window.clearTimeout(id);
+  }, [location.pathname, location.search]);
+
+  if (!visible) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed top-0 left-0 right-0 h-[2.5px] z-[9999] pointer-events-none overflow-hidden"
+      style={{ backgroundColor: 'transparent' }}
+    >
+      <div
+        className="h-full w-2/3 animate-pulse"
+        style={{ backgroundColor: 'var(--accent-primary, #00D4FF)' }}
+      />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -55,6 +80,7 @@ export default function App() {
                 <ExamProvider>
                   <Prepskm2Provider>
                     <BrowserRouter>
+                      <RouteProgressBar />
                       <ScrollToTop />
                       <Suspense
                         fallback={<LoadingScreen fullScreen message="Loading PREPSKM workspace..." />}

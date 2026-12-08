@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, CloudOff, RefreshCw, X } from 'lucide-react';
 import {
   flushOfflineQueue,
@@ -8,14 +8,14 @@ import {
 import { usePlatformData } from '../context/PlatformDataContext';
 
 /**
- * Monitors browser connectivity, caches downloaded study materials for offline study,
- * and automatically syncs queued Empire/Bubble Formula progress upon reconnection.
+ * Monitors real browser connectivity (using both navigator.onLine and a lightweight
+ * same-origin probe to eliminate false-positive Offline banners), caches downloaded
+ * study materials locally, and provides an active Retry sync action.
  */
 export function OfflineSyncBanner() {
   const { materials } = usePlatformData();
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [checking, setChecking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number>(() => loadOfflineQueue().length);
@@ -33,11 +33,63 @@ export function OfflineSyncBanner() {
     });
   }, [materials]);
 
+  const verifyConnectivity = useCallback(async (showReconnectedToast = false) => {
+    if (typeof window === 'undefined') return true;
+    setChecking(true);
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(`/site.webmanifest?ping=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeoutId);
+      const reachable = res.ok || res.status < 500;
+      setIsOnline(reachable);
+      if (reachable) {
+        const { syncedCount } = flushOfflineQueue();
+        setPendingCount(0);
+        if (syncedCount > 0 || showReconnectedToast) {
+          setDismissed(false);
+          setSyncNotice(
+            syncedCount > 0
+              ? `Back online! Synced ${syncedCount} offline study update(s).`
+              : 'Connection verified — live sync active.'
+          );
+          window.setTimeout(() => setSyncNotice(null), 3500);
+        }
+      }
+      return reachable;
+    } catch {
+      const fallbackOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      setIsOnline(fallbackOnline);
+      if (!fallbackOnline) {
+        setPendingCount(loadOfflineQueue().length);
+      }
+      return fallbackOnline;
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  // Verify on mount only if navigator.onLine reports false (avoids false positives on load)
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      void verifyConnectivity(false);
+    }
+  }, [verifyConnectivity]);
+
   useEffect(() => {
     const handleOffline = () => {
-      setIsOnline(false);
-      setDismissed(false);
-      setPendingCount(loadOfflineQueue().length);
+      // Confirm via real probe before displaying Offline Mode banner
+      void verifyConnectivity(false).then((reachable) => {
+        if (!reachable) {
+          setIsOnline(false);
+          setDismissed(false);
+          setPendingCount(loadOfflineQueue().length);
+        }
+      });
     };
 
     const handleOnline = () => {
@@ -57,13 +109,14 @@ export function OfflineSyncBanner() {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, []);
+  }, [verifyConnectivity]);
 
   if ((isOnline && !syncNotice) || dismissed) return null;
 
   return (
     <div
       data-testid="offline-sync-banner"
+      role="status"
       className="fixed top-20 right-4 z-[60] max-w-xs sm:max-w-sm rounded-2xl px-3.5 py-2.5 shadow-2xl border text-xs font-semibold flex items-center gap-2.5"
       style={{
         backgroundColor: '#091224',
@@ -80,10 +133,19 @@ export function OfflineSyncBanner() {
         <>
           <CloudOff className="w-4 h-4 shrink-0 text-[#F97316]" />
           <span className="flex-1">
-            Offline Mode active — saved notes &amp; games ready
+            Offline Mode active — saved notes ready
             {pendingCount > 0 ? ` (${pendingCount} queued)` : ''}.
           </span>
-          <RefreshCw className="w-3.5 h-3.5 shrink-0 opacity-75" />
+          <button
+            type="button"
+            disabled={checking}
+            aria-label="Retry connection"
+            onClick={() => void verifyConnectivity(true)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#fdba74] text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
+            <span>{checking ? 'Checking' : 'Retry'}</span>
+          </button>
         </>
       )}
       <button

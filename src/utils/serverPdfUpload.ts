@@ -13,7 +13,7 @@ import {
 } from 'firebase/database';
 import { auth, rtdb, storage, storageBucketName } from '../firebase/config';
 import { saveMaterial } from '../services/firestoreService';
-import type { StudyMaterialRecord } from '../types';
+import type { MockTestRecord, StudyMaterialRecord, TestQuestionRecord } from '../types';
 import {
   assertFirestoreMetadataOnlyPdfPayload,
   buildFirebasePdfStoragePath,
@@ -350,6 +350,95 @@ export function subscribeRtdbMaterials(
     },
     (err) => {
       console.warn('[Prepskm] RTDB materials subscription skipped:', err.message);
+    }
+  );
+}
+
+export async function saveMockTestMetadataToRtdb(test: Record<string, unknown> & { id: string }): Promise<boolean> {
+  if (!rtdb || !test.id) return false;
+  try {
+    const clean = JSON.parse(
+      JSON.stringify({
+        ...test,
+        createdAtIso: (test.createdAtIso as string | undefined) || new Date().toISOString(),
+        updatedAtIso: new Date().toISOString(),
+      })
+    );
+    await rtdbSet(rtdbRef(rtdb, `mockTests/${sanitizeRtdbKey(test.id)}`), clean);
+    return true;
+  } catch (err) {
+    console.warn('[Prepskm] RTDB mockTest sync skipped:', err);
+    return false;
+  }
+}
+
+export async function saveQuestionToRtdb(question: Record<string, unknown> & { id: string }): Promise<boolean> {
+  if (!rtdb || !question.id) return false;
+  try {
+    const clean = JSON.parse(
+      JSON.stringify({
+        ...question,
+        updatedAtIso: new Date().toISOString(),
+      })
+    );
+    await rtdbSet(rtdbRef(rtdb, `questions/${sanitizeRtdbKey(question.id)}`), clean);
+    return true;
+  } catch (err) {
+    console.warn('[Prepskm] RTDB question sync skipped:', err);
+    return false;
+  }
+}
+
+export async function deleteMockTestFromRtdb(testId: string, questionIds: string[] = []): Promise<void> {
+  if (!rtdb) return;
+  try {
+    await rtdbRemove(rtdbRef(rtdb, `mockTests/${sanitizeRtdbKey(testId)}`));
+    for (const qId of questionIds) {
+      await rtdbRemove(rtdbRef(rtdb, `questions/${sanitizeRtdbKey(qId)}`));
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+export function subscribeRtdbMockTests(onData: (tests: MockTestRecord[]) => void): () => void {
+  if (!rtdb) return () => {};
+  const node = rtdbRef(rtdb, 'mockTests');
+  return onValue(
+    node,
+    (snap) => {
+      const val = snap.val() as Record<string, MockTestRecord> | null;
+      if (!val || typeof val !== 'object') {
+        onData([]);
+        return;
+      }
+      const list = Object.values(val).filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string');
+      onData(list);
+    },
+    (err) => {
+      console.warn('[Prepskm] RTDB mockTests subscription skipped:', err.message);
+    }
+  );
+}
+
+export function subscribeRtdbQuestions(onData: (questions: TestQuestionRecord[]) => void): () => void {
+  if (!rtdb) return () => {};
+  const node = rtdbRef(rtdb, 'questions');
+  return onValue(
+    node,
+    (snap) => {
+      const val = snap.val() as Record<string, TestQuestionRecord> | null;
+      if (!val || typeof val !== 'object') {
+        onData([]);
+        return;
+      }
+      const list = Object.values(val)
+        .filter((q) => q && typeof q.id === 'string' && typeof q.testId === 'string')
+        .sort((a, b) => (a.questionNumber ?? 0) - (b.questionNumber ?? 0));
+      onData(list);
+    },
+    (err) => {
+      console.warn('[Prepskm] RTDB questions subscription skipped:', err.message);
     }
   );
 }

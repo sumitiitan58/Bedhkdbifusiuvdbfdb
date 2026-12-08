@@ -49,11 +49,27 @@ const LAB_TABS: Array<{ id: LabTabId; label: string; badge: string }> = [
   { id: 'roi-mnemonics', label: 'Marks/Hr ROI & Vault', badge: 'Radar' },
 ];
 
+const TUKKA_TRACK_LABELS: Record<string, string> = {
+  JEE_MAIN: 'JEE Main',
+  NEET_UG: 'NEET UG',
+  SAT_DIGITAL: 'Digital SAT',
+  AP_PHYSICS_C: 'AP Physics C',
+  IB_DIPLOMA: 'IB Diploma',
+  MCAT_PREMED: 'MCAT Pre-Med',
+};
+
+function formatTukkaTracks(tracks: string[]): string {
+  return tracks.map((t) => TUKKA_TRACK_LABELS[t] ?? t.replace(/_/g, ' ')).join(' / ');
+}
+
 export default function TukkaLabPage() {
   const { attempts, questions } = usePlatformData();
   const [activeTab, setActiveTab] = useState<LabTabId>('elim-5050');
 
-  // 1. 50-50 Elimination Trainer (Cross out 2 impossible options in 20s)
+  // 1. 50-50 Elimination Trainer (Cross out 2 impossible options in 20s — gated until user starts)
+  const [elimStarted, setElimStarted] = useState<boolean>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autostart') === '1'
+  );
   const [elimIdx, setElimIdx] = useState(0);
   const [crossedKeys, setCrossedKeys] = useState<string[]>([]);
   const [elimSubmitted, setElimSubmitted] = useState(false);
@@ -63,14 +79,14 @@ export default function TukkaLabPage() {
   const currentElimQ = UNIVERSAL_BLUEPRINT_QUESTIONS[elimIdx % UNIVERSAL_BLUEPRINT_QUESTIONS.length];
 
   useEffect(() => {
-    if (activeTab !== 'elim-5050' || elimSubmitted) return;
+    if (activeTab !== 'elim-5050' || !elimStarted || elimSubmitted) return;
     if (elimTimer <= 0) {
       setElimSubmitted(true);
       return;
     }
     const id = window.setTimeout(() => setElimTimer((s) => s - 1), 1000);
     return () => window.clearTimeout(id);
-  }, [activeTab, elimSubmitted, elimTimer]);
+  }, [activeTab, elimStarted, elimSubmitted, elimTimer]);
 
   const toggleCrossOption = (key: string) => {
     if (elimSubmitted) return;
@@ -334,7 +350,7 @@ export default function TukkaLabPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#00D4FF]">
-                  {currentElimQ.subject} · {currentElimQ.chapter} · {currentElimQ.examTracks.join(' / ')}
+                  {currentElimQ.subject} · {currentElimQ.chapter} · {formatTukkaTracks(currentElimQ.examTracks)}
                 </p>
                 <h2 className="font-display text-lg font-bold text-white mt-0.5">
                   Cross out 2 IMPOSSIBLE options in 20 seconds (Do NOT solve fully!)
@@ -345,8 +361,9 @@ export default function TukkaLabPage() {
                   Survival Rate: {elimScore.hits}/{elimScore.total}
                 </span>
                 <span
+                  data-testid="tukka-elim-timer"
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold ${
-                    elimTimer <= 6
+                    elimStarted && elimTimer <= 6
                       ? 'bg-rose-950/60 border-rose-500/60 text-rose-300'
                       : 'bg-slate-900 border-cyan-500/40 text-[#00D4FF]'
                   }`}
@@ -357,6 +374,32 @@ export default function TukkaLabPage() {
               </div>
             </div>
 
+            {!elimStarted ? (
+              <div
+                data-testid="tukka-elim-intro"
+                className="p-6 sm:p-8 rounded-2xl bg-[#060A14] border border-cyan-500/25 text-center space-y-4"
+              >
+                <p className="text-sm sm:text-base text-slate-200 max-w-xl mx-auto leading-relaxed">
+                  You will get <strong className="text-white">20 seconds per question</strong> to cross out 2 impossible options using units, dimensions, and extreme limits — without solving the full algebra.
+                </p>
+                <button
+                  type="button"
+                  data-testid="tukka-start-drill-btn"
+                  onClick={() => {
+                    playSuccess();
+                    setElimTimer(20);
+                    setCrossedKeys([]);
+                    setElimSubmitted(false);
+                    setElimStarted(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#FF7A00] hover:bg-[#F97316] text-[#060A14] text-sm font-extrabold shadow-lg transition-colors cursor-pointer"
+                >
+                  <Zap className="w-4 h-4" />
+                  <span>Start 20s Speed Drill</span>
+                </button>
+              </div>
+            ) : (
+              <>
             <div className="p-4 rounded-xl bg-[#060A14] border border-slate-800 text-sm sm:text-base text-slate-100 leading-relaxed">
               {currentElimQ.stemLatex}
             </div>
@@ -442,6 +485,8 @@ export default function TukkaLabPage() {
                 </button>
               )}
             </div>
+              </>
+            )}
           </div>
         )}
 
@@ -911,7 +956,7 @@ export default function TukkaLabPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-bold text-[#FF7A00]">#{i + 1}</span>
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          {ch.subject} · {ch.examTracks.join('/')}
+                          {ch.subject} · {formatTukkaTracks(ch.examTracks)}
                         </span>
                       </div>
                       <p className="font-display text-sm font-bold text-white truncate mt-0.5">

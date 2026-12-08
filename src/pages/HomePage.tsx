@@ -27,6 +27,7 @@ import { ResponsiveContainer } from '../components/ResponsiveContainer';
 import { SeoHead } from '../components/SeoHead';
 import { HeroWeeklyScheduleCard } from '../components/home/HeroWeeklyScheduleCard';
 import { useAuth } from '../context/AuthContext';
+import { usePlatformData } from '../context/PlatformDataContext';
 import { playClick, playNav } from '../utils/soundEffects';
 
 const MARQUEE_ITEMS = [
@@ -343,6 +344,16 @@ const SUBJECT_TRACKS = [
 
 export function HomePage() {
   const { firebaseUser, openOnboardingModal } = useAuth();
+  const { materials, subjects, chapters } = usePlatformData();
+
+  const recentDrops = [...materials]
+    .filter((m) => m.fileUrl && !m.fileUrl.startsWith('data:'))
+    .sort((a, b) => {
+      const ta = a.createdAtIso ? Date.parse(a.createdAtIso) || 0 : 0;
+      const tb = b.createdAtIso ? Date.parse(b.createdAtIso) || 0 : 0;
+      return tb - ta;
+    })
+    .slice(0, 6);
 
   // Five Spaces switcher state
   const [activeSpaceId, setActiveSpaceId] = useState<string>(FIVE_SPACES[0].id);
@@ -359,7 +370,7 @@ export function HomePage() {
   const [duelIdx, setDuelIdx] = useState(0);
   const [duelTimeLeft, setDuelTimeLeft] = useState(10);
   const [duelActive, setDuelActive] = useState(false);
-  const [duelStreak, setDuelStreak] = useState(2);
+  const [duelStreak, setDuelStreak] = useState(0);
   const [duelFeedback, setDuelFeedback] = useState<'idle' | 'correct' | 'wrong' | 'timeout'>('idle');
 
   // Bento 4: 15-Bubble NTA CBT Palette state
@@ -379,11 +390,11 @@ export function HomePage() {
     } catch {
       // ignore storage errors
     }
-    return ['ncert', 'notes', 'dpp'];
+    return [];
   });
 
   // Bento 6: Daily Trifecta state
-  const [trifectaDone, setTrifectaDone] = useState<string[]>(['t1']);
+  const [trifectaDone, setTrifectaDone] = useState<string[]>([]);
 
   // 25m Deep Sprint countdown
   useEffect(() => {
@@ -657,6 +668,74 @@ export function HomePage() {
           ))}
         </div>
       </div>
+
+      {/* =====================================================================
+          LIVE RECENTLY ADDED MATERIALS (NEW DROPS — INSTANT CROSS-DEVICE SYNC)
+         ===================================================================== */}
+      {recentDrops.length > 0 && (
+        <section
+          aria-label="Recently Added Materials"
+          data-testid="home-recent-drops"
+          className="py-10 lg:py-12"
+          style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+        >
+          <ResponsiveContainer>
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-[0.16em] preps-text-accent mb-1">
+                  Live Library Feed
+                </p>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold preps-text-primary">
+                  Recently Added Materials
+                </h2>
+              </div>
+              <Link
+                to="/materials"
+                onClick={() => playNav()}
+                className="inline-flex items-center gap-1.5 text-sm font-bold preps-text-accent hover:underline"
+              >
+                <span>Browse All Materials</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {recentDrops.map((mat) => {
+                const subName = subjects.find((s) => s.id === mat.subjectId)?.name ?? 'Study Material';
+                const chName = chapters.find((c) => c.id === mat.chapterId)?.name;
+                return (
+                  <a
+                    key={mat.id}
+                    href={mat.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group preps-surface-card preps-surface-card-interactive p-4 flex flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono font-bold">
+                        <span className="preps-text-accent truncate">{subName}</span>
+                        <span className="px-2 py-0.5 preps-badge shrink-0">
+                          {mat.resourceType || 'Notes PDF'}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-base font-bold preps-text-primary line-clamp-2 group-hover:underline">
+                        {mat.title}
+                      </h3>
+                      {chName && (
+                        <p className="text-xs preps-text-secondary truncate">{chName}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-bold preps-text-accent-primary pt-2 border-t border-[var(--border-color)]">
+                      <span>Open PDF</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </ResponsiveContainer>
+        </section>
+      )}
 
       {/* =====================================================================
           INTERACTIVE "FIVE SPACES" SPLIT SECTION

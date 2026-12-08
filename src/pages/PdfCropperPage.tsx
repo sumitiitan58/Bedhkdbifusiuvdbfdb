@@ -37,6 +37,10 @@ import {
   slugifyChapterForZip,
 } from '../components/pdf-cropper/zipExporter';
 import { publishBundleToPrepskmBank } from '../components/pdf-cropper/publishService';
+import { JEE_2027_PCM_CHAPTERS } from '../data/jee2027PcmSyllabus';
+import { makeSafeDocId } from '../services/firestoreService';
+import { expandWithDropperMirror } from '../utils/cohortSync';
+import { uploadPdfMaterialReliably } from '../utils/serverPdfUpload';
 import type {
   BankDestination,
   CropMode,
@@ -755,12 +759,57 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
       const result = onPublishToBank
         ? await onPublishToBank(bundle)
         : await publishBundleToPrepskmBank(bundle, (done, total) => {
-            setPublishProgressText(`Uploading cropped images (${done}/${total})...`);
+            setPublishProgressText(`Syncing cropped questions live (${done}/${total})...`);
           });
+
+      let pdfSyncNote = '';
+      if (result.ok && file && isAdmin) {
+        try {
+          setPublishProgressText('Saving source PDF to Chapter & My PDFs...');
+          const subLower = (docMeta.subject || 'Physics').toLowerCase();
+          const subjectId = subLower.includes('chem')
+            ? 'subj-chemistry'
+            : subLower.includes('math')
+              ? 'subj-mathematics'
+              : subLower.includes('bio')
+                ? 'subj-biology'
+                : 'subj-physics';
+          const normChap = (docMeta.chapter || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const matchedChapter =
+            JEE_2027_PCM_CHAPTERS.find(
+              (c) =>
+                c.subjectId === subjectId &&
+                normChap &&
+                (c.name.toLowerCase().includes(normChap) ||
+                  normChap.includes(c.name.toLowerCase()))
+            ) ?? JEE_2027_PCM_CHAPTERS.find((c) => c.subjectId === subjectId);
+
+          const matId = makeSafeDocId(`crop-pdf-${bundle.title || file.name}`);
+          await uploadPdfMaterialReliably({
+            file,
+            material: {
+              id: matId,
+              title: bundle.title.trim() || file.name.replace(/\.pdf$/i, ''),
+              subjectId,
+              chapterId: matchedChapter?.id ?? 'ch-phy-electrostatics',
+              sectionName: bankDestination === 'dpp' ? 'DPPs' : 'Previous Year Questions (PYQs)',
+              resourceType: bankDestination === 'dpp' ? 'DPPs' : 'Previous Year Questions (PYQs)',
+              mediaType: 'pdf',
+              cohorts: expandWithDropperMirror([bankCohortId]).cohorts,
+              fileName: file.name,
+              description: `Source PDF with ${cards.length} cropped questions`,
+              uploadedBy: firebaseUser?.email || 'admin',
+            },
+          });
+          pdfSyncNote = ' Source PDF also listed in Chapter & Admin → My PDFs!';
+        } catch (pdfErr) {
+          console.warn('[PdfCropper] Source PDF listing skipped:', pdfErr);
+        }
+      }
 
       setBannerFeedback({
         type: result.ok ? 'ok' : 'err',
-        text: result.message,
+        text: `${result.message}${pdfSyncNote}`,
       });
     } catch (err) {
       setBannerFeedback({
@@ -783,6 +832,9 @@ export default function PdfCropperPage({ onPublishToBank }: PdfCropperPageProps)
     bankCohortId,
     bankTitle,
     docMeta.chapter,
+    docMeta.subject,
+    file,
+    firebaseUser?.email,
   ]);
 
   const zipFilenamePreview = `${slugifyChapterForZip(docMeta.chapter || 'Chapter')}_Questions_Bundle.zip`;

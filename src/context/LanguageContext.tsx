@@ -252,6 +252,48 @@ const TRANSLATIONS: Record<string, TranslationEntry> = {
   'top.guest': { en: 'Guest Mode', hinglish: 'Guest Mode', hi: 'गेस्ट मोड', es: 'Invitado', ar: 'وضع الضيف', fr: 'Invité', pt: 'Convidado', id: 'Tamu' },
   'top.signIn': { en: 'Start Free →', hinglish: 'Start Free →', hi: 'फ्री शुरू करें →', es: 'Empezar Gratis →', ar: 'ابدأ مجاناً →', fr: 'Commencer →', pt: 'Começar Grátis →', id: 'Mulai Gratis →' },
   'top.zen': { en: 'Zen', hinglish: 'Zen', hi: 'ज़ेन', es: 'Zen', ar: 'تركيز', fr: 'Zen', pt: 'Zen', id: 'Zen' },
+
+  // Learn & PYQs Hub (BUG-01)
+  'learn.title': {
+    en: 'Learn & PYQs Hub',
+    hinglish: 'Learn & PYQs Hub',
+    hi: 'लर्न व PYQs हब',
+    es: 'Centro de Aprendizaje y PYQs',
+    ar: 'مركز التعلّم والأسئلة السابقة',
+    fr: 'Hub Apprentissage & Annales',
+    pt: 'Central de Estudos e PYQs',
+    id: 'Pusat Belajar & Soal PYQ',
+  },
+  'learn.tabPyq': {
+    en: 'Concept PYQs',
+    hinglish: 'Concept PYQs',
+    hi: 'कॉन्सेप्ट PYQs',
+    es: 'PYQs por Concepto',
+    ar: 'أسئلة المفاهيم',
+    fr: 'Annales par Concept',
+    pt: 'PYQs por Conceito',
+    id: 'PYQ per Konsep',
+  },
+  'learn.tabPredictor': {
+    en: '2027 Predictor',
+    hinglish: '2027 Predictor',
+    hi: '2027 प्रिडिक्टर',
+    es: 'Predictor 2027',
+    ar: 'توقعات 2027',
+    fr: 'Prédicteur 2027',
+    pt: 'Previsor 2027',
+    id: 'Prediktor 2027',
+  },
+  'learn.tabNcert': {
+    en: 'NCERT-to-PYQ',
+    hinglish: 'NCERT-to-PYQ',
+    hi: 'NCERT से PYQ',
+    es: 'NCERT a PYQ',
+    ar: 'المنهج إلى الأسئلة',
+    fr: 'Cours vers Annales',
+    pt: 'Teoria para PYQ',
+    id: 'NCERT ke PYQ',
+  },
 };
 
 interface LanguageContextValue {

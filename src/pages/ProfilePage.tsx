@@ -65,7 +65,7 @@ export default function ProfilePage() {
   } = useAuth();
   const { allCohorts, progress, attempts } = usePlatformData();
   const { progression } = usePrepskm2();
-  const { uiStylePreset } = useTheme();
+  const { activeThemeConfig } = useTheme();
   const { currentLanguageMeta } = useLanguage();
 
   const [displayName, setDisplayName] = useState(
@@ -154,7 +154,7 @@ export default function ProfilePage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent truncate">
-              Personal Workspace · {uiStylePreset.name} · {currentLanguageMeta.nativeLabel}
+              Personal Workspace · {activeThemeConfig.name} · {currentLanguageMeta.nativeLabel}
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold preps-text-primary mt-0.5">
               {activeTab === 'settings' ? 'All Settings (A–Z)' : 'Student Profile'}
@@ -368,7 +368,7 @@ export default function ProfilePage() {
                       UI Styles, Theme &amp; Language
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {uiStylePreset.name} · {currentLanguageMeta.nativeLabel}
+                      {activeThemeConfig.name} · {currentLanguageMeta.nativeLabel}
                     </p>
                   </div>
                   <ReusableButton

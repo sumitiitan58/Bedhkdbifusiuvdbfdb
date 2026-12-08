@@ -5,8 +5,10 @@ import {
   Check,
   ClipboardCheck,
   Gamepad2,
+  Pencil,
   Plus,
   Presentation,
+  Trash2,
   X,
   Zap,
 } from 'lucide-react';
@@ -27,13 +29,45 @@ const HERO_SHORTCUTS = [
   { id: 'arena', label: 'Apex Arena', to: '/arena', icon: Gamepad2 },
 ] as const;
 
+const DURATION_OPTIONS = [
+  { value: 30, label: '30m' },
+  { value: 45, label: '45m' },
+  { value: 60, label: '1 hr' },
+  { value: 90, label: '1h 30m' },
+  { value: 120, label: '2 hrs' },
+];
+
+/** Normalizes 24h ("18:30") or loose strings into consistent 12h ("06:30 PM"). */
+function normalizeTo12hTime(raw: string): string {
+  const trimmed = raw.trim();
+  const match24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (match24) {
+    let h = parseInt(match24[1], 10);
+    const m = match24[2];
+    if (h >= 0 && h <= 23) {
+      const period = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${String(h).padStart(2, '0')}:${m} ${period}`;
+    }
+  }
+  const match12 = trimmed.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i);
+  if (match12) {
+    const h = Math.min(12, Math.max(1, parseInt(match12[1], 10)));
+    return `${String(h).padStart(2, '0')}:${match12[2]} ${match12[3].toUpperCase()}`;
+  }
+  return trimmed || '06:30 PM';
+}
+
 export function HeroWeeklyScheduleCard() {
-  const { progress, toggleWeeklyTask, addWeeklyTask } = usePlatformData();
+  const { progress, toggleWeeklyTask, addWeeklyTask, updateWeeklyTask, deleteWeeklyTask } =
+    usePlatformData();
   const [selectedDay, setSelectedDay] = useState<WeeklyDay>(() => getTodayWeeklyDay());
   const [addingSlot, setAddingSlot] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [newTime, setNewTime] = useState('06:30 PM');
   const [newSubject, setNewSubject] = useState('Physics');
   const [newTopic, setNewTopic] = useState('');
+  const [newDuration, setNewDuration] = useState<number>(60);
 
   const weekRangeLabel = useMemo(() => getCurrentWeekRangeLabel(), []);
   const allItems = progress.weeklySchedule ?? [];
@@ -49,20 +83,49 @@ export function HeroWeeklyScheduleCard() {
     [dayItems]
   );
 
-  const handleAddQuickSlot = (e: React.FormEvent) => {
+  const openAddForm = () => {
+    setEditingId(null);
+    setNewTime('06:30 PM');
+    setNewSubject('Physics');
+    setNewTopic('');
+    setNewDuration(60);
+    setAddingSlot(true);
+  };
+
+  const openEditForm = (item: WeeklyScheduleItem) => {
+    setEditingId(item.id);
+    setNewTime(normalizeTo12hTime(item.timeSlot));
+    setNewSubject(item.subject);
+    setNewTopic(item.topic);
+    setNewDuration(item.durationMinutes || 60);
+    setAddingSlot(true);
+  };
+
+  const handleSaveSlot = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTopic.trim()) return;
     playClick();
-    addWeeklyTask({
-      day: selectedDay,
-      timeSlot: newTime.trim() || '06:30 PM',
-      subject: newSubject.trim() || 'Study',
-      topic: newTopic.trim().slice(0, 80),
-      durationMinutes: 60,
-      completed: false,
-      priority: 'Normal',
-    });
+    const formattedTime = normalizeTo12hTime(newTime);
+    if (editingId) {
+      updateWeeklyTask(editingId, {
+        timeSlot: formattedTime,
+        subject: newSubject.trim() || 'Study',
+        topic: newTopic.trim().slice(0, 80),
+        durationMinutes: newDuration,
+      });
+    } else {
+      addWeeklyTask({
+        day: selectedDay,
+        timeSlot: formattedTime,
+        subject: newSubject.trim() || 'Study',
+        topic: newTopic.trim().slice(0, 80),
+        durationMinutes: newDuration,
+        completed: false,
+        priority: 'Normal',
+      });
+    }
     setNewTopic('');
+    setEditingId(null);
     setAddingSlot(false);
   };
 
@@ -72,7 +135,7 @@ export function HeroWeeklyScheduleCard() {
     if (item.completed) {
       return (
         <span
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold shrink-0"
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold shrink-0"
           style={{
             borderRadius: 'var(--radius-badge)',
             backgroundColor: 'var(--accent-primary)',
@@ -89,7 +152,7 @@ export function HeroWeeklyScheduleCard() {
     if (item.id === firstPendingId) {
       return (
         <span
-          className="inline-flex items-center px-2.5 py-1 text-[11px] font-bold shrink-0"
+          className="inline-flex items-center px-2 py-0.5 text-[11px] font-bold shrink-0"
           style={{
             borderRadius: 'var(--radius-badge)',
             backgroundColor: 'var(--accent-primary)',
@@ -112,7 +175,7 @@ export function HeroWeeklyScheduleCard() {
           }}
           title="Open Preps AI Whiteboard"
           aria-label={`Launch whiteboard for ${item.topic}`}
-          className="inline-flex items-center justify-center w-8 h-7 shrink-0 transition-transform hover:scale-105"
+          className="inline-flex items-center justify-center w-7 h-7 shrink-0 transition-transform hover:scale-105"
           style={{
             borderRadius: 'var(--radius-badge)',
             backgroundColor: 'var(--accent-soft)',
@@ -126,7 +189,7 @@ export function HeroWeeklyScheduleCard() {
 
     return (
       <span
-        className="inline-flex items-center px-2.5 py-1 text-[11px] font-mono font-bold tabular-nums shrink-0 preps-bot-tile-muted"
+        className="inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-bold tabular-nums shrink-0 preps-bot-tile-muted"
         style={{
           borderRadius: 'var(--radius-badge)',
           backgroundColor: 'var(--surface-subtle)',
@@ -156,9 +219,14 @@ export function HeroWeeklyScheduleCard() {
             type="button"
             onClick={() => {
               playClick();
-              setAddingSlot((prev) => !prev);
+              if (addingSlot) {
+                setAddingSlot(false);
+                setEditingId(null);
+              } else {
+                openAddForm();
+              }
             }}
-            aria-label={addingSlot ? 'Close quick add slot' : 'Add schedule slot'}
+            aria-label={addingSlot ? 'Close schedule editor' : 'Add schedule slot'}
             title="Add study block"
             className="inline-flex items-center justify-center h-8 w-8 preps-bot-tile cursor-pointer"
           >
@@ -207,18 +275,15 @@ export function HeroWeeklyScheduleCard() {
         })}
       </div>
 
-      {/* Optional Quick-Add Inline Row */}
+      {/* Inline Add / Edit Form with Duration Selector (UX-05) */}
       {addingSlot && (
-        <form
-          onSubmit={handleAddQuickSlot}
-          className="p-3 preps-bot-tile space-y-2"
-        >
+        <form onSubmit={handleSaveSlot} className="p-3 preps-bot-tile space-y-2">
           <div className="grid grid-cols-2 sm:grid-cols-12 gap-2">
             <input
               type="text"
               value={newTime}
               onChange={(e) => setNewTime(e.target.value)}
-              placeholder="08:30 AM"
+              placeholder="06:30 PM"
               aria-label="Time slot"
               className="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono preps-surface-subcard focus:outline-none"
             />
@@ -230,20 +295,35 @@ export function HeroWeeklyScheduleCard() {
               aria-label="Subject"
               className="sm:col-span-3 px-2.5 py-1.5 text-xs font-semibold preps-surface-subcard focus:outline-none"
             />
+            <select
+              value={newDuration}
+              onChange={(e) => setNewDuration(Number(e.target.value))}
+              aria-label="Duration"
+              className="sm:col-span-2 px-2 py-1.5 text-xs font-mono preps-surface-subcard focus:outline-none"
+            >
+              {DURATION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               value={newTopic}
               onChange={(e) => setNewTopic(e.target.value)}
               placeholder={`Add ${selectedDay} study target...`}
               aria-label="Study topic"
-              className="col-span-2 sm:col-span-6 px-2.5 py-1.5 text-xs preps-surface-subcard focus:outline-none"
+              className="col-span-2 sm:col-span-4 px-2.5 py-1.5 text-xs preps-surface-subcard focus:outline-none"
               required
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setAddingSlot(false)}
+              onClick={() => {
+                setAddingSlot(false);
+                setEditingId(null);
+              }}
               className="px-2.5 py-1 text-xs font-semibold preps-bot-tile-muted cursor-pointer"
             >
               Cancel
@@ -252,13 +332,13 @@ export function HeroWeeklyScheduleCard() {
               type="submit"
               className="px-3 py-1 text-xs font-bold preps-btn-primary cursor-pointer"
             >
-              Add to {selectedDay}
+              {editingId ? 'Save Changes' : `Add to ${selectedDay}`}
             </button>
           </div>
         </form>
       )}
 
-      {/* Daily Study Slots List */}
+      {/* Daily Study Slots List (Consistent 12h Time, 2-line wrap, Edit & Delete CRUD) */}
       <div className="space-y-2.5" data-testid="weekly-schedule-list">
         {dayItems.length === 0 ? (
           <div className="p-4 preps-bot-tile text-center space-y-2">
@@ -267,7 +347,7 @@ export function HeroWeeklyScheduleCard() {
             </p>
             <button
               type="button"
-              onClick={() => setAddingSlot(true)}
+              onClick={openAddForm}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold preps-btn-primary cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -275,42 +355,64 @@ export function HeroWeeklyScheduleCard() {
             </button>
           </div>
         ) : (
-          dayItems.slice(0, 4).map((item) => (
+          dayItems.slice(0, 5).map((item) => (
             <div
               key={item.id}
-              role="button"
-              tabIndex={0}
               data-testid={`schedule-slot-${item.id}`}
-              onClick={() => {
-                playClick();
-                toggleWeeklyTask(item.id);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
+              className="group flex items-center justify-between gap-2.5 px-3.5 py-2.5 preps-bot-tile"
+            >
+              <button
+                type="button"
+                onClick={() => {
                   playClick();
                   toggleWeeklyTask(item.id);
-                }
-              }}
-              className="flex items-center justify-between gap-3 px-3.5 py-3 preps-bot-tile cursor-pointer"
-            >
-              <div className="flex items-center gap-2 min-w-0 text-xs sm:text-[13px]">
-                <span className="font-mono font-bold tabular-nums shrink-0 opacity-85">
-                  {item.timeSlot}
+                }}
+                className="flex-1 min-w-0 text-left flex items-start gap-2 text-xs sm:text-[13px] cursor-pointer"
+              >
+                <span className="font-mono font-bold tabular-nums shrink-0 opacity-85 pt-0.5">
+                  {normalizeTo12hTime(item.timeSlot)}
                 </span>
-                <span aria-hidden="true" className="opacity-45 shrink-0">
+                <span aria-hidden="true" className="opacity-45 shrink-0 pt-0.5">
                   ·
                 </span>
                 <span
-                  className={`truncate font-semibold ${
+                  className={`line-clamp-2 font-semibold leading-snug ${
                     item.completed ? 'line-through opacity-75' : ''
                   }`}
                 >
                   {item.subject} — {item.topic}
                 </span>
-              </div>
+              </button>
 
-              {renderStatusPill(item)}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {renderStatusPill(item)}
+                <button
+                  type="button"
+                  aria-label={`Edit ${item.topic}`}
+                  title="Edit slot"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playClick();
+                    openEditForm(item);
+                  }}
+                  className="p-1 rounded-md opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${item.topic}`}
+                  title="Delete slot"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playClick();
+                    deleteWeeklyTask(item.id);
+                  }}
+                  className="p-1 rounded-md opacity-60 hover:opacity-100 hover:text-rose-400 transition-opacity cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           ))
         )}

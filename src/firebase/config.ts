@@ -54,15 +54,21 @@ export const app = initializeApp(firebaseConfig);
 const firestoreDatabaseId = rawConfig.firestoreDatabaseId;
 
 /**
- * Use Firestore memory cache instead of IndexedDB persistentLocalCache to prevent
- * WebKit/Safari/iframe "Database deleted by request of the user" crashes when
- * browser storage is cleared or restricted.
+ * Use Firestore memory cache + forced long-polling instead of IndexedDB persistentLocalCache
+ * and raw WebChannel streaming:
+ * - Prevents WebKit/Safari/iframe "Database deleted by request of the user" crashes
+ * - Eliminates "Could not reach Cloud Firestore backend. Backend didn't respond within 10 seconds"
+ *   hangs in embedded iframes, mobile carriers, proxies, and quota-limited environments.
  */
 function createResilientFirestore(): Firestore {
+  const settings = {
+    localCache: memoryLocalCache(),
+    experimentalForceLongPolling: true,
+  };
   try {
     return firestoreDatabaseId
-      ? initializeFirestore(app, { localCache: memoryLocalCache() }, firestoreDatabaseId)
-      : initializeFirestore(app, { localCache: memoryLocalCache() });
+      ? initializeFirestore(app, settings, firestoreDatabaseId)
+      : initializeFirestore(app, settings);
   } catch {
     return firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
   }
@@ -178,13 +184,45 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export const FIRESTORE_QUOTA_STORAGE_KEY = 'prepskm_fs_quota_cooldown_until';
+
 export async function testConnection(): Promise<boolean> {
+  try {
+    const cooldownUntil = Number(
+      typeof window !== 'undefined'
+        ? window.sessionStorage.getItem(FIRESTORE_QUOTA_STORAGE_KEY) || '0'
+        : '0'
+    );
+    if (cooldownUntil > Date.now()) {
+      return true;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration — Firestore client is offline.');
+    const msg = error instanceof Error ? error.message : String(error ?? '');
+    if (/quota\s+limit\s+exceeded|quota\s+exceeded|resource[-_ ]exhausted/i.test(msg)) {
+      try {
+        window.sessionStorage.setItem(
+          FIRESTORE_QUOTA_STORAGE_KEY,
+          String(Date.now() + 5 * 60 * 1000)
+        );
+      } catch {
+        // ignore
+      }
+      console.info(
+        '[Firestore] Daily free-tier quota reached; Realtime Database & local curriculum catalog remain active until quota resets.'
+      );
+      return true;
+    }
+    if (msg.includes('the client is offline')) {
+      console.warn(
+        '[Firestore] Backend temporarily unreachable (offline or quota-throttled); serving Realtime Database & local catalog.'
+      );
       return false;
     }
     // Permission-denied on /test/connection confirms live server reachability

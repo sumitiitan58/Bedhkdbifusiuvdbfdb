@@ -396,8 +396,8 @@ export function ProTestAnalysisDashboard({
   return (
     <div className="space-y-6">
       {/* Top Title & Action Strip (AI Report + Share Rank Card + View Solutions) */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-        <div className="space-y-1 min-w-0">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-1 min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
             {attempt.destination === 'cbt-mock' ? 'CBT Mock Test Analysis' : 'Chapter DPP Analysis'} ·{' '}
             {new Date(attempt.submittedAtIso).toLocaleDateString('en-IN', {
@@ -406,7 +406,7 @@ export function ProTestAnalysisDashboard({
               year: 'numeric',
             })}
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white truncate">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white truncate">
             {attempt.testTitle}
           </h2>
         </div>

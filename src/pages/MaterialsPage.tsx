@@ -382,9 +382,15 @@ export default function MaterialsPage() {
         }
         return true;
       })
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      .sort((a, b) => {
+        const countA = chapterCountsMap.get(a.id)?.total ?? 0;
+        const countB = chapterCountsMap.get(b.id)?.total ?? 0;
+        if ((countA > 0) !== (countB > 0)) return countB > 0 ? 1 : -1;
+        return (a.order ?? 0) - (b.order ?? 0);
+      });
   }, [
     bookmarkSet,
+    chapterCountsMap,
     cohortChapters,
     cohortMaterials,
     onlyBookmarked,
@@ -880,14 +886,14 @@ export default function MaterialsPage() {
                         className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
                           count === 0
                             ? active
-                              ? 'text-amber-200'
-                              : 'text-amber-600 dark:text-amber-400'
+                              ? 'text-white/75'
+                              : 'text-slate-400 dark:text-slate-500'
                             : active
                               ? 'text-white/90'
                               : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {count === 0 ? 'Soon' : count}
+                        {count}
                       </span>
                     </div>
                     <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
@@ -1794,7 +1800,9 @@ export default function MaterialsPage() {
                                 ? `${formulaResourceCount} Notes & Formulas`
                                 : totalCount > 0
                                   ? `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`
-                                  : '0 PDFs · Ready for Upload'}
+                                  : canInlineUploadPdf
+                                    ? '0 PDFs · Ready for Upload'
+                                    : 'Practice DPPs & PYQs Ready'}
                             </span>
                             <span className="preps-text-accent font-bold">
                               {isDone ? '100%' : `${progressPct}%`}
@@ -1825,7 +1833,9 @@ export default function MaterialsPage() {
                         <span className="text-xs font-medium preps-text-secondary tabular-nums truncate">
                           {summaryParts.length > 0
                             ? summaryParts.slice(0, 2).join(' · ')
-                            : 'Open to view or upload'}
+                            : canInlineUploadPdf
+                              ? 'Open to view or upload'
+                              : 'Explore chapter workspace'}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {canInlineUploadPdf && (

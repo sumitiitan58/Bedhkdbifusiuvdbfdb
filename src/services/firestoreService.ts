@@ -56,7 +56,10 @@ import {
 import { generateCleanSlug } from '../utils/seoHelpers';
 import { assertAuthorizedAdminSession, expandWithDropperMirror } from '../utils/cohortSync';
 import {
+  deleteMockTestFromRtdb,
   deleteServerMaterialIfPresent,
+  saveMockTestMetadataToRtdb,
+  saveQuestionToRtdb,
   uploadPdfToFirebaseStorage,
 } from '../utils/serverPdfUpload';
 import { assertFirestoreMetadataOnlyPdfPayload } from '../utils/pdfStorageHelpers';
@@ -116,13 +119,46 @@ export async function deleteStorageFileIfPresent(storagePath?: string): Promise<
 // ==========================================
 // QUOTA-SAFE BOUNDED COLLECTION READS & LIVE ADMIN SYNC
 // ==========================================
-const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const CATALOG_CACHE_TTL_MS = 10 * 60 * 1000;
 const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
 const QUOTA_STORAGE_KEY = 'prepskm_fs_quota_cooldown_until';
+const CATALOG_SESSION_PREFIX = 'prepskm_fs_cat_v1_';
 
 let fsQuotaCooldownUntil = 0;
 let quotaNoticeLogged = false;
 const catalogMemoryCache = new Map<string, { expiresAt: number; data: unknown }>();
+
+function readCatalogCache<T>(cacheKey: string): T[] | null {
+  const mem = catalogMemoryCache.get(cacheKey);
+  if (mem && mem.expiresAt > Date.now()) {
+    return mem.data as T[];
+  }
+  try {
+    const raw = window.sessionStorage.getItem(`${CATALOG_SESSION_PREFIX}${cacheKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { expiresAt?: number; data?: T[] };
+    if (parsed && typeof parsed.expiresAt === 'number' && parsed.expiresAt > Date.now() && Array.isArray(parsed.data)) {
+      catalogMemoryCache.set(cacheKey, { expiresAt: parsed.expiresAt, data: parsed.data });
+      return parsed.data;
+    }
+  } catch {
+    // ignore cache read errors
+  }
+  return null;
+}
+
+function writeCatalogCache<T>(cacheKey: string, data: T[]): void {
+  const expiresAt = Date.now() + CATALOG_CACHE_TTL_MS;
+  catalogMemoryCache.set(cacheKey, { expiresAt, data });
+  try {
+    const serialized = JSON.stringify({ expiresAt, data });
+    if (serialized.length < 350_000) {
+      window.sessionStorage.setItem(`${CATALOG_SESSION_PREFIX}${cacheKey}`, serialized);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function isFirestoreQuotaExhausted(): boolean {
   if (Date.now() < fsQuotaCooldownUntil) return true;
@@ -140,7 +176,11 @@ export function isFirestoreQuotaExhausted(): boolean {
 
 function recordFirestoreQuotaIfExhausted(err: unknown, label: string): boolean {
   const msg = err instanceof Error ? err.message : String(err ?? '');
-  if (/quota\s+limit\s+exceeded|quota\s+exceeded|resource[-_ ]exhausted/i.test(msg)) {
+  if (
+    /quota\s+limit\s+exceeded|quota\s+exceeded|resource[-_ ]exhausted|client\s+is\s+offline|could\s+not\s+reach\s+cloud\s+firestore/i.test(
+      msg
+    )
+  ) {
     fsQuotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
     try {
       window.sessionStorage.setItem(QUOTA_STORAGE_KEY, String(fsQuotaCooldownUntil));
@@ -150,7 +190,7 @@ function recordFirestoreQuotaIfExhausted(err: unknown, label: string): boolean {
     if (!quotaNoticeLogged) {
       quotaNoticeLogged = true;
       console.info(
-        `[Firestore] Daily free-tier read quota reached (${label}); serving local curriculum catalog until quota resets.`
+        `[Firestore] Daily free-tier read quota reached (${label}); serving Realtime Database & local curriculum catalog until quota resets.`
       );
     }
     return true;
@@ -173,9 +213,9 @@ function subscribeOrFetchCatalog<T>(params: {
   }
 
   if (!liveSync) {
-    const cached = catalogMemoryCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      onData(cached.data as T[]);
+    const cached = readCatalogCache<T>(cacheKey);
+    if (cached) {
+      onData(cached);
       return () => {};
     }
 
@@ -184,10 +224,7 @@ function subscribeOrFetchCatalog<T>(params: {
       .then((snap) => {
         if (cancelled) return;
         const rows = mapDocs(snap.docs);
-        catalogMemoryCache.set(cacheKey, {
-          expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
-          data: rows,
-        });
+        writeCatalogCache(cacheKey, rows);
         onData(rows);
       })
       .catch((err) => {
@@ -206,10 +243,7 @@ function subscribeOrFetchCatalog<T>(params: {
     firestoreQuery,
     (snap) => {
       const rows = mapDocs(snap.docs);
-      catalogMemoryCache.set(cacheKey, {
-        expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
-        data: rows,
-      });
+      writeCatalogCache(cacheKey, rows);
       onData(rows);
     },
     (err) => {
@@ -266,7 +300,7 @@ export function subscribeSections(onData: (items: SectionRecord[]) => void, live
 export function subscribeChapters(onData: (items: ChapterRecord[]) => void, liveSync = false) {
   return subscribeOrFetchCatalog<ChapterRecord>({
     cacheKey: 'chapters',
-    firestoreQuery: query(collection(db, 'chapters'), limit(250)),
+    firestoreQuery: query(collection(db, 'chapters'), limit(150)),
     liveSync,
     mapDocs: (docs) =>
       docs
@@ -278,11 +312,11 @@ export function subscribeChapters(onData: (items: ChapterRecord[]) => void, live
 
 export function subscribeMaterials(
   onData: (items: StudyMaterialRecord[]) => void,
-  liveSync = true
+  liveSync = false
 ) {
   return subscribeOrFetchCatalog<StudyMaterialRecord>({
     cacheKey: 'materials',
-    firestoreQuery: query(collection(db, 'materials'), limit(1000)),
+    firestoreQuery: query(collection(db, 'materials'), limit(300)),
     liveSync,
     mapDocs: (docs) =>
       docs
@@ -298,7 +332,7 @@ export function subscribeMaterials(
 export function subscribeLectures(onData: (items: VideoLectureRecord[]) => void, liveSync = false) {
   return subscribeOrFetchCatalog<VideoLectureRecord>({
     cacheKey: 'lectures',
-    firestoreQuery: query(collection(db, 'lectures'), limit(200)),
+    firestoreQuery: query(collection(db, 'lectures'), limit(100)),
     liveSync,
     mapDocs: (docs) =>
       docs
@@ -313,8 +347,8 @@ export function subscribeLectures(onData: (items: VideoLectureRecord[]) => void,
 
 export function subscribeMockTests(isAdmin: boolean, onData: (items: MockTestRecord[]) => void) {
   const q = isAdmin
-    ? query(collection(db, 'mockTests'), limit(150))
-    : query(collection(db, 'mockTests'), where('status', '==', 'published'), limit(150));
+    ? query(collection(db, 'mockTests'), limit(100))
+    : query(collection(db, 'mockTests'), where('status', '==', 'published'), limit(100));
 
   return subscribeOrFetchCatalog<MockTestRecord>({
     cacheKey: isAdmin ? 'mockTests:admin' : 'mockTests:public',
@@ -333,8 +367,8 @@ export function subscribeMockTests(isAdmin: boolean, onData: (items: MockTestRec
 
 export function subscribeQuestions(isAdmin: boolean, onData: (items: TestQuestionRecord[]) => void) {
   const q = isAdmin
-    ? query(collection(db, 'questions'), limit(400))
-    : query(collection(db, 'questions'), where('testStatus', '==', 'published'), limit(400));
+    ? query(collection(db, 'questions'), limit(200))
+    : query(collection(db, 'questions'), where('testStatus', '==', 'published'), limit(200));
 
   return subscribeOrFetchCatalog<TestQuestionRecord>({
     cacheKey: isAdmin ? 'questions:admin' : 'questions:public',
@@ -1032,11 +1066,15 @@ export async function saveMockTestWithQuestions(
     status: test.status,
   };
 
+  // Mirror parent test metadata to Firebase RTDB immediately so every mobile device sees it live
+  const savedTestToRtdb = await saveMockTestMetadataToRtdb(testPayload);
+  let firestoreAvailable = true;
+
   try {
     if (isEdit) {
       await withWriteTimeout(
         updateDoc(testRef, { ...testPayload, updatedAt: serverTimestamp() }),
-        25000,
+        18000,
         `Updating test ${testPayload.title}`
       );
     } else {
@@ -1046,28 +1084,42 @@ export async function saveMockTestWithQuestions(
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         }),
-        25000,
+        18000,
         `Creating test ${testPayload.title}`
       );
     }
+  } catch (err) {
+    if (savedTestToRtdb && recordFirestoreQuotaIfExhausted(err, `mockTests:${test.id}`)) {
+      firestoreAvailable = false;
+    } else if (!savedTestToRtdb) {
+      handleFirestoreError(err, OperationType.WRITE, `mockTests/${test.id}`);
+    } else {
+      firestoreAvailable = false;
+    }
+  }
 
+  try {
     const existingIds = new Set<string>();
-    if (isEdit) {
-      const existingQSnap = await getDocs(
-        query(collection(db, 'questions'), where('testId', '==', test.id))
-      );
-      const keepIds = new Set(questions.map((q) => q.id));
-      for (const d of existingQSnap.docs) {
-        if (!keepIds.has(d.id)) {
-          await deleteDoc(d.ref);
-        } else {
-          existingIds.add(d.id);
+    if (isEdit && firestoreAvailable) {
+      try {
+        const existingQSnap = await getDocs(
+          query(collection(db, 'questions'), where('testId', '==', test.id))
+        );
+        const keepIds = new Set(questions.map((q) => q.id));
+        for (const d of existingQSnap.docs) {
+          if (!keepIds.has(d.id)) {
+            await deleteDoc(d.ref);
+          } else {
+            existingIds.add(d.id);
+          }
         }
+      } catch {
+        firestoreAvailable = false;
       }
     }
 
-    // Save questions strictly ONE-BY-ONE sequentially so large cropped question images
-    // NEVER hit Firestore's 10 MB writeBatch limit or stall on slow networks.
+    // Save questions strictly ONE-BY-ONE sequentially to RTDB + Firestore so EVERY single uploaded
+    // question immediately appears on every mobile device in real time!
     for (let idx = 0; idx < questions.length; idx += 1) {
       const q = questions[idx];
       const qRef = doc(db, 'questions', q.id);
@@ -1092,38 +1144,47 @@ export async function saveMockTestWithQuestions(
         testStatus: test.status,
       };
 
-      let saved = false;
+      const savedQToRtdb = await saveQuestionToRtdb(qPayload);
+      let saved = savedQToRtdb;
       let lastQErr: unknown;
-      for (let attempt = 0; attempt <= 1; attempt += 1) {
-        try {
-          if (existingIds.has(q.id)) {
-            await withWriteTimeout(
-              updateDoc(qRef, { ...qPayload, updatedAt: serverTimestamp() }),
-              25000,
-              `Updating Q${q.questionNumber}`
-            );
-          } else {
-            await withWriteTimeout(
-              setDoc(qRef, {
-                ...qPayload,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              }),
-              25000,
-              `Saving Q${q.questionNumber}`
-            );
-          }
-          saved = true;
-          break;
-        } catch (qErr) {
-          lastQErr = qErr;
-          if (attempt === 0) {
-            await new Promise((r) => window.setTimeout(r, 350));
+
+      if (firestoreAvailable) {
+        for (let attempt = 0; attempt <= 1; attempt += 1) {
+          try {
+            if (existingIds.has(q.id)) {
+              await withWriteTimeout(
+                updateDoc(qRef, { ...qPayload, updatedAt: serverTimestamp() }),
+                18000,
+                `Updating Q${q.questionNumber}`
+              );
+            } else {
+              await withWriteTimeout(
+                setDoc(qRef, {
+                  ...qPayload,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                }),
+                18000,
+                `Saving Q${q.questionNumber}`
+              );
+            }
+            saved = true;
+            break;
+          } catch (qErr) {
+            lastQErr = qErr;
+            if (recordFirestoreQuotaIfExhausted(qErr, `questions:${q.id}`)) {
+              firestoreAvailable = false;
+              break;
+            }
+            if (attempt === 0) {
+              await new Promise((r) => window.setTimeout(r, 300));
+            }
           }
         }
       }
+
       if (!saved) {
-        throw lastQErr;
+        throw lastQErr ?? new Error(`Failed to save Q${q.questionNumber} to Firebase.`);
       }
       onQuestionSaved?.(idx + 1, questions.length);
     }
@@ -1135,16 +1196,22 @@ export async function saveMockTestWithQuestions(
 }
 
 export async function deleteMockTestAndQuestions(testId: string): Promise<void> {
+  const deletedQIds: string[] = [];
   try {
     const qSnap = await getDocs(query(collection(db, 'questions'), where('testId', '==', testId)));
     const batch = writeBatch(db);
     for (const d of qSnap.docs) {
+      deletedQIds.push(d.id);
       batch.delete(d.ref);
     }
     batch.delete(doc(db, 'mockTests', testId));
     await batch.commit();
   } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, `mockTests/${testId}`);
+    if (!recordFirestoreQuotaIfExhausted(err, `deleteTest:${testId}`)) {
+      handleFirestoreError(err, OperationType.DELETE, `mockTests/${testId}`);
+    }
+  } finally {
+    await deleteMockTestFromRtdb(testId, deletedQIds);
   }
 }
 

@@ -9,6 +9,18 @@
         ".validate": "!newData.exists() || (newData.hasChildren(['id', 'title', 'subjectId', 'chapterId', 'fileUrl']) && newData.child('id').isString() && newData.child('title').isString() && newData.child('fileUrl').isString() && newData.child('fileUrl').val().length <= 4096 && !newData.child('fileUrl').val().beginsWith('data:application/pdf'))"
       }
     },
+    "mockTests": {
+      ".read": true,
+      "$testId": {
+        ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
+      }
+    },
+    "questions": {
+      ".read": true,
+      "$questionId": {
+        ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
+      }
+    },
     "dm": {
       ".read": false,
       ".write": false

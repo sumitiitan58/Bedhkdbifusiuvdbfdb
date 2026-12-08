@@ -59,6 +59,8 @@ import {
   MATERIALS_DELETED_EVENT,
   MATERIALS_UPDATED_EVENT,
   subscribeRtdbMaterials,
+  subscribeRtdbMockTests,
+  subscribeRtdbQuestions,
 } from '../utils/serverPdfUpload';
 
 const GUEST_PROGRESS_KEY = 'prepskm_guest_progress_v2';
@@ -123,6 +125,7 @@ export interface PlatformDataContextValue {
   togglePlannerDay: (day: number) => void;
   toggleWeeklyTask: (taskId: string) => void;
   addWeeklyTask: (task: Omit<WeeklyScheduleItem, 'id'>) => void;
+  updateWeeklyTask: (taskId: string, updates: Partial<Omit<WeeklyScheduleItem, 'id'>>) => void;
   deleteWeeklyTask: (taskId: string) => void;
   resetWeeklySchedule: () => void;
   toggleManzilLecture: (lectureId: string, durationMinutes: number) => void;
@@ -152,7 +155,9 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [serverMaterials, setServerMaterials] = useState<StudyMaterialRecord[]>([]);
   const [fsLectures, setFsLectures] = useState<VideoLectureRecord[]>([]);
   const [fsTests, setFsTests] = useState<MockTestRecord[]>([]);
+  const [rtdbTests, setRtdbTests] = useState<MockTestRecord[]>([]);
   const [fsQuestions, setFsQuestions] = useState<TestQuestionRecord[]>([]);
+  const [rtdbQuestions, setRtdbQuestions] = useState<TestQuestionRecord[]>([]);
   const [iqConfig, setIqConfig] = useState<IQConfig>(DEFAULT_IQ_CONFIG);
 
   const [progress, setProgress] = useState<UserProgressData>(() =>
@@ -296,6 +301,12 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     const unsubRtdb = subscribeRtdbMaterials((rows) => {
       if (active) setRtdbMaterials(rows);
     });
+    const unsubRtdbTests = subscribeRtdbMockTests((rows) => {
+      if (active) setRtdbTests(rows);
+    });
+    const unsubRtdbQuestions = subscribeRtdbQuestions((rows) => {
+      if (active) setRtdbQuestions(rows);
+    });
 
     const handleMaterialDeleted = (ev: Event) => {
       const detail = (ev as CustomEvent<{ materialId?: string }>).detail;
@@ -311,6 +322,8 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       unsubRtdb();
+      unsubRtdbTests();
+      unsubRtdbQuestions();
       window.removeEventListener(MATERIALS_UPDATED_EVENT, handleMaterialUpdated);
       window.removeEventListener(MATERIALS_DELETED_EVENT, handleMaterialDeleted);
     };
@@ -423,6 +436,18 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       persistProgress((prev) => ({
         ...prev,
         weeklySchedule: [...(prev.weeklySchedule ?? []), { ...task, id }].slice(0, 80),
+      }));
+    },
+    [persistProgress]
+  );
+
+  const updateWeeklyTask = useCallback(
+    (taskId: string, updates: Partial<Omit<WeeklyScheduleItem, 'id'>>) => {
+      persistProgress((prev) => ({
+        ...prev,
+        weeklySchedule: (prev.weeklySchedule ?? []).map((item) =>
+          item.id === taskId ? { ...item, ...updates } : item
+        ),
       }));
     },
     [persistProgress]
@@ -608,16 +633,38 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     [fsSubjects, fsSections, fsChapters, combinedMaterials]
   );
 
+  const combinedMockTests = useMemo(() => {
+    const byId = new Map<string, MockTestRecord>();
+    for (const item of fsTests.length > 0 ? fsTests : STARTER_TESTS) {
+      byId.set(item.id, item);
+    }
+    for (const item of rtdbTests) {
+      byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [fsTests, rtdbTests]);
+
+  const combinedQuestions = useMemo(() => {
+    const byId = new Map<string, TestQuestionRecord>();
+    for (const item of fsQuestions.length > 0 ? fsQuestions : STARTER_QUESTIONS) {
+      byId.set(item.id, item);
+    }
+    for (const item of rtdbQuestions) {
+      byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [fsQuestions, rtdbQuestions]);
+
   const mergedMocks = useMemo(
     () =>
       mergeOfficialMockTests({
-        mockTests: fsTests.length > 0 ? fsTests : STARTER_TESTS,
-        questions: fsQuestions.length > 0 ? fsQuestions : STARTER_QUESTIONS,
+        mockTests: combinedMockTests,
+        questions: combinedQuestions,
         starterTests: STARTER_TESTS,
         starterQuestions: STARTER_QUESTIONS,
         subjectIdMap: mergedCatalog.subjectIdMap,
       }),
-    [fsTests, fsQuestions, mergedCatalog.subjectIdMap]
+    [combinedMockTests, combinedQuestions, mergedCatalog.subjectIdMap]
   );
 
   const value = useMemo<PlatformDataContextValue>(
@@ -643,6 +690,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       togglePlannerDay,
       toggleWeeklyTask,
       addWeeklyTask,
+      updateWeeklyTask,
       deleteWeeklyTask,
       resetWeeklySchedule,
       toggleManzilLecture,
@@ -671,6 +719,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       togglePlannerDay,
       toggleWeeklyTask,
       addWeeklyTask,
+      updateWeeklyTask,
       deleteWeeklyTask,
       resetWeeklySchedule,
       toggleManzilLecture,

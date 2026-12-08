@@ -248,10 +248,10 @@ export default function AnalyticsPage() {
 
       <ResponsiveContainer className="py-6 sm:py-8 space-y-6">
         {/* Page Header + Attempt Picker */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <AiRoleAvatar role="analytics" size="lg" showShadow={true} className="hidden sm:flex mt-0.5" />
-            <div className="space-y-1">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+            <AiRoleAvatar role="analytics" size="lg" showShadow={true} className="hidden sm:flex mt-0.5 shrink-0" />
+            <div className="space-y-1 min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
                 AI Analytical Assistant · {activeCohortLabel}
               </p>

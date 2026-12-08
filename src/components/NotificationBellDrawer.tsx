@@ -66,29 +66,12 @@ export function NotificationBellDrawer() {
     const daysUntilSun = (7 - nextSunday.getDay()) % 7 || 7;
     const nextExam = GLOBAL_EXAM_FORM_RADAR[0];
 
-    const list: NotificationItem[] = [
-      {
-        id: 'notif-sunday-global-mock',
-        title: 'Sunday Live Global Mock Window',
-        body: `Next timezone-friendly Global CBT Mock opens in ${daysUntilSun} day${daysUntilSun === 1 ? '' : 's'} (JEE · NEET · Digital SAT · AP).`,
-        to: '/social',
-        category: 'global-mock',
-        timeLabel: 'Weekly Live',
-      },
-      {
-        id: 'notif-tukka-lab',
-        title: 'Scientific Tukka & Option-Trap Lab Ready',
-        body: 'Practice 20-second 50-50 elimination, Skip-Skill Ego-Traps, and Reverse-Feynman mastery drills.',
-        to: '/tukka-lab',
-        category: 'streak',
-        timeLabel: 'New',
-      },
-    ];
+    const list: NotificationItem[] = [];
 
     if (unresolvedCount > 0) {
-      list.unshift({
+      list.push({
         id: `notif-fsrs-${unresolvedCount}`,
-        title: `${unresolvedCount} FSRS Mistake Card${unresolvedCount === 1 ? '' : 's'} Due`,
+        title: `${unresolvedCount} Mistake Card${unresolvedCount === 1 ? '' : 's'} Due`,
         body: 'Clear your auto-logged wrong & skipped items in a 15-min targeted recovery drill.',
         to: '/mistakes',
         category: 'fsrs',
@@ -99,22 +82,33 @@ export function NotificationBellDrawer() {
     if (activeStudyDates.length > 0) {
       list.push({
         id: `notif-streak-${activeStudyDates.length}`,
-        title: `365-Day Consistency Heatmap Updated`,
-        body: `You have ${activeStudyDates.length} logged study day${activeStudyDates.length === 1 ? '' : 's'}. View your streak heatmap & shareable @handle.`,
+        title: 'Study Consistency Heatmap Updated',
+        body: `You have ${activeStudyDates.length} logged study day${activeStudyDates.length === 1 ? '' : 's'}. View your streak heatmap in Profile.`,
         to: '/profile',
         category: 'streak',
         timeLabel: 'Synced',
       });
     }
 
-    if (nextExam) {
+    if (nextExam && attempts.length > 0) {
       list.push({
         id: `notif-radar-${nextExam.id}`,
         title: `Exam Radar: ${nextExam.exam}`,
-        body: `${nextExam.milestone} — ${nextExam.region}. Check all global exam countdowns inside Workspace.`,
+        body: `${nextExam.milestone} — ${nextExam.region}. Check upcoming exam dates inside Workspace.`,
         to: '/workspace',
         category: 'radar',
         timeLabel: nextExam.status,
+      });
+    }
+
+    if (list.length === 0) {
+      list.push({
+        id: 'notif-welcome-start',
+        title: 'Ready for Your First Mock or DPP',
+        body: `Sunday Live Global Mock opens in ${daysUntilSun} day${daysUntilSun === 1 ? '' : 's'}. Complete any DPP or CBT Mock to unlock personalized alerts.`,
+        to: '/cbt-mocks',
+        category: 'global-mock',
+        timeLabel: 'Start Here',
       });
     }
 
@@ -189,14 +183,11 @@ export function NotificationBellDrawer() {
         <div
           role="dialog"
           aria-label="Notifications drawer"
-          className="absolute right-0 mt-2 w-80 sm:w-96 preps-surface-card overflow-hidden z-50"
+          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden z-50"
         >
-          <div
-            className="px-4 py-3 flex items-center justify-between gap-2"
-            style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
-          >
+          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111B30]">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 preps-text-accent" />
+              <Sparkles className="w-4 h-4 text-[#0284C7] dark:text-[#22D3EE]" />
               <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">Study Notifications</h3>
             </div>
             <div className="flex items-center gap-1.5">
@@ -221,7 +212,7 @@ export function NotificationBellDrawer() {
             </div>
           </div>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          <div className="max-h-96 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0F172A]">
             {notifications.map((item) => {
               const isUnread = !readIds.includes(item.id);
               return (
@@ -232,16 +223,18 @@ export function NotificationBellDrawer() {
                     markOneRead(item.id);
                     setOpen(false);
                   }}
-                  className={`block px-4 py-3 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors ${
-                    isUnread ? 'bg-blue-50/70 dark:bg-[#2563EB]/8' : ''
+                  className={`block px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors ${
+                    isUnread ? 'bg-blue-50/80 dark:bg-[#172544]' : ''
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
                     <div className="mt-0.5">{renderIcon(item.category)}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{item.title}</p>
-                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug">
+                          {item.title}
+                        </p>
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0 mt-0.5">
                           {item.timeLabel}
                         </span>
                       </div>

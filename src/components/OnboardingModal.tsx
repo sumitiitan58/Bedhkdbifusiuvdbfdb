@@ -104,28 +104,8 @@ export function OnboardingModal() {
           </button>
         </div>
 
-        {/* Prominent Google Sign-In Card for Guests */}
-        {!firebaseUser ? (
-          <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="text-xs text-slate-600 dark:text-slate-300">
-              <p className="font-semibold text-[#0B1B3B] dark:text-white">
-                Cloud Sync with Google Account
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Save CBT scores, past test solutions, weekly routine &amp; profile photo.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={handleGoogleAuth}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-xs transition-colors disabled:opacity-60 shrink-0"
-            >
-              <GoogleLogoIcon />
-              <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
-            </button>
-          </div>
-        ) : (
+        {/* Signed-In Account Summary Card */}
+        {firebaseUser && (
           <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               {avatarSrc ? (
@@ -224,19 +204,19 @@ export function OnboardingModal() {
                   playSuccess();
                   continueAsGuest(pickedCohort);
                 }}
-                className="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                className="px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
               >
-                Continue as Guest
+                Continue as Guest (Local Only)
               </button>
 
               <button
                 type="button"
                 disabled={signingIn}
                 onClick={handleGoogleAuth}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#0B1B3B] hover:bg-[#142B59] dark:bg-[#2563EB] dark:hover:bg-blue-500 rounded-xl transition-colors disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-[#2563EB] hover:bg-blue-500 rounded-xl shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
               >
                 <GoogleLogoIcon />
-                <span>{signingIn ? 'Signing in...' : 'Sign In with Google'}</span>
+                <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
               </button>
             </>
           )}

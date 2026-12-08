@@ -239,14 +239,10 @@ export function CommandPalette() {
     <AnimatePresence>
       {commandPaletteOpen && (
         <>
-          <motion.div
+          <div
             key="command-palette-backdrop"
             aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12, ease: 'easeOut' }}
-            className="fixed inset-0 z-[9998] bg-[#050811]/85 backdrop-blur-sm"
+            className="fixed inset-0 z-[9998] bg-[#050811]/88 backdrop-blur-md"
             onClick={() => setCommandPaletteOpen(false)}
           />
           <div

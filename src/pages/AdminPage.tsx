@@ -57,6 +57,7 @@ import {
   saveUrlMaterialReliably,
   uploadPdfMaterialReliably,
 } from '../utils/serverPdfUpload';
+import { MyPdfsManagerPanel } from '../components/admin/MyPdfsManagerPanel';
 import type {
   ChapterDifficulty,
   ChapterRecord,
@@ -75,6 +76,7 @@ import type {
 } from '../types';
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
+  { id: 'my-pdfs', label: 'My PDFs (Edit / Category)', description: 'View, categorize, edit & delete all PDFs' },
   { id: 'bulk-ai-upload', label: 'Bulk AI PDF Uploader', description: 'Upload 100+ PDFs with AI auto-sorting' },
   { id: 'analytics', label: 'Rank & Weightage Analytics', description: 'Percentile, colleges & high-yield map' },
   { id: 'ai-extractor', label: 'AI PDF Question Extractor', description: '4-Stage PDF → DPP / CBT / Arena' },
@@ -2246,6 +2248,19 @@ export default function AdminPage() {
             )}
 
             {/* WORKSPACE BULK-AI: 100+ PDF AI AUTO-CLASSIFIER & BULK UPLOADER */}
+            {activeTab === 'my-pdfs' && (
+              <MyPdfsManagerPanel
+                materials={materials}
+                subjects={subjects}
+                chapters={chapters}
+                onFeedback={setFeedback}
+                onEditFull={(m) => {
+                  handleLoadMaterialForEdit(m);
+                  setActiveTab('uploads');
+                }}
+              />
+            )}
+
             {activeTab === 'bulk-ai-upload' && (
               <BulkAiPdfUploaderPanel subjects={subjects} chapters={chapters} />
             )}

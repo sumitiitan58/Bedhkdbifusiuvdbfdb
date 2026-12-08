@@ -7,7 +7,6 @@ import {
   Download,
   Mic,
   MicOff,
-  Send,
   Volume2,
   VolumeX,
   Wand2,
@@ -379,7 +378,6 @@ export function FloatingPrepsBot() {
   const [capturing, setCapturing] = useState(false);
   const [caption, setCaption] = useState('');
   const [heardInterim, setHeardInterim] = useState('');
-  const [input, setInput] = useState('');
   const [lastScreenshot, setLastScreenshot] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [showCommandsSheet, setShowCommandsSheet] = useState(false);
@@ -392,7 +390,6 @@ export function FloatingPrepsBot() {
   const captionTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const wantMicRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const executeRef = useRef<(raw: string, fromVoice?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -716,20 +713,19 @@ export function FloatingPrepsBot() {
       if (!clean || busyRef.current) return;
 
       setAwake(true);
-      scheduleAutoSleep(35000);
-      setInput('');
+      scheduleAutoSleep(45000);
       setHeardInterim('');
 
       // 1. Try 0ms instant local command execution first
       const handledLocally = await runDirectAction(clean, true);
       if (handledLocally) return;
 
-      // 2. Otherwise stream ultra-instant friend reply from /api/buddy/instant
+      // 2. Otherwise stream natural voice-friend reply from /api/buddy/instant
       const wake = detectBuddyWakeWord(clean);
       const userPrompt = (wake.woke && wake.remainder ? wake.remainder : clean).trim();
 
       setBusy(true);
-      setCaption('...');
+      setCaption('Soch raha hoon bhai...');
       try {
         const res = await fetch('/api/buddy/instant', {
           method: 'POST',
@@ -1027,21 +1023,31 @@ export function FloatingPrepsBot() {
     playClick();
     if (!awake) {
       setAwake(true);
-      scheduleAutoSleep(35000);
-      // Only silently resume voice if mic permission is already granted — never pop up mic dialog on mascot click!
-      if (!micActive && readMicOptIn() && !isSingleShotSpeechBrowser()) {
-        void startVoiceListener(false);
+      scheduleAutoSleep(45000);
+      showWhisper('Haan bhai bol! Sun raha hoon...', false, 6000);
+      // Explicit mascot click -> start voice listening directly (no text chat!)
+      if (!micActive) {
+        void startVoiceListener(true);
       }
-      showWhisper('Haan bhai bol! Mic tap kar ya likh — koi bhi command ya dost wali baat!', false, 7000);
-      window.setTimeout(() => inputRef.current?.focus(), 60);
+    } else if (!micActive) {
+      // Already awake & idle -> single tap starts listening again for next spoken sentence
+      scheduleAutoSleep(45000);
+      showWhisper('Bol bhai, sun raha hoon...', false, 5000);
+      void startVoiceListener(true);
     } else {
-      // Single tap while awake minimizes cleanly back to zero-bg minimal mascot
+      // Already awake & listening -> tap rests Buddy cleanly back to zero-bg mascot
+      stopVoiceListener(false);
       setAwake(false);
       setShowCommandsSheet(false);
       stopBuddySpeech();
       setSpeaking(false);
     }
   };
+
+  // UX-07: Hide floating AI Buddy on /preps-ai so it never duplicates the full-screen Preps AI page
+  if (location.pathname.startsWith('/preps-ai')) {
+    return null;
+  }
 
   return (
     <div
@@ -1172,48 +1178,17 @@ export function FloatingPrepsBot() {
         </div>
       )}
 
-      {/* Bottom Row: Minimal Transparent Single-Line Talk Bar (ONLY when awake) + Zero-BG Buddy Character */}
+      {/* Bottom Row: Voice-Only Minimal Control Strip (ONLY when awake — ZERO text chat box!) + Zero-BG Mascot */}
       <div className="pointer-events-auto flex items-center gap-2">
         {awake && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void executeInput(input);
-            }}
-            data-testid="buddy-inline-bar"
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-sm"
+          <div
+            data-testid="buddy-voice-controls"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border backdrop-blur-sm"
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--surface-card) 58%, transparent)',
+              backgroundColor: 'color-mix(in srgb, var(--surface-card) 62%, transparent)',
               borderColor: 'var(--border-strong)',
             }}
           >
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                scheduleAutoSleep(35000);
-              }}
-              placeholder="Bol ya likh bhai..."
-              aria-label="Talk to Buddy"
-              className="w-[150px] sm:w-[195px] bg-transparent border-0 text-xs font-medium focus:outline-none px-1 py-0.5"
-              style={{
-                color: 'var(--text-primary)',
-                boxShadow: 'none',
-                backgroundColor: 'transparent',
-              }}
-            />
-            {input.trim() && (
-              <button
-                type="submit"
-                disabled={busy}
-                aria-label="Send to Buddy"
-                className="p-1 rounded-full preps-text-accent hover:opacity-80 cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -1221,13 +1196,16 @@ export function FloatingPrepsBot() {
                 if (micActive) stopVoiceListener(true);
                 else void startVoiceListener(true);
               }}
-              title={micActive ? 'Mic Listening (Hello Buddy)' : 'Enable Hello Buddy Mic'}
+              title={micActive ? 'Listening (Tap to stop)' : 'Tap to Talk to Buddy'}
               aria-label={micActive ? 'Stop Buddy microphone' : 'Start Buddy microphone'}
-              className={`p-1 rounded-full transition cursor-pointer ${
-                micActive ? 'text-emerald-500' : 'preps-text-secondary hover:opacity-80'
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                micActive
+                  ? 'text-emerald-500'
+                  : 'preps-text-primary hover:opacity-80'
               }`}
             >
-              {micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+              {micActive ? <Mic className="w-3.5 h-3.5 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
+              <span>{speaking ? 'Speaking' : busy ? 'Thinking...' : micActive ? 'Listening' : 'Speak'}</span>
             </button>
             <button
               type="button"
@@ -1255,21 +1233,36 @@ export function FloatingPrepsBot() {
             <button
               type="button"
               onClick={() => setShowCommandsSheet((v) => !v)}
-              title="All Commands"
-              aria-label="All Commands"
+              title="Voice Commands"
+              aria-label="Voice Commands"
               className="p-1 rounded-full preps-text-secondary hover:opacity-80 cursor-pointer"
             >
               <Command className="w-3.5 h-3.5" />
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => {
+                stopVoiceListener(false);
+                stopBuddySpeech();
+                setSpeaking(false);
+                setAwake(false);
+                setShowCommandsSheet(false);
+              }}
+              title="Rest Buddy"
+              aria-label="Rest Buddy"
+              className="p-1 rounded-full preps-text-secondary hover:opacity-80 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
 
         {/* ZERO-BACKGROUND Minimal Floating Buddy Mascot */}
         <button
           type="button"
           onClick={handleBuddyClick}
-          aria-label={awake ? 'Put Buddy on standby' : 'Wake Buddy (or say Hello Buddy)'}
-          title={awake ? 'Buddy Active — Say anything or tap to rest' : 'Tap Buddy or enable Mic for "Hello Buddy"'}
+          aria-label={awake ? 'Talk to Buddy or rest' : 'Tap to talk to Hello Buddy'}
+          title={awake ? 'Tap to speak or rest Buddy' : 'Tap Hello Buddy to talk by voice'}
           className="relative bg-transparent border-0 p-0 m-0 flex items-center justify-center cursor-pointer focus:outline-none"
           style={{ background: 'transparent', border: 'none', boxShadow: 'none' }}
         >

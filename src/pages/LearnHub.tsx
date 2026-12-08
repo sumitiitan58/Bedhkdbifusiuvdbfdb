@@ -103,8 +103,14 @@ export default function LearnHub() {
 
   // Sub-Tab C NCERT-to-PYQ State
   const [ncertClass, setNcertClass] = useState<'All' | 'Class 11' | 'Class 12'>('All');
-  const [ncertSubject, setNcertSubject] = useState<'All' | 'Biology' | 'Chemistry' | 'Physics'>('All');
-  const [selectedNcertId, setSelectedNcertId] = useState<string>(NCERT_TO_PYQ_HIGHLIGHTS[0].id);
+  const [ncertSubject, setNcertSubject] = useState<'All' | 'Biology' | 'Chemistry' | 'Physics' | 'Mathematics'>('All');
+  const [selectedNcertId, setSelectedNcertId] = useState<string>(() => {
+    const preferred =
+      examTrack === 'jee'
+        ? NCERT_TO_PYQ_HIGHLIGHTS.find((l) => l.subject !== 'Biology')
+        : NCERT_TO_PYQ_HIGHLIGHTS[0];
+    return (preferred ?? NCERT_TO_PYQ_HIGHLIGHTS[0]).id;
+  });
   const [ncertAnswers, setNcertAnswers] = useState<Record<string, number>>({});
 
   // Sync URL query params -> state
@@ -298,13 +304,30 @@ export default function LearnHub() {
   };
 
   // Sub-Tab C NCERT-to-PYQ computed list
+  const ncertSubjectOptions = useMemo<Array<'All' | 'Biology' | 'Chemistry' | 'Physics' | 'Mathematics'>>(() => {
+    if (examTrack === 'jee') return ['All', 'Physics', 'Chemistry', 'Mathematics'];
+    if (examTrack === 'neet') return ['All', 'Biology', 'Chemistry', 'Physics'];
+    return ['All', 'Physics', 'Chemistry', 'Mathematics', 'Biology'];
+  }, [examTrack]);
+
+  useEffect(() => {
+    if (!ncertSubjectOptions.includes(ncertSubject)) {
+      setNcertSubject('All');
+    }
+  }, [ncertSubjectOptions, ncertSubject]);
+
   const filteredNcertLines = useMemo(() => {
+    const allowedSubjects = new Set(ncertSubjectOptions.filter((s) => s !== 'All'));
     return NCERT_TO_PYQ_HIGHLIGHTS.filter((line) => {
       if (ncertClass !== 'All' && line.classLevel !== ncertClass) return false;
-      if (ncertSubject !== 'All' && line.subject !== ncertSubject) return false;
+      if (ncertSubject !== 'All') {
+        if (line.subject !== ncertSubject) return false;
+      } else if (!allowedSubjects.has(line.subject)) {
+        return false;
+      }
       return true;
     });
-  }, [ncertClass, ncertSubject]);
+  }, [ncertClass, ncertSubject, ncertSubjectOptions]);
 
   const activeNcertLine = useMemo(
     () =>
@@ -1065,7 +1088,7 @@ export default function LearnHub() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {(['All', 'Biology', 'Chemistry', 'Physics'] as const).map((subj) => (
+                {ncertSubjectOptions.map((subj) => (
                   <button
                     key={subj}
                     type="button"
@@ -1073,7 +1096,7 @@ export default function LearnHub() {
                       playClick();
                       setNcertSubject(subj);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       ncertSubject === subj
                         ? 'bg-[#0B1F3A] dark:bg-[#22D3EE] text-white dark:text-[#070B14] border-transparent'
                         : 'bg-[#F4F8FF] dark:bg-[#162033] border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]'
