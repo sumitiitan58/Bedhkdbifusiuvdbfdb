@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  classifyJeeMaterialPolicyCategory,
+  enforceLatestOnlyJeeMaterials,
+  getChapterDisplayBadge,
+  JEE_2027_BATCH_GUIDELINES,
   JEE_2027_PCM_CHAPTERS,
   JEE_2027_PCM_COUNTS,
   JEE_2027_PCM_KEY_NOTES,
@@ -201,3 +205,202 @@ test('mergeOfficialJeeCatalog exposes exact cohort chapter counts (50/47/96) and
   assert.equal(filterMaterialsByCohort(cleanMerged.materials, 'class-12-jee').length, 0);
   assert.equal(filterMaterialsByCohort(cleanMerged.materials, 'jee-dropper').length, 0);
 });
+
+test('Batch Organization Guidelines: Class 11th starts from Ch. 1, Class 12th restarts from Ch. 1, and Dropper shows continuous #01–#96 sequence', () => {
+  // Class 11th Physics: Ch. 1 Basic Maths & Vectors .. Ch. 18 Waves + Common Experimental Skills
+  const phy11 = filterChaptersByCohort(JEE_2027_PCM_CHAPTERS, 'class-11-jee').filter(
+    (c) => c.subjectId === 'subj-physics'
+  );
+  assert.equal(phy11.length, 19);
+  assert.equal(getChapterDisplayBadge(phy11[0], 'class-11-jee').primaryBadge, 'Ch. 1');
+  assert.ok(phy11[0].name.includes('Basic Maths & Vectors'));
+  assert.equal(getChapterDisplayBadge(phy11[17], 'class-11-jee').primaryBadge, 'Ch. 18');
+  assert.ok(phy11[17].name.includes('Waves'));
+  assert.equal(getChapterDisplayBadge(phy11[18], 'class-11-jee').primaryBadge, 'Common');
+  assert.ok(phy11[18].name.includes('Experimental Skills'));
+
+  // Class 12th Physics: RESTARTS from Ch. 1 Electrostatics .. Ch. 14 Semiconductor Electronics + Common Experimental Skills
+  const phy12 = filterChaptersByCohort(JEE_2027_PCM_CHAPTERS, 'class-12-jee').filter(
+    (c) => c.subjectId === 'subj-physics'
+  );
+  assert.equal(phy12.length, 15);
+  assert.equal(getChapterDisplayBadge(phy12[0], 'class-12-jee').primaryBadge, 'Ch. 1');
+  assert.ok(phy12[0].name.includes('Electrostatics'));
+  assert.equal(getChapterDisplayBadge(phy12[13], 'class-12-jee').primaryBadge, 'Ch. 14');
+  assert.ok(phy12[13].name.includes('Semiconductor Electronics'));
+  assert.equal(getChapterDisplayBadge(phy12[14], 'class-12-jee').primaryBadge, 'Common');
+
+  // Class 12th Chemistry: RESTARTS from Ch. 1 Solid State .. Ch. 17 Chemistry in Everyday Life
+  const chem12 = filterChaptersByCohort(JEE_2027_PCM_CHAPTERS, 'class-12-jee').filter(
+    (c) => c.subjectId === 'subj-chemistry'
+  );
+  assert.equal(chem12.length, 17);
+  assert.equal(getChapterDisplayBadge(chem12[0], 'class-12-jee').primaryBadge, 'Ch. 1');
+  assert.ok(chem12[0].name.includes('Solid State'));
+  assert.equal(getChapterDisplayBadge(chem12[16], 'class-12-jee').primaryBadge, 'Ch. 17');
+  assert.ok(chem12[16].name.includes('Chemistry in Everyday Life'));
+
+  // Class 12th Mathematics: RESTARTS from Ch. 1 Relations and Functions .. Ch. 15 Probability
+  const math12 = filterChaptersByCohort(JEE_2027_PCM_CHAPTERS, 'class-12-jee').filter(
+    (c) => c.subjectId === 'subj-mathematics'
+  );
+  assert.equal(math12.length, 15);
+  assert.equal(getChapterDisplayBadge(math12[0], 'class-12-jee').primaryBadge, 'Ch. 1');
+  assert.ok(math12[0].name.includes('Relations and Functions'));
+  assert.equal(getChapterDisplayBadge(math12[14], 'class-12-jee').primaryBadge, 'Ch. 15');
+  assert.ok(math12[14].name.includes('Probability'));
+
+  // Dropper Batch: continuous #01..#96 master sequence with Class 11th/12th context
+  const dropperAll = filterChaptersByCohort(JEE_2027_PCM_CHAPTERS, 'jee-dropper');
+  assert.equal(dropperAll.length, 96);
+  const electroDropper = getChapterDisplayBadge(phy12[0], 'jee-dropper');
+  assert.equal(electroDropper.primaryBadge, '#19');
+  assert.equal(electroDropper.secondaryTag, '12th');
+  assert.equal(electroDropper.masterTag, 'Ch. 1');
+
+  assert.equal(JEE_2027_BATCH_GUIDELINES['class-11-jee'].totalChapters, 50);
+  assert.equal(JEE_2027_BATCH_GUIDELINES['class-12-jee'].totalChapters, 47);
+  assert.equal(JEE_2027_BATCH_GUIDELINES['jee-dropper'].totalChapters, 96);
+});
+
+test('Study Material Policy (Latest Only): removes old/outdated notes and non-policy JEE items, keeping only latest Notes, Mindmaps, and DPPs per chapter while keeping NEET untouched', () => {
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Electrostatics Notes 2027',
+      sectionName: 'Notes',
+      resourceType: 'Notes',
+    }),
+    'Notes'
+  );
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Alcohols Phenols and Ethers Mindmap Prepskm',
+      sectionName: 'Mindmaps',
+      resourceType: 'Mindmaps',
+    }),
+    'Mindmaps'
+  );
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Electrostatics DPP 01',
+      sectionName: 'DPPs',
+      resourceType: 'DPPs',
+    }),
+    'DPPs'
+  );
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Old Electrostatics Formula Sheet',
+      sectionName: 'Formula Sheets',
+      resourceType: 'Formula Sheets',
+    }),
+    null
+  );
+
+  const sampleMaterials: StudyMaterialRecord[] = [
+    {
+      id: 'old-notes-2025',
+      title: 'Electrostatics Old Notes (2025)',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Short Notes',
+      resourceType: 'Short Notes',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/old-notes.pdf',
+      createdAtIso: '2025-01-10T10:00:00.000Z',
+    },
+    {
+      id: 'latest-notes-2027',
+      title: 'Electrostatics Latest Notes (2027)',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Notes',
+      resourceType: 'Notes',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/latest-notes.pdf',
+      createdAtIso: '2026-12-01T10:00:00.000Z',
+    },
+    {
+      id: 'old-mindmap',
+      title: 'Electrostatics Mindmap v1',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Mindmaps',
+      resourceType: 'Mindmaps',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/mm-v1.pdf',
+      createdAtIso: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'latest-mindmap',
+      title: 'Electrostatics Mindmap v2',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Mindmaps',
+      resourceType: 'Mindmaps',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/mm-v2.pdf',
+      createdAtIso: '2026-12-05T00:00:00.000Z',
+    },
+    {
+      id: 'old-dpp-1',
+      title: 'Electrostatics DPP 1 (Old)',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'DPPs',
+      resourceType: 'DPPs',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/dpp1-old.pdf',
+      createdAtIso: '2026-02-01T00:00:00.000Z',
+    },
+    {
+      id: 'latest-dpp-1',
+      title: 'Electrostatics DPP 1 (2027)',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'DPPs',
+      resourceType: 'DPPs',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/dpp1-new.pdf',
+      createdAtIso: '2026-12-02T00:00:00.000Z',
+    },
+    {
+      id: 'latest-dpp-2',
+      title: 'Electrostatics DPP 2 (2027)',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'DPPs',
+      resourceType: 'DPPs',
+      cohorts: ['class-12-jee', 'jee-dropper'],
+      fileUrl: 'https://example.com/dpp2-new.pdf',
+      createdAtIso: '2026-12-03T00:00:00.000Z',
+    },
+    {
+      id: 'shared-formula-sheet',
+      title: 'Electrostatics Formula Sheet',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Formula Sheets',
+      resourceType: 'Formula Sheets',
+      cohorts: ['class-12-jee', 'class-12-neet'],
+      fileUrl: 'https://example.com/fs.pdf',
+      createdAtIso: '2026-10-01T00:00:00.000Z',
+    },
+  ];
+
+  const enforced = enforceLatestOnlyJeeMaterials(sampleMaterials);
+
+  // JEE cohorts keep ONLY latest Notes, latest Mindmap, latest DPP 1, and latest DPP 2
+  const jee12 = filterMaterialsByCohort(enforced, 'class-12-jee').map((m) => m.id);
+  assert.deepEqual(jee12, [
+    'latest-notes-2027',
+    'latest-mindmap',
+    'latest-dpp-1',
+    'latest-dpp-2',
+  ]);
+
+  // NEET cohort keeps its shared Formula Sheet intact
+  const neet12 = filterMaterialsByCohort(enforced, 'class-12-neet').map((m) => m.id);
+  assert.deepEqual(neet12, ['shared-formula-sheet']);
+});
+

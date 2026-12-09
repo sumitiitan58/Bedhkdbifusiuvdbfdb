@@ -126,6 +126,8 @@ export interface ChapterRecord {
   weightageMarks: number;
   difficulty: ChapterDifficulty;
   syllabusNumber?: number;
+  classChapterNumber?: number | null;
+  classChapterLabel?: string;
   classLabel?: '11th' | '12th' | '11th & 12th';
   branch?: string;
   examScope?: 'Main + Adv' | 'Adv Only' | 'Foundation + Adv';
@@ -135,10 +137,12 @@ export interface ChapterRecord {
 }
 
 export type MaterialResourceType =
+  | 'Notes'
+  | 'Mindmaps'
+  | 'DPPs'
   | 'Short Notes'
   | 'Formula Sheets'
   | 'Previous Year Questions (PYQs)'
-  | 'DPPs'
   | 'Video Lectures'
   | 'Important Questions'
   | 'Custom Resources';

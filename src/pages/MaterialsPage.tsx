@@ -35,7 +35,14 @@ import {
   ChapterAddPdfModal,
   type InlinePdfCategory,
 } from '../components/materials/ChapterAddPdfModal';
-import { isJeeCohort } from '../data/jee2027PcmSyllabus';
+import {
+  classifyJeeMaterialPolicyCategory,
+  getChapterDisplayBadge,
+  isJeeCohort,
+  JEE_2027_BATCH_GUIDELINES,
+  JEE_2027_SYLLABUS_PDF_URL,
+  type JeeMaterialPolicyCategory,
+} from '../data/jee2027PcmSyllabus';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
@@ -192,16 +199,22 @@ export default function MaterialsPage() {
   const openInlineAddPdf = (chapter: ChapterRecord, tab?: ChapterWorkspaceTabId) => {
     if (!canInlineUploadPdf) return;
     playClick();
-    const mappedCategory: InlinePdfCategory =
-      tab === 'formula-sheets'
+    const isJeeContext = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
+    const mappedCategory: InlinePdfCategory = isJeeContext
+      ? tab === 'mind-maps'
+        ? 'Mindmaps'
+        : tab === 'chapter-dpps'
+          ? 'DPPs'
+          : 'Notes'
+      : tab === 'formula-sheets'
         ? 'Formula Sheets'
         : tab === 'mind-maps'
-          ? 'Mind Maps'
+          ? 'Mindmaps'
           : tab === 'chapter-pyqs'
             ? 'Chapter PYQs'
             : tab === 'chapter-dpps'
-              ? 'Chapter DPPs'
-              : 'Short Notes';
+              ? 'DPPs'
+              : 'Notes';
     setAddPdfTarget({ chapter, defaultCategory: mappedCategory });
   };
 
@@ -355,6 +368,15 @@ export default function MaterialsPage() {
     subjectMap,
   ]);
 
+  const completedChapterSet = useMemo(() => new Set(completedChapters), [completedChapters]);
+  const isViewingJeeTrack = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
+  const activeJeeBatchGuideline =
+    selectedCohort === 'class-11-jee' ||
+    selectedCohort === 'class-12-jee' ||
+    selectedCohort === 'jee-dropper'
+      ? JEE_2027_BATCH_GUIDELINES[selectedCohort]
+      : null;
+
   const filteredChapters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const visibleSubjectIds = new Set(visibleSubjects.map((s) => s.id));
@@ -366,6 +388,7 @@ export default function MaterialsPage() {
         if (onlyBookmarked && !chMats.some((m) => bookmarkSet.has(m.id))) return false;
         if (q) {
           const subName = (subjectMap.get(ch.subjectId)?.name ?? '').toLowerCase();
+          const badge = getChapterDisplayBadge(ch, selectedCohort);
           const matchesMaterial = chMats.some(
             (m) =>
               m.title.toLowerCase().includes(q) ||
@@ -374,6 +397,7 @@ export default function MaterialsPage() {
           );
           return (
             ch.name.toLowerCase().includes(q) ||
+            badge.primaryBadge.toLowerCase().includes(q) ||
             (ch.topicsSummary ?? '').toLowerCase().includes(q) ||
             (ch.branch ?? '').toLowerCase().includes(q) ||
             subName.includes(q) ||
@@ -383,6 +407,9 @@ export default function MaterialsPage() {
         return true;
       })
       .sort((a, b) => {
+        if (isViewingJeeTrack) {
+          return (a.order ?? 0) - (b.order ?? 0);
+        }
         const countA = chapterCountsMap.get(a.id)?.total ?? 0;
         const countB = chapterCountsMap.get(b.id)?.total ?? 0;
         if ((countA > 0) !== (countB > 0)) return countB > 0 ? 1 : -1;
@@ -393,6 +420,7 @@ export default function MaterialsPage() {
     chapterCountsMap,
     cohortChapters,
     cohortMaterials,
+    isViewingJeeTrack,
     onlyBookmarked,
     searchQuery,
     selectedCohort,
@@ -401,8 +429,17 @@ export default function MaterialsPage() {
     visibleSubjects,
   ]);
 
-  const completedChapterSet = useMemo(() => new Set(completedChapters), [completedChapters]);
-  const isViewingJeeTrack = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
+  const jeePolicyCountsMap = useMemo(() => {
+    const map = new Map<string, Record<JeeMaterialPolicyCategory, number>>();
+    for (const mat of cohortMaterials) {
+      const cat = classifyJeeMaterialPolicyCategory(mat);
+      if (!cat) continue;
+      const entry = map.get(mat.chapterId) ?? { Notes: 0, Mindmaps: 0, DPPs: 0 };
+      entry[cat] += 1;
+      map.set(mat.chapterId, entry);
+    }
+    return map;
+  }, [cohortMaterials]);
 
   const activeChapter = useMemo(
     () => (activeChapterId ? chapters.find((c) => c.id === activeChapterId) ?? null : null),
@@ -424,6 +461,25 @@ export default function MaterialsPage() {
       return true;
     });
     return groupChapterMaterialsByTab(scoped);
+  }, [activeChapter, bookmarkSet, cohortMaterials, onlyBookmarked]);
+
+  const groupedJeeChapterMaterials = useMemo(() => {
+    const empty: Record<JeeMaterialPolicyCategory, StudyMaterialRecord[]> = {
+      Notes: [],
+      Mindmaps: [],
+      DPPs: [],
+    };
+    if (!activeChapter) return empty;
+    const scoped = cohortMaterials.filter((m) => {
+      if (m.chapterId !== activeChapter.id) return false;
+      if (onlyBookmarked && !bookmarkSet.has(m.id)) return false;
+      return true;
+    });
+    for (const mat of scoped) {
+      const cat = classifyJeeMaterialPolicyCategory(mat);
+      if (cat) empty[cat].push(mat);
+    }
+    return empty;
   }, [activeChapter, bookmarkSet, cohortMaterials, onlyBookmarked]);
 
   const cohortLabelMap = useMemo(
@@ -508,12 +564,21 @@ export default function MaterialsPage() {
   const handleSelectChapter = (chapterId: string) => {
     playClick();
     setActiveChapterId(chapterId);
-    const counts = chapterCountsMap.get(chapterId);
-    if (counts) {
-      const firstPopulated = CHAPTER_RESOURCE_TABS.find((t) => counts.byTab[t.id] > 0);
-      setActiveSubTab(firstPopulated?.id ?? 'short-notes');
+    if (isViewingJeeTrack) {
+      const jeeCounts = jeePolicyCountsMap.get(chapterId);
+      const exactDpps = chapterDppsMap.get(chapterId) ?? [];
+      if (jeeCounts?.Notes) setActiveSubTab('short-notes');
+      else if (jeeCounts?.Mindmaps) setActiveSubTab('mind-maps');
+      else if (jeeCounts?.DPPs || exactDpps.length > 0) setActiveSubTab('chapter-dpps');
+      else setActiveSubTab('short-notes');
     } else {
-      setActiveSubTab('short-notes');
+      const counts = chapterCountsMap.get(chapterId);
+      if (counts) {
+        const firstPopulated = CHAPTER_RESOURCE_TABS.find((t) => counts.byTab[t.id] > 0);
+        setActiveSubTab(firstPopulated?.id ?? 'short-notes');
+      } else {
+        setActiveSubTab('short-notes');
+      }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -617,8 +682,15 @@ export default function MaterialsPage() {
       ? extractYouTubeId(previewMaterial.fileUrl)
       : null;
 
-  const currentTabItems =
-    activeSubTab === 'chapter-dpps' ? [] : (groupedChapterMaterials[activeSubTab] ?? []);
+  const currentTabItems = isViewingJeeTrack
+    ? activeSubTab === 'mind-maps'
+      ? groupedJeeChapterMaterials.Mindmaps
+      : activeSubTab === 'chapter-dpps'
+        ? groupedJeeChapterMaterials.DPPs
+        : groupedJeeChapterMaterials.Notes
+    : activeSubTab === 'chapter-dpps'
+      ? []
+      : (groupedChapterMaterials[activeSubTab] ?? []);
 
   const renderDppCard = (dpp: MockTestRecord, contextNote?: string) => {
     const qCount = questions.filter((q) => q.testId === dpp.id).length;
@@ -804,18 +876,37 @@ export default function MaterialsPage() {
 
             <ReusableCard className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="space-y-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#F97316]">
-                  {activeSubjectName} · {selectedCohortLabel}
-                  {activeChapter.classLabel ? ` · Class ${activeChapter.classLabel}` : ''}
-                  {activeChapter.examScope ? ` · ${activeChapter.examScope}` : ''}
-                </p>
+                {(() => {
+                  const activeBadge = getChapterDisplayBadge(activeChapter, selectedCohort);
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#F97316]">
+                      <span
+                        className="px-2 py-0.5 font-mono text-[11px] font-extrabold"
+                        style={{
+                          borderRadius: 'var(--radius-badge)',
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--text-on-accent)',
+                        }}
+                      >
+                        {activeBadge.primaryBadge}
+                      </span>
+                      <span>
+                        {activeSubjectName} · {selectedCohortLabel}
+                        {activeChapter.branch ? ` · ${activeChapter.branch}` : ''}
+                        {activeChapter.examScope ? ` · ${activeChapter.examScope}` : ''}
+                      </span>
+                    </div>
+                  );
+                })()}
                 <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-wide">
                   <span className="hand-underscore">{stripChapterNumberPrefix(activeChapter.name)}</span>
                 </h1>
                 <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
                   {activeChapter.topicsSummary
                     ? `Key Topics & Scope: ${activeChapter.topicsSummary}`
-                    : 'All short notes, formula sheets, mind maps, and chapter PYQs for this chapter in one structured workspace.'}
+                    : isViewingJeeTrack
+                      ? 'Latest Notes, Mindmaps, and DPPs for this chapter.'
+                      : 'All short notes, formula sheets, mind maps, and chapter PYQs for this chapter in one structured workspace.'}
                 </p>
               </div>
 
@@ -850,115 +941,213 @@ export default function MaterialsPage() {
               </div>
             </ReusableCard>
 
-            {/* 5 Hierarchical Chapter Resource Sub-Tabs (4 Resource Buckets + Inline Chapter DPPs) */}
-            <div
-              role="tablist"
-              aria-label="Chapter resource categories"
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
-            >
-              {CHAPTER_RESOURCE_TABS.map((tab) => {
-                const Icon = TAB_ICONS[tab.id];
-                const count = groupedChapterMaterials[tab.id]?.length ?? 0;
-                const active = activeSubTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      playClick();
-                      setActiveSubTab(tab.id);
-                    }}
-                    className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
-                      active
-                        ? 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
-                        : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Icon
-                        className={`w-5 h-5 ${
-                          active ? 'text-white' : 'text-[#2563EB] dark:text-sky-400'
-                        }`}
-                      />
-                      <span
-                        className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
-                          count === 0
-                            ? active
-                              ? 'text-white/75'
-                              : 'text-slate-400 dark:text-slate-500'
-                            : active
-                              ? 'text-white/90'
-                              : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </div>
-                    <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
-                      {tab.label}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs line-clamp-1 ${
-                        active ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'
+            {/* Chapter Resource Sub-Tabs: Latest-Only 3 Tabs for JEE (Notes, Mindmaps, DPPs) or 5 Tabs for NEET/Board */}
+            {isViewingJeeTrack ? (
+              <div
+                role="tablist"
+                aria-label="JEE latest-only chapter resource categories"
+                data-testid="jee-latest-only-tabs"
+                className="grid grid-cols-3 gap-3"
+              >
+                {(
+                  [
+                    {
+                      id: 'short-notes' as ChapterWorkspaceTabId,
+                      label: 'Notes',
+                      description: 'Latest chapter notes PDF',
+                      count: groupedJeeChapterMaterials.Notes.length,
+                      Icon: FileText,
+                      accentOrange: false,
+                    },
+                    {
+                      id: 'mind-maps' as ChapterWorkspaceTabId,
+                      label: 'Mindmaps',
+                      description: 'Latest visual mindmap PDF',
+                      count: groupedJeeChapterMaterials.Mindmaps.length,
+                      Icon: Layers,
+                      accentOrange: false,
+                    },
+                    {
+                      id: 'chapter-dpps' as ChapterWorkspaceTabId,
+                      label: 'DPPs',
+                      description: 'Latest DPP PDFs & timed practice',
+                      count: groupedJeeChapterMaterials.DPPs.length + activeChapterDpps.items.length,
+                      Icon: ClipboardList,
+                      accentOrange: true,
+                    },
+                  ] as const
+                ).map(({ id, label, description, count, Icon, accentOrange }) => {
+                  const active =
+                    id === 'short-notes'
+                      ? activeSubTab === 'short-notes' ||
+                        activeSubTab === 'formula-sheets' ||
+                        activeSubTab === 'chapter-pyqs'
+                      : activeSubTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        playClick();
+                        setActiveSubTab(id);
+                      }}
+                      className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all duration-150 cursor-pointer ${
+                        active
+                          ? accentOrange
+                            ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
+                            : 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
+                          : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
                       }`}
                     >
-                      {tab.description}
-                    </p>
-                  </button>
-                );
-              })}
-
-              {/* 5th Tab: Inline Chapter DPPs */}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeSubTab === 'chapter-dpps'}
-                onClick={() => {
-                  playClick();
-                  setActiveSubTab('chapter-dpps');
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
-                  activeSubTab === 'chapter-dpps'
-                    ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
-                    : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#F97316]'
-                }`}
+                      <div className="flex items-center justify-between gap-2">
+                        <Icon
+                          className={`w-5 h-5 ${
+                            active
+                              ? 'text-white'
+                              : accentOrange
+                                ? 'text-[#F97316]'
+                                : 'text-[#2563EB] dark:text-sky-400'
+                          }`}
+                        />
+                        <span
+                          className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                            active ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </div>
+                      <p className="mt-2 font-display text-sm sm:text-base font-bold leading-snug">
+                        {label}
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[11px] sm:text-xs line-clamp-1 ${
+                          active
+                            ? accentOrange
+                              ? 'text-orange-100'
+                              : 'text-slate-200'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                role="tablist"
+                aria-label="Chapter resource categories"
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <ClipboardList
-                    className={`w-5 h-5 ${
-                      activeSubTab === 'chapter-dpps' ? 'text-white' : 'text-[#F97316]'
-                    }`}
-                  />
-                  <span
-                    className={`font-mono text-sm font-bold tabular-nums ${
+                {CHAPTER_RESOURCE_TABS.map((tab) => {
+                  const Icon = TAB_ICONS[tab.id];
+                  const count = groupedChapterMaterials[tab.id]?.length ?? 0;
+                  const active = activeSubTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        playClick();
+                        setActiveSubTab(tab.id);
+                      }}
+                      className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
+                        active
+                          ? 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
+                          : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Icon
+                          className={`w-5 h-5 ${
+                            active ? 'text-white' : 'text-[#2563EB] dark:text-sky-400'
+                          }`}
+                        />
+                        <span
+                          className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                            count === 0
+                              ? active
+                                ? 'text-white/75'
+                                : 'text-slate-400 dark:text-slate-500'
+                              : active
+                                ? 'text-white/90'
+                                : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </div>
+                      <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
+                        {tab.label}
+                      </p>
+                      <p
+                        className={`mt-1 text-xs line-clamp-1 ${
+                          active ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {tab.description}
+                      </p>
+                    </button>
+                  );
+                })}
+
+                {/* 5th Tab: Inline Chapter DPPs */}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSubTab === 'chapter-dpps'}
+                  onClick={() => {
+                    playClick();
+                    setActiveSubTab('chapter-dpps');
+                  }}
+                  className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
+                    activeSubTab === 'chapter-dpps'
+                      ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
+                      : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#F97316]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <ClipboardList
+                      className={`w-5 h-5 ${
+                        activeSubTab === 'chapter-dpps' ? 'text-white' : 'text-[#F97316]'
+                      }`}
+                    />
+                    <span
+                      className={`font-mono text-sm font-bold tabular-nums ${
+                        activeSubTab === 'chapter-dpps'
+                          ? 'text-white/90'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {activeChapterDpps.items.length}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
+                    Chapter DPPs
+                  </p>
+                  <p
+                    className={`mt-1 text-xs line-clamp-1 ${
                       activeSubTab === 'chapter-dpps'
-                        ? 'text-white/90'
+                        ? 'text-orange-100'
                         : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {activeChapterDpps.items.length}
-                  </span>
-                </div>
-                <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
-                  Chapter DPPs
-                </p>
-                <p
-                  className={`mt-1 text-xs line-clamp-1 ${
-                    activeSubTab === 'chapter-dpps'
-                      ? 'text-orange-100'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  Timed inline practice exams
-                </p>
-              </button>
-            </div>
+                    Timed inline practice exams
+                  </p>
+                </button>
+              </div>
+            )}
 
             {/* Resource Cards OR Inline Chapter DPPs Inside Selected Sub-Tab */}
             {activeSubTab === 'chapter-dpps' ? (
-              activeChapterDpps.items.length === 0 ? (
+              activeChapterDpps.items.length === 0 &&
+              (!isViewingJeeTrack || groupedJeeChapterMaterials.DPPs.length === 0) ? (
                 <EmptySectionCard
                   icon={<ClipboardList className="w-5 h-5" />}
                   title={`Generate a Custom ${cleanActiveChapterName} DPP`}
@@ -969,33 +1158,96 @@ export default function MaterialsPage() {
                   onSecondaryAction={() => handleSwitchMode('dpps')}
                 />
               ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <p>
-                      {activeChapterDpps.isExact
-                        ? `Showing timed Chapter DPPs matched to ${cleanActiveChapterName}. Launch any set inline with +4/-1 scoring.`
-                        : `Showing recommended ${activeSubjectName} DPPs to practice right after ${cleanActiveChapterName}.`}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchMode('dpps')}
-                      className="font-semibold text-[#2563EB] dark:text-sky-400 hover:underline whitespace-nowrap"
-                    >
-                      View all inline DPPs →
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                    {activeChapterDpps.items.map((dpp) =>
-                      renderDppCard(
-                        dpp,
-                        activeChapterDpps.isExact ? 'Chapter DPP' : 'Recommended DPP'
-                      )
-                    )}
-                  </div>
+                <div className="space-y-5">
+                  {isViewingJeeTrack && groupedJeeChapterMaterials.DPPs.length > 0 && (
+                    <div className="space-y-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Latest Chapter DPP PDFs ({groupedJeeChapterMaterials.DPPs.length})
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        {groupedJeeChapterMaterials.DPPs.map((mat) => (
+                          <ReusableCard key={mat.id} interactive padding="sm" className="flex flex-col justify-between gap-3">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-xs font-semibold text-[#F97316]">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <FileText className="w-3.5 h-3.5" />
+                                  Latest DPP PDF
+                                </span>
+                                <span className="font-mono text-slate-500 dark:text-slate-400">
+                                  {formatBytes(mat.fileSizeBytes)}
+                                </span>
+                              </div>
+                              <h3 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white leading-snug">
+                                {mat.title}
+                              </h3>
+                              {mat.description && (
+                                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                                  {mat.description}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                              <ReusableButton
+                                variant="primary"
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => handleOpenPreview(mat)}
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" />
+                                Open PDF
+                              </ReusableButton>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleDownloadDocument(
+                                    mat.fileUrl,
+                                    mat.fileName || `${mat.title}.pdf`,
+                                    mat.id,
+                                    mat.title
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border border-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-sky-300"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                PDF
+                              </button>
+                            </div>
+                          </ReusableCard>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeChapterDpps.items.length > 0 && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <p>
+                          {activeChapterDpps.isExact
+                            ? `Showing timed Chapter DPPs matched to ${cleanActiveChapterName}. Launch any set inline with +4/-1 scoring.`
+                            : `Showing recommended ${activeSubjectName} DPPs to practice right after ${cleanActiveChapterName}.`}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchMode('dpps')}
+                          className="font-semibold text-[#2563EB] dark:text-sky-400 hover:underline whitespace-nowrap"
+                        >
+                          View all inline DPPs →
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        {activeChapterDpps.items.map((dpp) =>
+                          renderDppCard(
+                            dpp,
+                            activeChapterDpps.isExact ? 'Chapter DPP' : 'Recommended DPP'
+                          )
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             ) : currentTabItems.length === 0 ? (
-              activeSubTab === 'chapter-pyqs' ? (
+              activeSubTab === 'chapter-pyqs' && !isViewingJeeTrack ? (
                 <EmptySectionCard
                   icon={<Sparkles className="w-5 h-5" />}
                   title={`Practice ${cleanActiveChapterName} PYQs Live`}
@@ -1014,34 +1266,45 @@ export default function MaterialsPage() {
               ) : activeSubTab === 'mind-maps' ? (
                 <EmptySectionCard
                   icon={<Layers className="w-5 h-5" />}
-                  title={`Mind Map Coming Soon for ${cleanActiveChapterName}`}
+                  title={`Latest Mindmap for ${cleanActiveChapterName}`}
                   description={
                     onlyBookmarked
-                      ? 'No bookmarked Mind Maps here yet. Clear Saved Only or revise using the high-yield Formula Sheet.'
-                      : `While the visual mind map for ${cleanActiveChapterName} is being curated, revise every equation using the Formula Sheet tab.`
+                      ? 'No bookmarked Mindmaps here yet. Clear Saved Only or open the Notes / DPPs tab.'
+                      : isViewingJeeTrack
+                        ? `Upload the latest Mindmap PDF for ${cleanActiveChapterName} or solve timed Chapter DPPs right now.`
+                        : `While the visual mind map for ${cleanActiveChapterName} is being curated, revise every equation using the Formula Sheet tab.`
                   }
-                  primaryCtaLabel="Open Formula Sheet Instead →"
+                  primaryCtaLabel={isViewingJeeTrack ? 'Open Chapter DPPs →' : 'Open Formula Sheet Instead →'}
                   onPrimaryAction={() => {
                     setOnlyBookmarked(false);
-                    setActiveSubTab('formula-sheets');
+                    setActiveSubTab(isViewingJeeTrack ? 'chapter-dpps' : 'formula-sheets');
                   }}
-                  secondaryCtaLabel="Ask Preps AI for Summary"
-                  secondaryCtaTo="/preps-ai"
+                  secondaryCtaLabel="Open Latest Notes"
+                  onSecondaryAction={() => {
+                    setOnlyBookmarked(false);
+                    setActiveSubTab('short-notes');
+                  }}
                 />
               ) : (
                 <EmptySectionCard
                   icon={<FolderOpen className="w-5 h-5" />}
-                  title={`No ${CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.label} in ${cleanActiveChapterName} yet`}
+                  title={
+                    isViewingJeeTrack
+                      ? `Latest Notes for ${cleanActiveChapterName}`
+                      : `No ${CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.label} in ${cleanActiveChapterName} yet`
+                  }
                   description={
                     onlyBookmarked
                       ? 'Clear the Saved Only filter or switch tabs to browse other resources in this chapter.'
-                      : 'Solve an inline Chapter DPP right away or ask Preps AI for a structured chapter recap.'
+                      : isViewingJeeTrack
+                        ? 'Old/outdated notes have been removed. Upload the latest Notes PDF or jump straight into Mindmaps & Chapter DPPs.'
+                        : 'Solve an inline Chapter DPP right away or ask Preps AI for a structured chapter recap.'
                   }
-                  primaryCtaLabel="Generate Custom DPP Now →"
-                  primaryCtaTo="/dpp"
-                  secondaryCtaLabel={onlyBookmarked ? 'Show All Resources' : 'Open Chapter DPPs'}
+                  primaryCtaLabel="Open Chapter DPPs →"
+                  onPrimaryAction={() => setActiveSubTab('chapter-dpps')}
+                  secondaryCtaLabel={onlyBookmarked ? 'Show All Resources' : 'Open Mindmaps'}
                   onSecondaryAction={() =>
-                    onlyBookmarked ? setOnlyBookmarked(false) : setActiveSubTab('chapter-dpps')
+                    onlyBookmarked ? setOnlyBookmarked(false) : setActiveSubTab('mind-maps')
                   }
                 />
               )
@@ -1109,7 +1372,11 @@ export default function MaterialsPage() {
                                 <FileText className="w-4 h-4" />
                               )}
                               <span>
-                                {CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.shortLabel}
+                                {isViewingJeeTrack
+                                  ? activeSubTab === 'mind-maps'
+                                    ? 'Latest Mindmap'
+                                    : 'Latest Notes'
+                                  : CHAPTER_RESOURCE_TABS.find((t) => t.id === activeSubTab)?.shortLabel}
                               </span>
                               <span className="text-slate-300 dark:text-slate-700">·</span>
                               <span className="font-mono uppercase text-slate-500 dark:text-slate-400">
@@ -1239,11 +1506,55 @@ export default function MaterialsPage() {
                   Study Materials
                 </h1>
                 <p className="text-xs sm:text-sm font-mono preps-text-secondary mt-0.5">
-                  {selectedCohortLabel} · {filteredChapters.length} chapters
+                  {activeJeeBatchGuideline
+                    ? `${activeJeeBatchGuideline.title} · ${activeJeeBatchGuideline.numberingRule}`
+                    : `${selectedCohortLabel} · ${filteredChapters.length} chapters`}
                 </p>
               </div>
-              <GuestDownloadBadge />
+              <div className="flex flex-wrap items-center gap-2">
+                {activeJeeBatchGuideline && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setPreviewMaterial({
+                        id: 'jee-2027-complete-pcm-master-syllabus',
+                        title: 'JEE 2027 Complete PCM Master Syllabus (96 Chapters)',
+                        subjectId: 'subj-physics',
+                        chapterId: 'chap-jee27-phy-01',
+                        sectionName: 'Master Syllabus',
+                        resourceType: 'Notes',
+                        mediaType: 'pdf',
+                        cohorts: ['class-11-jee', 'class-12-jee', 'jee-dropper'],
+                        fileUrl: JEE_2027_SYLLABUS_PDF_URL,
+                        fileName: 'JEE_2027_Complete_PCM_Master_Syllabus.pdf',
+                        description:
+                          'Official 96-Chapter PCM Master Syllabus (Physics 33 · Chemistry 33 · Maths 30) with Batch Numbering & Latest-Only Policy.',
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold preps-btn-secondary cursor-pointer whitespace-nowrap"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Master Syllabus PDF
+                  </button>
+                )}
+                <GuestDownloadBadge />
+              </div>
             </div>
+
+            {activeJeeBatchGuideline && libraryMode === 'chapters' && (
+              <div
+                data-testid="jee-batch-guideline-bar"
+                className="preps-surface-subcard px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <span className="font-mono font-semibold preps-text-primary">
+                  {activeJeeBatchGuideline.breakdownSummary}
+                </span>
+                <span className="font-mono font-bold preps-text-accent">
+                  {activeJeeBatchGuideline.policyNote}
+                </span>
+              </div>
+            )}
 
             {/* Subject Tabs + Clean Search & Track Bar */}
             <ReusableCard className="space-y-5">
@@ -1653,24 +1964,35 @@ export default function MaterialsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredChapters.map((ch, idx) => {
                   const counts = chapterCountsMap.get(ch.id);
-                  const totalCount = counts?.total ?? 0;
+                  const jeeCounts = jeePolicyCountsMap.get(ch.id);
+                  const totalCount = isViewingJeeTrack
+                    ? (jeeCounts?.Notes ?? 0) + (jeeCounts?.Mindmaps ?? 0) + (jeeCounts?.DPPs ?? 0)
+                    : (counts?.total ?? 0);
                   const exactDpps = chapterDppsMap.get(ch.id) ?? [];
                   const cleanTitle = stripChapterNumberPrefix(ch.name);
+                  const badge = getChapterDisplayBadge(ch, selectedCohort, idx);
                   const summaryParts: string[] = [];
-                  if (counts?.byTab['short-notes']) {
-                    summaryParts.push(`${counts.byTab['short-notes']} Notes`);
-                  }
-                  if (counts?.byTab['formula-sheets']) {
-                    summaryParts.push(`${counts.byTab['formula-sheets']} Formulas`);
-                  }
-                  if (counts?.byTab['mind-maps']) {
-                    summaryParts.push(`${counts.byTab['mind-maps']} Mind Maps`);
-                  }
-                  if (counts?.byTab['chapter-pyqs']) {
-                    summaryParts.push(`${counts.byTab['chapter-pyqs']} PYQs`);
-                  }
-                  if (exactDpps.length > 0) {
-                    summaryParts.push(`${exactDpps.length} ${exactDpps.length === 1 ? 'DPP' : 'DPPs'}`);
+                  if (isViewingJeeTrack) {
+                    if (jeeCounts?.Notes) summaryParts.push(`${jeeCounts.Notes} Notes`);
+                    if (jeeCounts?.Mindmaps) summaryParts.push(`${jeeCounts.Mindmaps} Mindmap`);
+                    const dppTotal = (jeeCounts?.DPPs ?? 0) + exactDpps.length;
+                    if (dppTotal > 0) summaryParts.push(`${dppTotal} ${dppTotal === 1 ? 'DPP' : 'DPPs'}`);
+                  } else {
+                    if (counts?.byTab['short-notes']) {
+                      summaryParts.push(`${counts.byTab['short-notes']} Notes`);
+                    }
+                    if (counts?.byTab['formula-sheets']) {
+                      summaryParts.push(`${counts.byTab['formula-sheets']} Formulas`);
+                    }
+                    if (counts?.byTab['mind-maps']) {
+                      summaryParts.push(`${counts.byTab['mind-maps']} Mind Maps`);
+                    }
+                    if (counts?.byTab['chapter-pyqs']) {
+                      summaryParts.push(`${counts.byTab['chapter-pyqs']} PYQs`);
+                    }
+                    if (exactDpps.length > 0) {
+                      summaryParts.push(`${exactDpps.length} ${exactDpps.length === 1 ? 'DPP' : 'DPPs'}`);
+                    }
                   }
 
                   const chapterMaterials = cohortMaterials.filter((m) => m.chapterId === ch.id);
@@ -1711,6 +2033,7 @@ export default function MaterialsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
+                              data-testid="chapter-number-badge"
                               className="inline-flex items-center px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums"
                               style={{
                                 borderRadius: 'var(--radius-badge)',
@@ -1719,13 +2042,16 @@ export default function MaterialsPage() {
                                 color: 'var(--text-on-accent)',
                               }}
                             >
-                              {ch.syllabusNumber
-                                ? `#${String(ch.syllabusNumber).padStart(2, '0')}`
-                                : `CH ${String(idx + 1).padStart(2, '0')}`}
+                              {badge.primaryBadge}
                             </span>
-                            {ch.classLabel && (
+                            {badge.secondaryTag && (
                               <span className="px-2 py-0.5 text-[11px] font-mono font-semibold preps-surface-subcard preps-text-secondary">
-                                {ch.classLabel}
+                                {badge.secondaryTag}
+                              </span>
+                            )}
+                            {ch.branch && (
+                              <span className="px-2 py-0.5 text-[11px] font-mono font-semibold preps-surface-subcard preps-text-secondary">
+                                {ch.branch}
                               </span>
                             )}
                             {ch.examScope === 'Adv Only' && (
@@ -1796,13 +2122,19 @@ export default function MaterialsPage() {
                         <div className="space-y-1.5 pt-1">
                           <div className="flex items-center justify-between text-[11px] font-mono preps-text-secondary tabular-nums">
                             <span>
-                              {formulaResourceCount > 0
-                                ? `${formulaResourceCount} Notes & Formulas`
-                                : totalCount > 0
-                                  ? `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`
+                              {isViewingJeeTrack
+                                ? totalCount > 0 || exactDpps.length > 0
+                                  ? summaryParts.join(' · ')
                                   : canInlineUploadPdf
-                                    ? '0 PDFs · Ready for Upload'
-                                    : 'Practice DPPs & PYQs Ready'}
+                                    ? 'Latest Notes, Mindmap & DPP Ready'
+                                    : 'Notes · Mindmap · DPPs'
+                                : formulaResourceCount > 0
+                                  ? `${formulaResourceCount} Notes & Formulas`
+                                  : totalCount > 0
+                                    ? `${totalCount} ${totalCount === 1 ? 'Resource' : 'Resources'}`
+                                    : canInlineUploadPdf
+                                      ? '0 PDFs · Ready for Upload'
+                                      : 'Practice DPPs & PYQs Ready'}
                             </span>
                             <span className="preps-text-accent font-bold">
                               {isDone ? '100%' : `${progressPct}%`}

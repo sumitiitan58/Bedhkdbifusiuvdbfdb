@@ -8,6 +8,7 @@ import type {
   TestQuestionRecord,
 } from '../types';
 import {
+  enforceLatestOnlyJeeMaterials,
   JEE_2027_PCM_CHAPTERS,
   JEE_COHORT_IDS,
 } from '../data/jee2027PcmSyllabus';
@@ -316,7 +317,7 @@ export function mergeOfficialJeeCatalog(params: {
       subjectId: subjectIdMap.get(fsMat.subjectId) ?? fsMat.subjectId,
     });
   }
-  const mergedMaterials = Array.from(matById.values());
+  const mergedMaterials = enforceLatestOnlyJeeMaterials(Array.from(matById.values()));
 
   // Merge chapters:
   // 1) Strip JEE cohorts from legacy chap-jee-* / chap-fs-* chapters so JEE tracks show ONLY

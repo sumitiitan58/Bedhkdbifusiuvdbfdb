@@ -16,23 +16,33 @@ import {
   uploadPdfMaterialReliably,
 } from '../../utils/serverPdfUpload';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../../utils/cohortSync';
+import { getChapterDisplayBadge, isJeeCohort } from '../../data/jee2027PcmSyllabus';
 import { generateCleanSlug, stripChapterNumberPrefix } from '../../utils/seoHelpers';
 import { playClick, playSuccess } from '../../utils/soundEffects';
 import type { ChapterRecord, StudentCohortId } from '../../types';
 
 export type InlinePdfCategory =
+  | 'Notes'
+  | 'Mindmaps'
+  | 'DPPs'
   | 'Short Notes'
   | 'Formula Sheets'
   | 'Mind Maps'
   | 'Chapter PYQs'
   | 'Chapter DPPs';
 
-const PDF_CATEGORIES: Array<{ value: InlinePdfCategory; label: string; hint: string }> = [
-  { value: 'Short Notes', label: 'Short Notes / Chapter Notes', hint: 'Concise revision notes PDF' },
-  { value: 'Formula Sheets', label: 'Formula Sheet', hint: 'Single-sheet / quick formulas PDF' },
-  { value: 'Mind Maps', label: 'Mind Map', hint: 'Visual chapter mind map PDF' },
+const JEE_POLICY_CATEGORIES: Array<{ value: InlinePdfCategory; label: string; hint: string }> = [
+  { value: 'Notes', label: 'Notes', hint: 'Latest chapter notes PDF (replaces outdated notes)' },
+  { value: 'Mindmaps', label: 'Mindmaps', hint: 'Latest visual chapter mindmap PDF' },
+  { value: 'DPPs', label: 'DPPs', hint: 'Latest chapter DPP sheet PDF' },
+];
+
+const ALL_PDF_CATEGORIES: Array<{ value: InlinePdfCategory; label: string; hint: string }> = [
+  { value: 'Notes', label: 'Notes', hint: 'Latest chapter notes PDF' },
+  { value: 'Mindmaps', label: 'Mindmaps', hint: 'Visual chapter mindmap PDF' },
+  { value: 'DPPs', label: 'DPPs', hint: 'Daily practice problem sheet PDF' },
+  { value: 'Formula Sheets', label: 'Formula Sheets', hint: 'Single-sheet / quick formulas PDF' },
   { value: 'Chapter PYQs', label: 'Chapter PYQs', hint: 'Previous years questions & solutions PDF' },
-  { value: 'Chapter DPPs', label: 'Chapter DPP PDF', hint: 'Daily practice problem sheet PDF' },
 ];
 
 const COHORT_LABELS: Record<string, string> = {
@@ -73,15 +83,33 @@ export function ChapterAddPdfModal({
   chapter,
   subjectName,
   activeCohort,
-  defaultCategory = 'Short Notes',
+  defaultCategory = 'Notes',
   onClose,
   onSuccess,
 }: ChapterAddPdfModalProps) {
   const { firebaseUser, isAdmin } = useAuth();
   const cleanChapterName = stripChapterNumberPrefix(chapter.name);
+  const isJeeTarget =
+    (activeCohort !== 'all' && isJeeCohort(activeCohort)) ||
+    (chapter.cohorts.length > 0 && chapter.cohorts.every((c) => isJeeCohort(c)));
+  const categoryOptions = isJeeTarget ? JEE_POLICY_CATEGORIES : ALL_PDF_CATEGORIES;
+  const normalizedDefaultCategory: InlinePdfCategory = isJeeTarget
+    ? defaultCategory === 'Mind Maps' || defaultCategory === 'Mindmaps'
+      ? 'Mindmaps'
+      : defaultCategory === 'Chapter DPPs' || defaultCategory === 'DPPs'
+        ? 'DPPs'
+        : 'Notes'
+    : defaultCategory === 'Short Notes'
+      ? 'Notes'
+      : defaultCategory === 'Mind Maps'
+        ? 'Mindmaps'
+        : defaultCategory === 'Chapter DPPs'
+          ? 'DPPs'
+          : defaultCategory;
+  const badge = getChapterDisplayBadge(chapter, activeCohort);
 
-  const [category, setCategory] = useState<InlinePdfCategory>(defaultCategory);
-  const [title, setTitle] = useState(`${cleanChapterName} — ${defaultCategory}`);
+  const [category, setCategory] = useState<InlinePdfCategory>(normalizedDefaultCategory);
+  const [title, setTitle] = useState(`${cleanChapterName} — ${normalizedDefaultCategory}`);
   const [description, setDescription] = useState('');
   const [sourceMode, setSourceMode] = useState<'file' | 'url'>('file');
   const [file, setFile] = useState<File | null>(null);
@@ -245,10 +273,10 @@ export function ChapterAddPdfModal({
               id="chapter-add-pdf-title"
               className="font-display text-lg font-bold text-white truncate"
             >
-              Add PDF to {cleanChapterName}
+              Add PDF to {badge.primaryBadge} · {cleanChapterName}
             </h2>
             <p className="text-xs text-slate-400">
-              {subjectName} · Instant chapter publish with automatic Dropper synchronization
+              {subjectName} · {isJeeTarget ? 'Latest-Only Policy: Notes, Mindmaps & DPPs' : 'Instant chapter publish with automatic Dropper synchronization'}
             </p>
           </div>
           <button
@@ -279,10 +307,10 @@ export function ChapterAddPdfModal({
           {/* Resource Category */}
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Resource Category
+              Resource Category {isJeeTarget ? '(Latest Only: Notes · Mindmaps · DPPs)' : ''}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {PDF_CATEGORIES.map((opt) => {
+              {categoryOptions.map((opt) => {
                 const selected = category === opt.value;
                 return (
                   <button
@@ -295,7 +323,7 @@ export function ChapterAddPdfModal({
                         : 'bg-[#111A2E] border-slate-700/80 text-slate-300 hover:border-sky-400/50'
                     }`}
                   >
-                    {opt.value}
+                    {opt.label}
                   </button>
                 );
               })}

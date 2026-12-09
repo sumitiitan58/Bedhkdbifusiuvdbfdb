@@ -37,6 +37,7 @@ import {
   uploadPdfMaterialReliably,
 } from '../../utils/serverPdfUpload';
 import { isAuthorizedAdminEmail } from '../../utils/cohortSync';
+import { formatAdminChapterOptionLabel } from '../../data/jee2027PcmSyllabus';
 import { generateCleanSlug, stripChapterNumberPrefix } from '../../utils/seoHelpers';
 import { playClick, playSuccess } from '../../utils/soundEffects';
 import type { ChapterRecord, SubjectRecord } from '../../types';
@@ -49,11 +50,11 @@ interface BulkAiPdfUploaderPanelProps {
 type QueueFilter = 'all' | 'jee' | 'neet' | 'review' | 'published' | 'error';
 
 const RESOURCE_CATEGORIES: BulkResourceCategory[] = [
+  'Notes',
+  'Mindmaps',
+  'DPPs',
   'Formula Sheets',
-  'Short Notes',
-  'Mind Maps',
   'Chapter PYQs',
-  'Chapter DPPs',
 ];
 
 const EXAM_TARGETS: BulkExamTarget[] = ['JEE', 'NEET', 'JEE+NEET', 'CBSE', 'BSEB', 'UNKNOWN'];
@@ -385,8 +386,8 @@ export function BulkAiPdfUploaderPanel({
             isPublished: true,
             subjectId: effectiveSubjectId,
             chapterId: effectiveChapterId,
-            sectionName: plan.resourceType || 'Short Notes',
-            resourceType: plan.resourceType || 'Short Notes',
+            sectionName: plan.resourceType || 'Notes',
+            resourceType: plan.resourceType || 'Notes',
             mediaType: 'pdf' as const,
             cohorts:
               plan.cohorts.length > 0
@@ -1309,7 +1310,7 @@ export function BulkAiPdfUploaderPanel({
                           {!plan.chapterId && <option value="">Select Chapter...</option>}
                           {availableChapters.map((ch) => (
                             <option key={ch.id} value={ch.id}>
-                              {stripChapterNumberPrefix(ch.name)}
+                              {formatAdminChapterOptionLabel(ch, stripChapterNumberPrefix(ch.name))}
                             </option>
                           ))}
                         </select>

@@ -3,6 +3,9 @@ import { stripChapterNumberPrefix } from './seoHelpers';
 import type { ChapterRecord, StudentCohortId, SubjectRecord } from '../types';
 
 export type BulkResourceCategory =
+  | 'Notes'
+  | 'Mindmaps'
+  | 'DPPs'
   | 'Formula Sheets'
   | 'Short Notes'
   | 'Mind Maps'
@@ -196,22 +199,22 @@ export function detectResourceCategory(fileName: string): {
   explicit: boolean;
 } {
   const lower = fileName.toLowerCase();
+  if (/(mind[\s_-]?map|mindmaps?|concept[\s_-]?map|flowchart)/i.test(lower)) {
+    return { category: 'Mindmaps', explicit: true };
+  }
+  if (/(dpp|dpps|daily[\s_-]?practice|worksheet|assignment|problem[\s_-]?sheet)/i.test(lower)) {
+    return { category: 'DPPs', explicit: true };
+  }
   if (/(formula|formulas|cheat[\s_-]?sheet|\bfs\b|equation[\s_-]?sheet)/i.test(lower)) {
     return { category: 'Formula Sheets', explicit: true };
-  }
-  if (/(mind[\s_-]?map|concept[\s_-]?map|flowchart)/i.test(lower)) {
-    return { category: 'Mind Maps', explicit: true };
   }
   if (/(pyq|previous[\s_-]?year|past[\s_-]?year)/i.test(lower)) {
     return { category: 'Chapter PYQs', explicit: true };
   }
-  if (/(dpp|daily[\s_-]?practice|worksheet|assignment|problem[\s_-]?sheet)/i.test(lower)) {
-    return { category: 'Chapter DPPs', explicit: true };
-  }
   if (/(note|notes|concise|short[\s_-]?note|revision|summary|handbook|ncert)/i.test(lower)) {
-    return { category: 'Short Notes', explicit: true };
+    return { category: 'Notes', explicit: true };
   }
-  return { category: 'Short Notes', explicit: false };
+  return { category: 'Notes', explicit: false };
 }
 
 export function detectExamTargetFromName(fileName: string): BulkExamTarget {
@@ -454,7 +457,7 @@ export function classifyPdfLocally(params: {
     reasonParts.push('Chapter name unclear — please select chapter');
   }
   if (!hasExplicitCategory) {
-    reasonParts.push('Defaulted to Short Notes');
+    reasonParts.push('Defaulted to Notes');
   }
 
   return {
