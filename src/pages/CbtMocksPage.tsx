@@ -21,6 +21,11 @@ import { ReusableButton } from '../components/ReusableButton';
 import { SeoHead } from '../components/SeoHead';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
+import {
+  QuestionStorageBuilderPanel,
+  type QuestionStorageSessionPayload,
+} from '../components/questionBank/QuestionStorageBuilderPanel';
+import { QuestionBankTestPlayer } from '../components/questionBank/QuestionBankTestPlayer';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import {
@@ -40,6 +45,7 @@ export default function CbtMocksPage() {
   const [patternFilter, setPatternFilter] = useState<'all' | 'full' | 'mini'>('all');
   const [activeTest, setActiveTest] = useState<MockTestRecord | null>(null);
   const [customQuestions, setCustomQuestions] = useState<TestQuestionRecord[] | null>(null);
+  const [activeBankSession, setActiveBankSession] = useState<QuestionStorageSessionPayload | null>(null);
   const [syllabusTest, setSyllabusTest] = useState<MockTestRecord | null>(null);
   const [reviewAttempt, setReviewAttempt] = useState<TestAttemptRecord | null>(null);
 
@@ -80,6 +86,27 @@ export default function CbtMocksPage() {
       linkedCount: linked.length || syllabusTest.totalQuestions,
     };
   }, [questions, syllabusTest]);
+
+  if (activeBankSession) {
+    return (
+      <PageLayout hideFooter hideSidebar hideMobileNav>
+        <SeoHead
+          title={`${activeBankSession.title} — CBT Mock Exam | PREPSKM.IN`}
+          description={`Custom Question Storage CBT Mock session for ${activeBankSession.title}.`}
+          canonicalPath="/cbt-mocks"
+        />
+        <ResponsiveContainer size="wide" className="py-6">
+          <QuestionBankTestPlayer
+            title={activeBankSession.title}
+            mode="MOCK"
+            questions={activeBankSession.questions}
+            durationMinutes={activeBankSession.durationMinutes}
+            onExit={() => setActiveBankSession(null)}
+          />
+        </ResponsiveContainer>
+      </PageLayout>
+    );
+  }
 
   if (activeTest) {
     return (
@@ -215,6 +242,12 @@ export default function CbtMocksPage() {
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
+
+        {/* Build from Question Storage (Universal Bundle v2.0) */}
+        <QuestionStorageBuilderPanel
+          mode="MOCK"
+          onLaunchSession={(session) => setActiveBankSession(session)}
+        />
 
         {/* Published CBT Mocks Grid */}
         {publishedCbts.length === 0 ? (

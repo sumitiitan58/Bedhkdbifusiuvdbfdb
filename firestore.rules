@@ -972,5 +972,28 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list, write: if isAdmin();
     }
+
+    // 22. Universal Question Bank Bundles v1.0 / v2.0 (Public read for DPP/Mock players; Admin-only write)
+    match /question_banks/{bankId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(bankId) &&
+        incoming().bankId == bankId &&
+        incoming().subject is string && incoming().subject.size() >= 1 && incoming().subject.size() <= 120 &&
+        incoming().chapter is string && incoming().chapter.size() >= 1 && incoming().chapter.size() <= 160 &&
+        incoming().totalQuestions is number && incoming().totalQuestions >= 1 && incoming().totalQuestions <= 10000;
+      allow delete: if isAdmin() && isValidId(bankId);
+
+      match /questions/{questionId} {
+        allow get, list: if true;
+        allow create, update: if isAdmin() && isValidId(bankId) && isValidId(questionId) &&
+          incoming().bankId == bankId &&
+          incoming().id == questionId &&
+          incoming().type in ['SCQ', 'MCQ', 'NUMERICAL', 'AR'] &&
+          incoming().difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+          incoming().questionUrl is string && incoming().questionUrl.size() <= 4096 &&
+          incoming().solutionUrl is string && incoming().solutionUrl.size() <= 4096;
+        allow delete: if isAdmin() && isValidId(bankId) && isValidId(questionId);
+      }
+    }
   }
 }

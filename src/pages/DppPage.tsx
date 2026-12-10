@@ -15,6 +15,11 @@ import { SeoHead } from '../components/SeoHead';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
+import {
+  QuestionStorageBuilderPanel,
+  type QuestionStorageSessionPayload,
+} from '../components/questionBank/QuestionStorageBuilderPanel';
+import { QuestionBankTestPlayer } from '../components/questionBank/QuestionBankTestPlayer';
 import { NativeBannerAd } from '../components/ads/NativeBannerAd';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
@@ -37,6 +42,7 @@ export default function DppPage() {
   const [selectedChapterId, setSelectedChapterId] = useState<string>('all');
   const [activeDpp, setActiveDpp] = useState<MockTestRecord | null>(null);
   const [customDppQuestions, setCustomDppQuestions] = useState<TestQuestionRecord[] | null>(null);
+  const [activeBankSession, setActiveBankSession] = useState<QuestionStorageSessionPayload | null>(null);
   const [reviewAttempt, setReviewAttempt] = useState<TestAttemptRecord | null>(null);
 
   useEffect(() => {
@@ -89,6 +95,27 @@ export default function DppPage() {
     if (customDppQuestions && customDppQuestions.length > 0) return customDppQuestions;
     return questions.filter((q) => q.testId === activeDpp.id);
   }, [activeDpp, customDppQuestions, questions]);
+
+  if (activeBankSession) {
+    return (
+      <PageLayout hideFooter>
+        <SeoHead
+          title={`${activeBankSession.title} — Question Storage DPP | PREPSKM.IN`}
+          description={`Custom Question Storage DPP session for ${activeBankSession.title}.`}
+          canonicalPath="/dpp"
+        />
+        <ResponsiveContainer size="wide" className="py-6">
+          <QuestionBankTestPlayer
+            title={activeBankSession.title}
+            mode="DPP"
+            questions={activeBankSession.questions}
+            durationMinutes={activeBankSession.durationMinutes}
+            onExit={() => setActiveBankSession(null)}
+          />
+        </ResponsiveContainer>
+      </PageLayout>
+    );
+  }
 
   if (activeDpp) {
     return (
@@ -158,6 +185,12 @@ export default function DppPage() {
             ))}
           </div>
         </div>
+
+        {/* Build from Question Storage (Universal Bundle v2.0) */}
+        <QuestionStorageBuilderPanel
+          mode="DPP"
+          onLaunchSession={(session) => setActiveBankSession(session)}
+        />
 
         {/* Instant Generate DPP Builder for Any Chapter */}
         <DppGeneratorPanel

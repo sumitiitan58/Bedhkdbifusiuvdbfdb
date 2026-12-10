@@ -36,6 +36,15 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Universal Question Bank Bundle v2.0 crops (banks/{subjectSlug}/{chapterSlug}/{id}_q.webp & _sol.webp)
+    match /banks/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() &&
+        request.resource.size < 15 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

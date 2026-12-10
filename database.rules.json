@@ -21,6 +21,18 @@
         ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
       }
     },
+    "question_banks_v2": {
+      ".read": true,
+      "$bankId": {
+        ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
+      }
+    },
+    "question_banks_v2_questions": {
+      ".read": true,
+      "$bankId": {
+        ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
+      }
+    },
     "dm": {
       ".read": false,
       ".write": false

@@ -30,6 +30,7 @@ import { SupportInboxPanel } from '../components/admin/SupportInboxPanel';
 import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
 import { BulkAiPdfUploaderPanel } from '../components/admin/BulkAiPdfUploaderPanel';
 import { StorageRootZipProcessorPanel } from '../components/admin/StorageRootZipProcessorPanel';
+import { QuestionBankZipImporterPanel } from '../components/admin/QuestionBankZipImporterPanel';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../utils/cohortSync';
@@ -79,6 +80,7 @@ import type {
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
   { id: 'storage-root-zips', label: 'Storage Root ZIPs', description: 'Unpack root .zip files → Master Blueprint' },
+  { id: 'question-bank-zip', label: 'Question Bank ZIP Importer', description: 'Import v1/v2 Q-Bank .zip → Storage, DPP & Mock' },
   { id: 'my-pdfs', label: 'My PDFs (Edit / Category)', description: 'View, categorize, edit & delete all PDFs' },
   { id: 'bulk-ai-upload', label: 'Bulk AI PDF Uploader', description: 'Upload 100+ PDFs with AI auto-sorting' },
   { id: 'analytics', label: 'Rank & Weightage Analytics', description: 'Percentile, colleges & high-yield map' },
@@ -2288,6 +2290,8 @@ export default function AdminPage() {
             {activeTab === 'storage-root-zips' && (
               <StorageRootZipProcessorPanel subjects={subjects} chapters={chapters} />
             )}
+
+            {activeTab === 'question-bank-zip' && <QuestionBankZipImporterPanel />}
 
             {activeTab === 'bulk-ai-upload' && (
               <BulkAiPdfUploaderPanel subjects={subjects} chapters={chapters} />
