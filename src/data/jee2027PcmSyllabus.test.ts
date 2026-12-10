@@ -263,7 +263,7 @@ test('Batch Organization Guidelines: Class 11th starts from Ch. 1, Class 12th re
   assert.equal(JEE_2027_BATCH_GUIDELINES['jee-dropper'].totalChapters, 96);
 });
 
-test('Study Material Policy (Latest Only): removes old/outdated notes and non-policy JEE items, keeping only latest Notes, Mindmaps, and DPPs per chapter while keeping NEET untouched', () => {
+test('Study Material Policy (2026–27 5-Section Blueprint): removes outdated duplicates and non-PDF videos, keeping latest Notes, Formula Sheets, Mindmaps, PYQs, and DPPs per chapter', () => {
   assert.equal(
     classifyJeeMaterialPolicyCategory({
       title: 'Electrostatics Notes 2027',
@@ -290,9 +290,26 @@ test('Study Material Policy (Latest Only): removes old/outdated notes and non-po
   );
   assert.equal(
     classifyJeeMaterialPolicyCategory({
-      title: 'Old Electrostatics Formula Sheet',
+      title: 'Electrostatics Formula Sheet',
       sectionName: 'Formula Sheets',
       resourceType: 'Formula Sheets',
+    }),
+    'Formula Sheets'
+  );
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Electrostatics PYQs Archive',
+      sectionName: 'Previous Year Questions (PYQs)',
+      resourceType: 'Previous Year Questions (PYQs)',
+    }),
+    'PYQs'
+  );
+  assert.equal(
+    classifyJeeMaterialPolicyCategory({
+      title: 'Electrostatics Video Lecture',
+      sectionName: 'Video Lectures',
+      resourceType: 'Video Lectures',
+      mediaType: 'video',
     }),
     null
   );
@@ -386,21 +403,35 @@ test('Study Material Policy (Latest Only): removes old/outdated notes and non-po
       fileUrl: 'https://example.com/fs.pdf',
       createdAtIso: '2026-10-01T00:00:00.000Z',
     },
+    {
+      id: 'shared-video-lecture',
+      title: 'Electrostatics Video Lecture',
+      subjectId: 'subj-physics',
+      chapterId: 'chap-jee27-phy-19',
+      sectionName: 'Video Lectures',
+      resourceType: 'Video Lectures',
+      mediaType: 'video',
+      cohorts: ['class-12-jee', 'class-12-neet'],
+      fileUrl: 'https://example.com/video.mp4',
+      createdAtIso: '2026-10-02T00:00:00.000Z',
+    },
   ];
 
   const enforced = enforceLatestOnlyJeeMaterials(sampleMaterials);
 
-  // JEE cohorts keep ONLY latest Notes, latest Mindmap, latest DPP 1, and latest DPP 2
+  // JEE cohorts keep latest Notes, latest Mindmap, latest DPP 1, latest DPP 2, and Formula Sheet (not video)
   const jee12 = filterMaterialsByCohort(enforced, 'class-12-jee').map((m) => m.id);
   assert.deepEqual(jee12, [
     'latest-notes-2027',
     'latest-mindmap',
     'latest-dpp-1',
     'latest-dpp-2',
+    'shared-formula-sheet',
   ]);
 
-  // NEET cohort keeps its shared Formula Sheet intact
+  // NEET cohort keeps its shared Formula Sheet and Video intact
   const neet12 = filterMaterialsByCohort(enforced, 'class-12-neet').map((m) => m.id);
-  assert.deepEqual(neet12, ['shared-formula-sheet']);
+  assert.deepEqual(neet12, ['shared-formula-sheet', 'shared-video-lecture']);
 });
+
 

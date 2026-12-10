@@ -160,6 +160,7 @@ export interface MaterialAttachment {
 
 export interface StudyMaterialRecord {
   id: string;
+  serialCode?: string;
   title: string;
   subjectId: string;
   chapterId: string;
@@ -232,6 +233,8 @@ export interface MockTestRecord {
   destination: TestDestination;
   cohortId: StudentCohortId;
   cohortIds?: StudentCohortId[];
+  sourceMaterialId?: string;
+  sourceSerialCode?: string;
   examCategory: string;
   examType?: ExamType;
   syllabus?: TestSyllabusItem[];

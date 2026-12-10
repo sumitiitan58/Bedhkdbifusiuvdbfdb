@@ -13,11 +13,12 @@ export type BulkResourceCategory =
   | 'Chapter DPPs';
 
 export type BulkExamTarget = 'JEE' | 'NEET' | 'JEE+NEET' | 'CBSE' | 'BSEB' | 'UNKNOWN';
-export type BulkClassLevel = '11' | '12' | 'Dropper' | 'Auto';
+export type BulkClassLevel = '9' | '10' | '11' | '12' | 'Dropper' | 'Auto';
 export type ClassificationConfidence = 'high' | 'medium' | 'review';
 
 export interface ClassifiedPdfPlan {
   id: string;
+  serialCode?: string;
   file: File;
   fileName: string;
   cleanTitle: string;
@@ -240,6 +241,8 @@ export function detectExamTargetFromName(fileName: string): BulkExamTarget {
 export function detectClassLevelFromName(fileName: string): BulkClassLevel {
   const lower = fileName.toLowerCase();
   if (/(dropper|repeater|13th)/i.test(lower)) return 'Dropper';
+  if (/(class[\s_-]?9\b|9th|ix\b)/i.test(lower)) return '9';
+  if (/(class[\s_-]?10\b|10th|\bx\b)/i.test(lower)) return '10';
   if (/(class[\s_-]?11|11th|[^0-9]11[^0-9]|^11[\s_-])/i.test(lower)) return '11';
   if (/(class[\s_-]?12|12th|[^0-9]12[^0-9]|^12[\s_-])/i.test(lower)) return '12';
   return 'Auto';
@@ -252,6 +255,23 @@ export function resolveCohortsForBulkTarget(params: {
 }): { cohorts: StudentCohortId[]; mirroredLabels: string[] } {
   const { examTarget, classLevel, chapter } = params;
   const chCohorts = chapter?.cohorts ?? [];
+
+  if (classLevel === '9') {
+    return { cohorts: ['class-9'], mirroredLabels: [] };
+  }
+  if (classLevel === '10') {
+    return { cohorts: ['class-10'], mirroredLabels: [] };
+  }
+
+  const isCh9 = chCohorts.includes('class-9') && !chCohorts.some((c) => c.includes('11') || c.includes('12'));
+  const isCh10 = chCohorts.includes('class-10') && !chCohorts.some((c) => c.includes('11') || c.includes('12'));
+  if (classLevel === 'Auto' && isCh9) {
+    return { cohorts: ['class-9'], mirroredLabels: [] };
+  }
+  if (classLevel === 'Auto' && isCh10) {
+    return { cohorts: ['class-10'], mirroredLabels: [] };
+  }
+
   const isCh11 = chCohorts.some((c) => c.includes('11'));
   const isCh12 = chCohorts.some((c) => c.includes('12'));
 
@@ -274,7 +294,7 @@ export function resolveCohortsForBulkTarget(params: {
 
   const base: StudentCohortId[] = [];
 
-  const addExamCohorts = (prefix: 'jee' | 'neet' | 'cbse' | 'bseb') => {
+  const addExamCohorts = (prefix: 'jee' | 'neet' | 'board' | 'bseb') => {
     if (prefix === 'jee' || prefix === 'neet') {
       if (classLevel === 'Dropper') {
         base.push(`${prefix}-dropper`);
@@ -302,7 +322,7 @@ export function resolveCohortsForBulkTarget(params: {
     addExamCohorts('jee');
     addExamCohorts('neet');
   } else if (examTarget === 'CBSE') {
-    addExamCohorts('cbse');
+    addExamCohorts('board');
   } else if (examTarget === 'BSEB') {
     addExamCohorts('bseb');
   } else if (chCohorts.length > 0) {

@@ -1,16 +1,26 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
+  Copy,
   ExternalLink,
   FileText,
+  Hash,
+  Loader2,
   Pencil,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { ReusableCard } from '../ReusableCard';
-import { deleteMaterialDoc } from '../../services/firestoreService';
+import {
+  deleteMaterialDoc,
+  purgeAllMaterialsFromFirebase,
+} from '../../services/firestoreService';
 import { saveUrlMaterialReliably } from '../../utils/serverPdfUpload';
+import { matchesAdminSerialQuery } from '../../utils/pdfSerialNumber';
+import { convertPdfMaterialToCbt, isConvertibleDppPdf } from '../../utils/pdfDppToCbt';
 import type {
   ChapterRecord,
   MaterialResourceType,
@@ -22,13 +32,11 @@ const PDF_CATEGORIES: Array<{
   sectionName: string;
   resourceType: MaterialResourceType;
 }> = [
-  { sectionName: 'Short Notes', resourceType: 'Short Notes' },
+  { sectionName: 'Notes', resourceType: 'Notes' },
   { sectionName: 'Formula Sheets', resourceType: 'Formula Sheets' },
+  { sectionName: 'Mind Maps', resourceType: 'Mindmaps' },
+  { sectionName: 'PYQs / DPP', resourceType: 'Previous Year Questions (PYQs)' },
   { sectionName: 'DPPs', resourceType: 'DPPs' },
-  { sectionName: 'Previous Year Questions (PYQs)', resourceType: 'Previous Year Questions (PYQs)' },
-  { sectionName: 'Important Questions', resourceType: 'Important Questions' },
-  { sectionName: 'Mind Maps', resourceType: 'Custom Resources' },
-  { sectionName: 'NCERT Notes', resourceType: 'Custom Resources' },
 ];
 
 interface MyPdfsManagerPanelProps {
@@ -50,11 +58,17 @@ export function MyPdfsManagerPanel({
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [convertStatus, setConvertStatus] = useState<string>('');
+  const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
+  const [confirmPurgeAll, setConfirmPurgeAll] = useState(false);
+  const [purgingAll, setPurgingAll] = useState(false);
+
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editSubjectId, setEditSubjectId] = useState('');
   const [editChapterId, setEditChapterId] = useState('');
-  const [editSectionName, setEditSectionName] = useState('Short Notes');
+  const [editSectionName, setEditSectionName] = useState('Notes');
 
   const subjectMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -81,6 +95,7 @@ export function MyPdfsManagerPanel({
       const cat = (m.sectionName || m.resourceType || '').toLowerCase();
       if (categoryFilter !== 'all' && !cat.includes(categoryFilter.toLowerCase())) return false;
       if (!q) return true;
+      if (matchesAdminSerialQuery(m, q)) return true;
       const subName = (subjectMap.get(m.subjectId) || '').toLowerCase();
       const chName = (chapterMap.get(m.chapterId) || '').toLowerCase();
       return (
@@ -92,6 +107,58 @@ export function MyPdfsManagerPanel({
       );
     });
   }, [pdfMaterials, query, subjectFilter, categoryFilter, subjectMap, chapterMap]);
+
+  const handleCopySerial = (serialCode: string) => {
+    navigator.clipboard?.writeText(serialCode).catch(() => {});
+    setCopiedSerial(serialCode);
+    window.setTimeout(() => setCopiedSerial((prev) => (prev === serialCode ? null : prev)), 2000);
+  };
+
+  const handlePurgeAllPdfs = async () => {
+    setPurgingAll(true);
+    try {
+      const res = await purgeAllMaterialsFromFirebase(materials);
+      setConfirmPurgeAll(false);
+      onFeedback?.({
+        type: 'ok',
+        text: `Cleared all previous PDF data (${res.deletedCount} record(s) removed across Server, RTDB & Firestore). Clean slate ready!`,
+      });
+    } catch (err) {
+      onFeedback?.({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Failed to clear previous PDFs.',
+      });
+    } finally {
+      setPurgingAll(false);
+    }
+  };
+
+  const handleConvertDppToCbt = async (material: StudyMaterialRecord) => {
+    setConvertingId(material.id);
+    setConvertStatus('Preparing PDF...');
+    try {
+      const subName = subjectMap.get(material.subjectId) || 'Physics';
+      const chName = chapterMap.get(material.chapterId) || material.title;
+      const result = await convertPdfMaterialToCbt({
+        material,
+        subjectName: subName,
+        chapterName: chName,
+        onProgress: setConvertStatus,
+      });
+      onFeedback?.({
+        type: 'ok',
+        text: `Converted "${result.testRecord.title}" into live CBT (${result.questionCount} Qs) with the exact same classes & chapter!`,
+      });
+    } catch (err) {
+      onFeedback?.({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Could not convert DPP PDF into CBT.',
+      });
+    } finally {
+      setConvertingId(null);
+      setConvertStatus('');
+    }
+  };
 
   const handleQuickCategoryChange = async (
     material: StudyMaterialRecord,
@@ -129,7 +196,7 @@ export function MyPdfsManagerPanel({
     setEditTitle(m.title);
     setEditSubjectId(m.subjectId);
     setEditChapterId(m.chapterId);
-    setEditSectionName(m.sectionName || 'Short Notes');
+    setEditSectionName(m.sectionName || 'Notes');
   };
 
   const saveInlineEdit = async (material: StudyMaterialRecord) => {
@@ -197,21 +264,58 @@ export function MyPdfsManagerPanel({
             My PDFs Library ({pdfMaterials.length})
           </h2>
           <p className="text-xs preps-text-secondary">
-            Every PDF uploaded from Single Upload, Bulk Upload, Chapter Modal, or PDF Cropper appears here — change category, edit chapter, or delete live across all mobiles.
+            Admin-only PDF index with unique Serial Numbers (PSKM-...). Search by serial number, edit category/chapter, convert DPP PDFs to CBT in 1 click, or wipe old PDFs.
           </p>
+        </div>
+
+        {/* Admin-Only Clear All Previous PDFs Control (Inline Confirmation) */}
+        <div className="shrink-0">
+          {!confirmPurgeAll ? (
+            <button
+              type="button"
+              data-testid="admin-clear-all-pdfs-btn"
+              onClick={() => setConfirmPurgeAll(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-rose-500/40 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Clear All Previous PDFs
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl border border-rose-500/50 bg-rose-950/50 text-xs">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span className="font-semibold text-rose-200">Delete ALL PDFs from Firebase?</span>
+              <button
+                type="button"
+                disabled={purgingAll}
+                onClick={() => void handlePurgeAllPdfs()}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {purgingAll ? 'Clearing...' : 'Yes, Wipe All'}
+              </button>
+              <button
+                type="button"
+                disabled={purgingAll}
+                onClick={() => setConfirmPurgeAll(false)}
+                className="px-2.5 py-1 rounded-lg border border-slate-600 text-slate-300 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar (Supports Admin Serial Number Search) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 preps-text-secondary pointer-events-none" />
           <input
             type="text"
+            data-testid="my-pdfs-serial-search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search PDF title, chapter..."
-            aria-label="Search My PDFs"
+            placeholder="Search Serial No. (PSKM-...), title, chapter..."
+            aria-label="Search My PDFs by Serial Number or Title"
             className="w-full pl-9 pr-3 py-2 rounded-xl border text-xs bg-transparent preps-text-primary"
             style={{ borderColor: 'var(--border-strong)' }}
           />
@@ -252,9 +356,13 @@ export function MyPdfsManagerPanel({
           className="p-8 rounded-2xl border border-dashed text-center space-y-1"
           style={{ borderColor: 'var(--border-strong)' }}
         >
-          <p className="text-sm font-semibold preps-text-primary">No PDFs match your filter yet.</p>
+          <p className="text-sm font-semibold preps-text-primary">
+            {pdfMaterials.length === 0
+              ? 'Clean Slate — 0 PDFs Currently Published'
+              : 'No PDFs match your serial number or filter.'}
+          </p>
           <p className="text-xs preps-text-secondary">
-            Upload any single PDF, bulk bundle, or cropped PDF and it will appear right here immediately.
+            Upload fresh PDFs via Bulk AI Uploader, Single Upload, or directly inside any chapter in Study Materials.
           </p>
         </div>
       ) : (
@@ -262,8 +370,10 @@ export function MyPdfsManagerPanel({
           {filtered.map((m) => {
             const isEditing = inlineEditId === m.id;
             const isBusy = busyId === m.id;
+            const isConverting = convertingId === m.id;
             const subName = subjectMap.get(m.subjectId) || m.subjectId;
             const chName = chapterMap.get(m.chapterId) || m.chapterId;
+            const canConvert = isConvertibleDppPdf(m);
 
             if (isEditing) {
               return (
@@ -357,8 +467,26 @@ export function MyPdfsManagerPanel({
                 key={m.id}
                 className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
               >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="text-sm font-bold preps-text-primary truncate">{m.title}</p>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {m.serialCode && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopySerial(m.serialCode!)}
+                        title="Click to copy Admin Serial Number"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-violet-300 font-mono text-[11px] font-bold hover:bg-violet-500/25 cursor-pointer"
+                      >
+                        <Hash className="w-3 h-3" />
+                        {m.serialCode}
+                        {copiedSerial === m.serialCode ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3 opacity-70" />
+                        )}
+                      </button>
+                    )}
+                    <p className="text-sm font-bold preps-text-primary truncate">{m.title}</p>
+                  </div>
                   <p className="text-xs preps-text-secondary truncate">
                     {subName} · {chName}
                     {m.fileSizeBytes
@@ -368,6 +496,22 @@ export function MyPdfsManagerPanel({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {canConvert && (
+                    <button
+                      type="button"
+                      disabled={Boolean(convertingId)}
+                      onClick={() => void handleConvertDppToCbt(m)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {isConverting ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      {isConverting ? convertStatus || 'Converting...' : 'Convert to CBT'}
+                    </button>
+                  )}
+
                   {/* 1-Click Instant Category Switcher */}
                   <select
                     aria-label={`Change category for ${m.title}`}
@@ -377,7 +521,7 @@ export function MyPdfsManagerPanel({
                         (c) =>
                           c.sectionName.toLowerCase() === (m.sectionName || '').toLowerCase() ||
                           c.resourceType === m.resourceType
-                      )?.sectionName ?? 'Short Notes'
+                      )?.sectionName ?? 'Notes'
                     }
                     onChange={(e) => void handleQuickCategoryChange(m, e.target.value)}
                     className="px-2 py-1 rounded-lg border text-[11px] font-semibold bg-slate-900 text-sky-300 border-slate-700 cursor-pointer disabled:opacity-50"

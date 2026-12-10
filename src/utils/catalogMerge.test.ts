@@ -133,9 +133,9 @@ test('mergeOfficialJeeCatalog preserves custom Firestore classes/subjects and re
   assert.ok(physicsSubjects[0].cohorts.includes('class-11-jee'));
   assert.ok(physicsSubjects[0].cohorts.includes('olympiad-senior'));
 
-  // Physics chapters (both JEE 2027 PCM & NEET) point to custom-phy-id
+  // Physics chapters (both JEE 2027 PCM & NEET 2026-27) point to custom-phy-id
   const jeePhyChapter = merged.chapters.find((c) => c.id === 'chap-jee27-phy-01');
-  const neetPhyChapter = merged.chapters.find((c) => c.id === 'chap-jee-phy-01');
+  const neetPhyChapter = merged.chapters.find((c) => c.id === 'chap-neet27-p01');
   assert.equal(jeePhyChapter?.subjectId, 'custom-phy-id');
   assert.equal(neetPhyChapter?.subjectId, 'custom-phy-id');
   assert.ok(merged.sections.some((s) => s.name === 'Chapter Notes'));
@@ -487,13 +487,8 @@ test('Full Mock Tests 2–5 have 240 verified questions, 480 real PDF-cropped PN
     });
   }
 
-  // Verify Class 12 Board Section B Descriptive Solutions PDF exists on disk
-  const boardMat = STARTER_MATERIALS.find((m) => m.id === 'mat-eng-board-section-b-solutions');
-  assert.ok(boardMat, 'Missing Class 12 Board English Section B Descriptive Solutions material');
-  assert.deepEqual(boardMat!.cohorts, ['class-12-board']);
-  const boardPdfPath = path.join(process.cwd(), 'public', boardMat!.fileUrl);
-  assert.equal(fs.existsSync(boardPdfPath), true, `Missing Board PDF: ${boardPdfPath}`);
-  assert.equal(fs.readFileSync(boardPdfPath).subarray(0, 5).toString('utf8'), '%PDF-');
+  // Clean-Slate PDF Policy: STARTER_MATERIALS is intentionally empty so no legacy PDFs are bundled
+  assert.equal(STARTER_MATERIALS.length, 0);
 });
 
 test('mergeOfficialMockTests prepends official JEE/NEET mocks and 75Q DPP alongside Firestore tests without duplication', () => {
@@ -685,7 +680,20 @@ test('NEET Formula Sheets catalog contains all 76 verified PDFs on disk with zer
   assert.equal(neetDrop.length, 76);
   assert.equal(neetDrop.filter((m) => m.subjectId === 'subj-mathematics').length, 0);
 
-  // Verify mergeOfficialJeeCatalog auto-merges NEET Formula Sheets & Chapter Notes, remaps custom subject IDs, and keeps JEE PCM at 0 seeded materials
+  // Verify Clean-Slate PDF Policy in mergeOfficialJeeCatalog:
+  // Legacy/pre-seeded PDFs are purged across ALL tracks while freshly uploaded custom Admin PDFs are preserved with unique serial codes
+  const customAdminPdf: StudyMaterialRecord = {
+    id: 'mat-admin-fresh-1',
+    title: 'Electrostatics Fresh Formula Sheet',
+    subjectId: 'custom-phy',
+    chapterId: 'chap-neet27-p14',
+    sectionName: 'Formula Sheets',
+    resourceType: 'Formula Sheets',
+    cohorts: ['class-12-neet', 'neet-dropper'],
+    fileUrl: 'https://firebasestorage.googleapis.com/v0/b/demo/o/fresh.pdf',
+    isPublished: true,
+  };
+
   const merged = mergeOfficialJeeCatalog({
     subjects: [
       { id: 'custom-phy', name: 'Physics', code: 'PHY', order: 1, cohorts: ['class-11-jee'] },
@@ -702,7 +710,7 @@ test('NEET Formula Sheets catalog contains all 76 verified PDFs on disk with zer
       },
     ],
     chapters: [],
-    materials: [],
+    materials: [...PCMB_FORMULA_MATERIALS.slice(0, 3), customAdminPdf],
   });
 
   const formulaSec = merged.sections.find((s) => s.slug === 'formula-sheets');
@@ -712,21 +720,18 @@ test('NEET Formula Sheets catalog contains all 76 verified PDFs on disk with zer
   assert.ok(formulaSec!.subjectIds?.includes('subj-chemistry'));
   assert.ok(formulaSec!.subjectIds?.includes('subj-mathematics'));
 
-  const mergedNeet11Mats = filterMaterialsByCohort(merged.materials, 'class-11-neet');
-  assert.equal(mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets').length, 39);
-  assert.equal(mergedNeet11Mats.filter((m) => m.sectionName === 'Chapter Notes').length, 39);
-  assert.equal(
-    mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets' && m.subjectId === 'custom-bio').length,
-    15
+  // Only the fresh Admin PDF survives (legacy seeded mat-fs-* PDFs purged) and gets a unique serialCode
+  assert.deepEqual(
+    merged.materials.map((m) => m.id),
+    ['mat-admin-fresh-1']
   );
-  assert.equal(
-    mergedNeet11Mats.filter((m) => m.sectionName === 'Formula Sheets' && m.subjectId === 'custom-phy').length,
-    14
-  );
+  assert.ok(merged.materials[0].serialCode?.startsWith('PSKM-'));
 
   assert.equal(filterMaterialsByCohort(merged.materials, 'class-11-jee').length, 0);
   assert.equal(filterMaterialsByCohort(merged.materials, 'class-12-jee').length, 0);
   assert.equal(filterMaterialsByCohort(merged.materials, 'jee-dropper').length, 0);
+  assert.equal(filterMaterialsByCohort(merged.materials, 'class-11-neet').length, 0);
+  assert.equal(filterMaterialsByCohort(merged.materials, 'class-12-neet').length, 1);
 });
 
 test('NEET (UG) Full Mock Tests 01–08 have 1,440 verified questions, 2,880 cropped PNGs on disk, and strictly target 12th NEET & Dropper NEET', () => {

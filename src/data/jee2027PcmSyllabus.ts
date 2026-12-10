@@ -3,7 +3,12 @@ import type { ChapterDifficulty, ChapterRecord, StudyMaterialRecord } from '../t
 export type Jee2027SubjectId = 'subj-physics' | 'subj-chemistry' | 'subj-mathematics';
 export type Jee2027ClassLabel = '11th' | '12th' | '11th & 12th';
 export type Jee2027ExamScope = 'Main + Adv' | 'Adv Only' | 'Foundation + Adv';
-export type JeeMaterialPolicyCategory = 'Notes' | 'Mindmaps' | 'DPPs';
+export type JeeMaterialPolicyCategory =
+  | 'Notes'
+  | 'Formula Sheets'
+  | 'Mindmaps'
+  | 'PYQs'
+  | 'DPPs';
 
 export const JEE_2027_SYLLABUS_PDF_URL =
   '/assets/aistudio/JEE_2027_Complete_PCM_Master_Syllabus_2_d2074a0e.pdf';
@@ -44,7 +49,7 @@ export const JEE_2027_BATCH_GUIDELINES: Record<
     title: 'Class 11th Batch',
     numberingRule: 'Starts from Ch. 1 for each subject',
     breakdownSummary: 'Physics: Ch. 1–18 + Common · Chemistry: Ch. 1–16 · Maths: Ch. 1–15',
-    policyNote: 'Latest Notes, Mindmaps & DPPs only',
+    policyNote: 'Notes, Formula Sheets, Mind Maps, PYQs & DPPs',
     totalChapters: 50,
     physicsCount: 19,
     chemistryCount: 16,
@@ -55,7 +60,7 @@ export const JEE_2027_BATCH_GUIDELINES: Record<
     title: 'Class 12th Batch',
     numberingRule: 'Restarts from Ch. 1 for each subject',
     breakdownSummary: 'Physics: Ch. 1–14 + Common · Chemistry: Ch. 1–17 · Maths: Ch. 1–15',
-    policyNote: 'Latest Notes, Mindmaps & DPPs only',
+    policyNote: 'Notes, Formula Sheets, Mind Maps, PYQs & DPPs',
     totalChapters: 47,
     physicsCount: 15,
     chemistryCount: 17,
@@ -66,7 +71,7 @@ export const JEE_2027_BATCH_GUIDELINES: Record<
     title: 'Dropper Batch (11th + 12th Combined)',
     numberingRule: 'Complete 96-chapter continuous sequence (#1–#96)',
     breakdownSummary: 'Physics: 33 · Chemistry: 33 · Mathematics: 30',
-    policyNote: 'Latest Notes, Mindmaps & DPPs only',
+    policyNote: 'Notes, Formula Sheets, Mind Maps, PYQs & DPPs',
     totalChapters: 96,
     physicsCount: 33,
     chemistryCount: 33,
@@ -1595,9 +1600,7 @@ export function classifyJeeMaterialPolicyCategory(
   const titleLower = (material.title ?? '').toLowerCase();
   const combined = `${resourceAndSection} ${titleLower}`;
 
-  if (
-    /(mind[\s_-]?map|mindmaps?|concept[\s_-]?map|flowchart)/i.test(combined)
-  ) {
+  if (/(mind[\s_-]?map|mindmaps?|concept[\s_-]?map|flowchart)/i.test(combined)) {
     return 'Mindmaps';
   }
 
@@ -1609,6 +1612,14 @@ export function classifyJeeMaterialPolicyCategory(
     return 'DPPs';
   }
 
+  if (/(^|[^a-z])(pyqs?|previous[\s_-]?year|past[\s_-]?year|archive)([^a-z]|$)/i.test(combined)) {
+    return 'PYQs';
+  }
+
+  if (/(formula|formulas|cheat[\s_-]?sheet|\bfs\b|equation[\s_-]?sheet)/i.test(combined)) {
+    return 'Formula Sheets';
+  }
+
   if (
     /(^|[^a-z])(notes?|short[\s_-]?notes?|concise[\s_-]?notes?|chapter[\s_-]?notes?|lecture[\s_-]?notes?|revision[\s_-]?notes?|handwritten[\s_-]?notes?)([^a-z]|$)/i.test(
       combined
@@ -1617,7 +1628,7 @@ export function classifyJeeMaterialPolicyCategory(
     return 'Notes';
   }
 
-  return null;
+  return 'Notes';
 }
 
 function extractTimestampMs(val: unknown): number {

@@ -289,11 +289,14 @@ function sanitizeRtdbKey(id: string): string {
   return id.replace(/[.#$/\[\]]/g, '_').slice(0, 128);
 }
 
+const RTDB_MATERIALS_PATH = 'materials_v2';
+
 async function saveMaterialMetadataToRtdb(material: StudyMaterialRecord): Promise<boolean> {
   if (!rtdb || !material.id) return false;
   try {
     const cleanPayload: Record<string, unknown> = {
       id: material.id,
+      ...(material.serialCode ? { serialCode: material.serialCode } : {}),
       title: material.title,
       subjectId: material.subjectId,
       chapterId: material.chapterId,
@@ -311,7 +314,10 @@ async function saveMaterialMetadataToRtdb(material: StudyMaterialRecord): Promis
       createdAtIso: material.createdAtIso || new Date().toISOString(),
       updatedAtIso: new Date().toISOString(),
     };
-    await rtdbSet(rtdbRef(rtdb, `materials/${sanitizeRtdbKey(material.id)}`), cleanPayload);
+    await rtdbSet(
+      rtdbRef(rtdb, `${RTDB_MATERIALS_PATH}/${sanitizeRtdbKey(material.id)}`),
+      cleanPayload
+    );
     return true;
   } catch (err) {
     console.warn('[Prepskm] RTDB material metadata sync skipped:', err);
@@ -321,8 +327,24 @@ async function saveMaterialMetadataToRtdb(material: StudyMaterialRecord): Promis
 
 async function deleteMaterialMetadataFromRtdb(materialId: string): Promise<void> {
   if (!rtdb || !materialId) return;
+  const key = sanitizeRtdbKey(materialId);
   try {
-    await rtdbRemove(rtdbRef(rtdb, `materials/${sanitizeRtdbKey(materialId)}`));
+    await Promise.allSettled([
+      rtdbRemove(rtdbRef(rtdb, `${RTDB_MATERIALS_PATH}/${key}`)),
+      rtdbRemove(rtdbRef(rtdb, `materials/${key}`)),
+    ]);
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+export async function purgeAllRtdbMaterials(): Promise<void> {
+  if (!rtdb) return;
+  try {
+    await Promise.allSettled([
+      rtdbRemove(rtdbRef(rtdb, RTDB_MATERIALS_PATH)),
+      rtdbRemove(rtdbRef(rtdb, 'materials')),
+    ]);
   } catch {
     // ignore cleanup errors
   }
@@ -334,7 +356,7 @@ export function subscribeRtdbMaterials(
   if (!rtdb) {
     return () => {};
   }
-  const materialsNode = rtdbRef(rtdb, 'materials');
+  const materialsNode = rtdbRef(rtdb, RTDB_MATERIALS_PATH);
   return onValue(
     materialsNode,
     (snapshot) => {

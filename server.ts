@@ -42,15 +42,10 @@ import {
   sanitizeErrorMessage,
 } from './api/_lib/aiGateway';
 import {
-  JEE_CONCISE_CHAPTERS,
-  JEE_CONCISE_MATERIALS,
-} from './src/data/jeeConciseNotesCatalog';
+  ALL_MASTER_2026_27_NON_JEE_CHAPTERS,
+} from './src/data/masterCurriculum2026_27';
+import { JEE_2027_PCM_CHAPTERS } from './src/data/jee2027PcmSyllabus';
 import {
-  PCMB_FORMULA_CHAPTERS,
-  PCMB_FORMULA_MATERIALS,
-} from './src/data/pcmbFormulaSheetsCatalog';
-import {
-  STARTER_CHAPTERS,
   STARTER_MATERIALS,
   STARTER_SUBJECTS,
   STARTER_TESTS,
@@ -110,15 +105,10 @@ function setSemanticCache(key: string, payload: Record<string, unknown>): void {
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 
 const ALL_STATIC_COHORTS = flattenClassGroupsToCohorts(STARTER_CLASS_GROUPS);
-const ALL_STATIC_MATERIALS = [
-  ...PCMB_FORMULA_MATERIALS,
-  ...JEE_CONCISE_MATERIALS,
-  ...STARTER_MATERIALS,
-];
+const ALL_STATIC_MATERIALS = [...STARTER_MATERIALS];
 const ALL_STATIC_CHAPTERS = [
-  ...PCMB_FORMULA_CHAPTERS,
-  ...JEE_CONCISE_CHAPTERS,
-  ...STARTER_CHAPTERS,
+  ...JEE_2027_PCM_CHAPTERS,
+  ...ALL_MASTER_2026_27_NON_JEE_CHAPTERS,
 ];
 
 function escapeHtml(str: string): string {

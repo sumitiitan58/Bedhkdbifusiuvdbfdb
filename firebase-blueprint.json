@@ -89,6 +89,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "serialCode": { "type": "string", "maxLength": 40 },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "subjectId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "chapterId": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -168,6 +169,9 @@
         "isPublished": { "type": "boolean" },
         "destination": { "type": "string", "enum": ["cbt-mock", "dpp"] },
         "cohortId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cohortIds": { "type": "array" },
+        "sourceMaterialId": { "type": "string", "maxLength": 128 },
+        "sourceSerialCode": { "type": "string", "maxLength": 40 },
         "examCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
         "examType": { "type": "string", "enum": ["JEE Main", "JEE Advanced", "NEET UG", "Board Exam", "Custom"] },
         "syllabus": { "type": "array" },

@@ -14,16 +14,18 @@ import {
 } from '../data/jee2027PcmSyllabus';
 import {
   CONCISE_NOTES_SECTION,
-  JEE_CONCISE_CHAPTERS,
-  JEE_CONCISE_MATERIALS,
   RETIRED_CONCISE_CHAPTER_IDS,
 } from '../data/jeeConciseNotesCatalog';
 import {
   FORMULA_SHEETS_SECTION,
-  PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS,
-  PCMB_FORMULA_CHAPTERS,
-  PCMB_FORMULA_MATERIALS,
 } from '../data/pcmbFormulaSheetsCatalog';
+import {
+  ALL_MASTER_2026_27_NON_JEE_CHAPTERS,
+  CBSE_BOARD_COHORT_IDS,
+  MASTER_2026_27_SUBJECTS,
+  NEET_COHORT_IDS,
+} from '../data/masterCurriculum2026_27';
+import { ensureUniqueSerialCodes } from './pdfSerialNumber';
 import {
   FULL_MOCK_TEST_1_QUESTIONS,
   FULL_MOCK_TEST_1_RECORD,
@@ -105,21 +107,71 @@ export function mergeClassGroups(
   return Array.from(byId.values()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
-const OFFICIAL_CONCISE_MATERIAL_IDS = new Set(JEE_CONCISE_MATERIALS.map((m) => m.id));
-const OFFICIAL_FORMULA_MATERIAL_IDS = new Set(PCMB_FORMULA_MATERIALS.map((m) => m.id));
+const LEGACY_SEEDED_MATERIAL_IDS = new Set([
+  'mat-phy-electro-notes',
+  'mat-phy-electro-video',
+  'mat-phy-kinematics-formula',
+  'mat-chem-bonding-video',
+  'mat-bio-genetics-ncert',
+  'mat-eng-board-section-b-solutions',
+]);
+
+const LEGACY_STARTER_CHAPTER_IDS = new Set([
+  'chap-phy-electrostatics',
+  'chap-phy-rotational',
+  'chap-phy-motion',
+  'chap-chem-bonding',
+  'chap-chem-kinetics',
+  'chap-math-calculus',
+  'chap-math-quadratic',
+  'chap-bio-genetics',
+  'chap-eng-board-section-b',
+]);
+
 const RETIRED_FORMULA_CHAPTER_IDS = new Set([
   'chap-fs-math-11-master',
   'chap-fs-math-12-master',
 ]);
 
+const CLEAN_SLATE_PDF_CUTOFF_ISO = '2026-12-10T05:30:00.000Z';
+
+function isLegacySeededPdf(m: StudyMaterialRecord): boolean {
+  if (LEGACY_SEEDED_MATERIAL_IDS.has(m.id)) return true;
+  if (
+    m.id.startsWith('mat-concise-') ||
+    m.id.startsWith('mat-fs-') ||
+    m.id.startsWith('mat-jee-fs-')
+  ) {
+    return true;
+  }
+  if (
+    typeof m.fileUrl === 'string' &&
+    /\/assets\/aistudio\/(?:PREPSKM_|0[1-9]_|1[0-9]_|2[0-9]_|Section_B_-_Descriptive)/i.test(
+      m.fileUrl
+    )
+  ) {
+    return true;
+  }
+  // Purge legacy pre-clean-slate Firebase uploads that predated the 2026-27 Blueprint & serialCode rollout
+  if (
+    !m.serialCode &&
+    typeof m.fileUrl === 'string' &&
+    m.fileUrl.includes('gen-lang-client-0125433687') &&
+    typeof m.createdAtIso === 'string' &&
+    m.createdAtIso < CLEAN_SLATE_PDF_CUTOFF_ISO
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * Non-destructively merges Firestore subjects, sections, chapters, and materials
- * with the official 99-PDF 5-page PCMB Chapter Notes catalog AND the 99-PDF PCMB Formula Sheets catalog.
- * - Physics & Chemistry: shared across JEE & NEET (11th, 12th, Dropper)
- * - Mathematics: strictly JEE only (11th JEE, 12th JEE, JEE Dropper)
- * - Biology: strictly NEET only (11th NEET, 12th NEET, NEET Dropper)
- * Official chapter notes automatically upgrade any stale seeded `mat-concise-*` / `PREPSKM_*`
- * records from Firestore while preserving all custom admin uploads untouched.
+ * Merges Firestore subjects, sections, chapters, and materials with the authoritative
+ * 2026–27 Prepskm Master Curriculum Blueprint (CBSE 9–12, JEE 96-Chapter PCM, NEET 80-Chapter NMC/NTA).
+ *
+ * Clean-Slate PDF Policy:
+ * - Removes all previously seeded/bundled legacy PDFs so only fresh Admin-uploaded PDFs remain.
+ * - Guarantees every surviving PDF has a collision-free unique Admin `serialCode`.
  */
 export function mergeOfficialJeeCatalog(params: {
   subjects: SubjectRecord[];
@@ -127,66 +179,10 @@ export function mergeOfficialJeeCatalog(params: {
   chapters: ChapterRecord[];
   materials: StudyMaterialRecord[];
 }) {
-  const officialSubjectDefs: Array<{
-    id: 'subj-physics' | 'subj-chemistry' | 'subj-mathematics' | 'subj-biology';
-    name: string;
-    code: string;
-    order: number;
-    aliases: string[];
-    requiredCohorts: string[];
-  }> = [
-    {
-      id: 'subj-physics',
-      name: 'Physics',
-      code: 'PHY',
-      order: 1,
-      aliases: ['physics', 'phy'],
-      requiredCohorts: [
-        'class-11-jee',
-        'class-12-jee',
-        'jee-dropper',
-        'class-11-neet',
-        'class-12-neet',
-        'neet-dropper',
-      ],
-    },
-    {
-      id: 'subj-chemistry',
-      name: 'Chemistry',
-      code: 'CHEM',
-      order: 2,
-      aliases: ['chemistry', 'chem'],
-      requiredCohorts: [
-        'class-11-jee',
-        'class-12-jee',
-        'jee-dropper',
-        'class-11-neet',
-        'class-12-neet',
-        'neet-dropper',
-      ],
-    },
-    {
-      id: 'subj-mathematics',
-      name: 'Mathematics',
-      code: 'MATH',
-      order: 3,
-      aliases: ['mathematics', 'maths', 'math'],
-      requiredCohorts: ['class-11-jee', 'class-12-jee', 'jee-dropper'],
-    },
-    {
-      id: 'subj-biology',
-      name: 'Biology',
-      code: 'BIO',
-      order: 4,
-      aliases: ['biology', 'bio'],
-      requiredCohorts: ['class-11-neet', 'class-12-neet', 'neet-dropper'],
-    },
-  ];
-
   const mergedSubjects = params.subjects.map((s) => ({ ...s, cohorts: [...s.cohorts] }));
   const subjectIdMap = new Map<string, string>();
 
-  for (const def of officialSubjectDefs) {
+  for (const def of MASTER_2026_27_SUBJECTS) {
     const matched =
       mergedSubjects.find((s) => s.id === def.id) ??
       mergedSubjects.find((s) => {
@@ -195,7 +191,22 @@ export function mergeOfficialJeeCatalog(params: {
       });
 
     if (matched) {
-      matched.cohorts = ensureCohorts(matched.cohorts, def.requiredCohorts);
+      // Strictly synchronize blueprint cohorts while preserving any custom non-blueprint cohorts (e.g. Global/BSEB)
+      const blueprintTrackedCohorts = new Set([
+        'class-9',
+        'class-10',
+        'class-11-board',
+        'class-12-board',
+        'class-11-jee',
+        'class-12-jee',
+        'jee-dropper',
+        'class-11-neet',
+        'class-12-neet',
+        'neet-dropper',
+      ]);
+      const customExtraCohorts = matched.cohorts.filter((c) => !blueprintTrackedCohorts.has(c));
+      matched.cohorts = ensureCohorts(customExtraCohorts, def.cohorts);
+      matched.order = def.order;
       subjectIdMap.set(def.id, matched.id);
     } else {
       const created: SubjectRecord = {
@@ -203,7 +214,7 @@ export function mergeOfficialJeeCatalog(params: {
         name: def.name,
         code: def.code,
         order: def.order,
-        cohorts: [...def.requiredCohorts],
+        cohorts: [...def.cohorts],
       };
       mergedSubjects.push(created);
       subjectIdMap.set(def.id, def.id);
@@ -212,8 +223,8 @@ export function mergeOfficialJeeCatalog(params: {
 
   mergedSubjects.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  // Merge Chapter Notes & Formula Sheets internal section records (PCMB)
-  const resolvedPcmbSubjectIds = officialSubjectDefs.map((d) => subjectIdMap.get(d.id) ?? d.id);
+  // Merge core 5-section Blueprint section records
+  const resolvedAllSubjectIds = MASTER_2026_27_SUBJECTS.map((d) => subjectIdMap.get(d.id) ?? d.id);
   const mergedSections: SectionRecord[] = params.sections.map((s) => ({
     ...s,
     subjectIds: s.subjectIds ? [...s.subjectIds] : undefined,
@@ -232,13 +243,13 @@ export function mergeOfficialJeeCatalog(params: {
     if (existingNotesSection.scope === 'subjects') {
       existingNotesSection.subjectIds = ensureCohorts(
         existingNotesSection.subjectIds ?? [],
-        resolvedPcmbSubjectIds
+        resolvedAllSubjectIds
       );
     }
   } else {
     mergedSections.unshift({
       ...CONCISE_NOTES_SECTION,
-      subjectIds: resolvedPcmbSubjectIds,
+      subjectIds: resolvedAllSubjectIds,
     });
   }
 
@@ -252,77 +263,33 @@ export function mergeOfficialJeeCatalog(params: {
     if (existingFormulaSection.scope === 'subjects') {
       existingFormulaSection.subjectIds = ensureCohorts(
         existingFormulaSection.subjectIds ?? [],
-        resolvedPcmbSubjectIds
+        resolvedAllSubjectIds
       );
     }
   } else {
     mergedSections.push({
       ...FORMULA_SHEETS_SECTION,
-      subjectIds: resolvedPcmbSubjectIds,
+      subjectIds: resolvedAllSubjectIds,
     });
   }
   mergedSections.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  // Merge materials first so we know whether any legacy chapter ID still holds custom admin uploads.
-  // Legacy seeded JEE PCM notes, formula sheets, and starter videos are purged cleanly while
-  // preserving all custom admin-uploaded PDFs and all NEET/Board resources.
-  const LEGACY_STARTER_PCM_MATERIAL_IDS = new Set([
-    'mat-phy-electro-video',
-    'mat-chem-bonding-video',
-  ]);
+  // Clean-Slate PDF Policy: strip ALL legacy/pre-seeded PDFs while preserving freshly uploaded custom Admin PDFs
   const matById = new Map<string, StudyMaterialRecord>();
   const customChapterIdsWithMaterials = new Set<string>();
   for (const m of params.materials) {
-    const isLegacyReplacedNote =
-      (m.id.startsWith('mat-concise-') && !OFFICIAL_CONCISE_MATERIAL_IDS.has(m.id)) ||
-      (typeof m.fileUrl === 'string' &&
-        /\/assets\/aistudio\/PREPSKM_(?:Phy_|Chem_|\d{2}_)/i.test(m.fileUrl));
-    const isLegacyReplacedFormula =
-      (m.id.startsWith('mat-fs-') || m.id.startsWith('mat-jee-fs-')) &&
-      !OFFICIAL_FORMULA_MATERIAL_IDS.has(m.id);
-    if (isLegacyReplacedNote || isLegacyReplacedFormula) continue;
-
-    // Strip JEE cohorts from legacy starter PCM videos if cached in Firestore
-    if (LEGACY_STARTER_PCM_MATERIAL_IDS.has(m.id)) {
-      const nonJeeCohorts = m.cohorts.filter((c) => !JEE_COHORT_IDS.has(c));
-      if (nonJeeCohorts.length === 0) continue;
-      matById.set(m.id, { ...m, cohorts: nonJeeCohorts });
-      continue;
-    }
-
+    if (isLegacySeededPdf(m)) continue;
     matById.set(m.id, m);
-    if (
-      !m.id.startsWith('mat-concise-') &&
-      !m.id.startsWith('mat-fs-') &&
-      !m.id.startsWith('mat-jee-fs-')
-    ) {
-      customChapterIdsWithMaterials.add(m.chapterId);
-    }
+    customChapterIdsWithMaterials.add(m.chapterId);
   }
 
-  // Always upsert official NEET Chapter Notes PDFs so stale Firestore copies upgrade cleanly
-  for (const offMat of JEE_CONCISE_MATERIALS) {
-    matById.set(offMat.id, {
-      ...offMat,
-      subjectId: subjectIdMap.get(offMat.subjectId) ?? offMat.subjectId,
-    });
-  }
-
-  // Always upsert official NEET Formula Sheet PDFs so cached Firestore copies upgrade cleanly
-  const formulaSectionName = existingFormulaSection?.name ?? FORMULA_SHEETS_SECTION.name;
-  for (const fsMat of PCMB_FORMULA_MATERIALS) {
-    matById.set(fsMat.id, {
-      ...fsMat,
-      sectionName: formulaSectionName,
-      subjectId: subjectIdMap.get(fsMat.subjectId) ?? fsMat.subjectId,
-    });
-  }
-  const mergedMaterials = enforceLatestOnlyJeeMaterials(Array.from(matById.values()));
+  const enforcedMaterials = enforceLatestOnlyJeeMaterials(Array.from(matById.values()));
+  const mergedMaterials = ensureUniqueSerialCodes(enforcedMaterials);
 
   // Merge chapters:
-  // 1) Strip JEE cohorts from legacy chap-jee-* / chap-fs-* chapters so JEE tracks show ONLY
-  //    the authoritative 96-chapter JEE 2027 Complete PCM Master Syllabus (unless a custom admin
-  //    upload is still attached to a legacy chapter ID).
+  // Strip legacy seeded chapter cohorts from JEE, NEET, and CBSE 9-12 tracks so the authoritative
+  // 2026-27 Master Curriculum Blueprint is the single source of truth (preserving any legacy chapter
+  // ONLY if a custom admin PDF is still attached to it).
   const chapterById = new Map<string, ChapterRecord>();
   for (const ch of params.chapters) {
     const hasCustomMat = customChapterIdsWithMaterials.has(ch.id);
@@ -332,62 +299,40 @@ export function mergeOfficialJeeCatalog(params: {
     ) {
       continue;
     }
-    const isLegacyJeeId =
+
+    const isLegacySeededChapter =
       ch.id.startsWith('chap-jee-phy-') ||
       ch.id.startsWith('chap-jee-chem-') ||
       ch.id.startsWith('chap-jee-math-') ||
-      ch.id.startsWith('chap-fs-');
-    if (isLegacyJeeId && !hasCustomMat) {
-      const nonJeeCohorts = ch.cohorts.filter((c) => !JEE_COHORT_IDS.has(c));
-      if (nonJeeCohorts.length === 0) continue;
-      chapterById.set(ch.id, { ...ch, cohorts: nonJeeCohorts });
+      ch.id.startsWith('chap-jee-bio-') ||
+      ch.id.startsWith('chap-fs-') ||
+      LEGACY_STARTER_CHAPTER_IDS.has(ch.id);
+
+    if (isLegacySeededChapter && !hasCustomMat) {
+      const remainingCohorts = ch.cohorts.filter(
+        (c) => !JEE_COHORT_IDS.has(c) && !NEET_COHORT_IDS.has(c) && !CBSE_BOARD_COHORT_IDS.has(c)
+      );
+      if (remainingCohorts.length === 0) continue;
+      chapterById.set(ch.id, { ...ch, cohorts: remainingCohorts });
       continue;
     }
     chapterById.set(ch.id, { ...ch, cohorts: [...ch.cohorts] });
   }
 
-  // 2) Upsert NEET Formula Sheet dedicated chapters (Master sheets, Experimental Physics, Biology)
-  for (const fsCh of PCMB_FORMULA_CHAPTERS) {
-    chapterById.set(fsCh.id, {
-      ...fsCh,
-      cohorts: [...fsCh.cohorts],
-      subjectId: subjectIdMap.get(fsCh.subjectId) ?? fsCh.subjectId,
+  // Upsert 2026-27 CBSE Classes 9, 10, 11 Board, 12 Board & NEET 80-Chapter Unified Master Sequence
+  for (const bpCh of ALL_MASTER_2026_27_NON_JEE_CHAPTERS) {
+    const existing = chapterById.get(bpCh.id);
+    const resolvedSubjectId = subjectIdMap.get(bpCh.subjectId) ?? bpCh.subjectId;
+    chapterById.set(bpCh.id, {
+      ...(existing ?? {}),
+      ...bpCh,
+      cohorts: existing ? ensureCohorts(existing.cohorts, bpCh.cohorts) : [...bpCh.cohorts],
+      subjectId: resolvedSubjectId,
     });
   }
 
-  // 3) Upsert NEET Chapter Notes chapters (Physics, Chemistry, Biology for NEET tracks only)
-  for (const offCh of JEE_CONCISE_CHAPTERS) {
-    const existing = chapterById.get(offCh.id);
-    const resolvedSubjectId = subjectIdMap.get(offCh.subjectId) ?? offCh.subjectId;
-    if (existing) {
-      chapterById.set(offCh.id, {
-        ...existing,
-        subjectId: resolvedSubjectId,
-        name: offCh.name,
-        order: offCh.order,
-        cohorts: ensureCohorts(existing.cohorts, offCh.cohorts),
-        weightageMarks: offCh.weightageMarks,
-        difficulty: offCh.difficulty,
-      });
-    } else {
-      chapterById.set(offCh.id, {
-        ...offCh,
-        cohorts: [...offCh.cohorts],
-        subjectId: resolvedSubjectId,
-      });
-    }
-  }
-
-  // 4) Expand NEET Physics & Chemistry chapters with any additional NEET Formula Sheet cohorts
-  for (const [chapId, requiredCohorts] of Object.entries(PCMB_FORMULA_CHAPTER_COHORT_EXPANSIONS)) {
-    const existingCh = chapterById.get(chapId);
-    if (existingCh) {
-      existingCh.cohorts = ensureCohorts(existingCh.cohorts, requiredCohorts);
-    }
-  }
-
-  // 5) Upsert the authoritative 96-chapter JEE 2027 Complete PCM Master Syllabus
-  //    (Physics: 33 | Chemistry: 33 | Mathematics: 30)
+  // Upsert the authoritative 96-chapter JEE 2027 Complete PCM Master Syllabus
+  // (Physics: 33 | Chemistry: 33 | Mathematics: 30)
   for (const jeeCh of JEE_2027_PCM_CHAPTERS) {
     const existing = chapterById.get(jeeCh.id);
     const resolvedSubjectId = subjectIdMap.get(jeeCh.subjectId) ?? jeeCh.subjectId;

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
+  Copy,
   Download,
   Eye,
   FileSpreadsheet,
@@ -16,14 +17,17 @@ import {
   FileUp,
   Film,
   FolderOpen,
+  Hash,
   Image as ImageIcon,
   Layers,
+  Loader2,
   Maximize2,
   Paperclip,
   Play,
   RotateCcw,
   Search,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { PageLayout } from '../layouts/PageLayout';
 import { ResponsiveContainer } from '../components/ResponsiveContainer';
@@ -36,13 +40,14 @@ import {
   type InlinePdfCategory,
 } from '../components/materials/ChapterAddPdfModal';
 import {
-  classifyJeeMaterialPolicyCategory,
   getChapterDisplayBadge,
   isJeeCohort,
   JEE_2027_BATCH_GUIDELINES,
   JEE_2027_SYLLABUS_PDF_URL,
-  type JeeMaterialPolicyCategory,
 } from '../data/jee2027PcmSyllabus';
+import { MASTER_CURRICULUM_BLUEPRINT_PDF_URL } from '../data/masterCurriculum2026_27';
+import { matchesAdminSerialQuery } from '../utils/pdfSerialNumber';
+import { convertPdfMaterialToCbt, isConvertibleDppPdf } from '../utils/pdfDppToCbt';
 import { CbtExamRunner } from '../components/exam/CbtExamRunner';
 import { DppGeneratorPanel } from '../components/dpp/DppGeneratorPanel';
 import { AttemptReviewModal } from '../components/analytics/AttemptReviewModal';
@@ -196,17 +201,61 @@ export default function MaterialsPage() {
   } | null>(null);
   const [uploadToast, setUploadToast] = useState<string | null>(null);
 
+  // Admin-only PDF Serial Number Search & 1-Click PDF DPP → CBT Conversion states
+  const [adminSerialQuery, setAdminSerialQuery] = useState('');
+  const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
+  const [convertingPdfId, setConvertingPdfId] = useState<string | null>(null);
+  const [convertPdfProgress, setConvertPdfProgress] = useState<string>('');
+  const [convertedCbtBanner, setConvertedCbtBanner] = useState<{
+    test: MockTestRecord;
+    questionCount: number;
+  } | null>(null);
+  const [convertError, setConvertError] = useState<string | null>(null);
+
+  const handleCopySerialCode = (serialCode: string) => {
+    navigator.clipboard?.writeText(serialCode).catch(() => {});
+    setCopiedSerial(serialCode);
+    window.setTimeout(() => setCopiedSerial((prev) => (prev === serialCode ? null : prev)), 2000);
+  };
+
+  const handleConvertPdfToCbt = async (mat: StudyMaterialRecord) => {
+    if (!canInlineUploadPdf || convertingPdfId) return;
+    playClick();
+    setConvertingPdfId(mat.id);
+    setConvertError(null);
+    setConvertedCbtBanner(null);
+    setConvertPdfProgress('Preparing PDF...');
+    try {
+      const subName = subjectMap.get(mat.subjectId)?.name ?? 'Physics';
+      const chName = chapterMap.get(mat.chapterId) ?? mat.title;
+      const result = await convertPdfMaterialToCbt({
+        material: mat,
+        subjectName: subName,
+        chapterName: chName,
+        onProgress: setConvertPdfProgress,
+      });
+      setConvertedCbtBanner({
+        test: result.testRecord,
+        questionCount: result.questionCount,
+      });
+      setUploadToast(
+        `Converted "${result.testRecord.title}" into live CBT (${result.questionCount} Qs) with the exact same classes & chapter!`
+      );
+    } catch (err) {
+      setConvertError(
+        err instanceof Error ? err.message : 'Failed to convert DPP PDF into CBT. Please retry.'
+      );
+    } finally {
+      setConvertingPdfId(null);
+      setConvertPdfProgress('');
+    }
+  };
+
   const openInlineAddPdf = (chapter: ChapterRecord, tab?: ChapterWorkspaceTabId) => {
     if (!canInlineUploadPdf) return;
     playClick();
-    const isJeeContext = selectedCohort !== 'all' && isJeeCohort(selectedCohort);
-    const mappedCategory: InlinePdfCategory = isJeeContext
-      ? tab === 'mind-maps'
-        ? 'Mindmaps'
-        : tab === 'chapter-dpps'
-          ? 'DPPs'
-          : 'Notes'
-      : tab === 'formula-sheets'
+    const mappedCategory: InlinePdfCategory =
+      tab === 'formula-sheets'
         ? 'Formula Sheets'
         : tab === 'mind-maps'
           ? 'Mindmaps'
@@ -429,17 +478,14 @@ export default function MaterialsPage() {
     visibleSubjects,
   ]);
 
-  const jeePolicyCountsMap = useMemo(() => {
-    const map = new Map<string, Record<JeeMaterialPolicyCategory, number>>();
-    for (const mat of cohortMaterials) {
-      const cat = classifyJeeMaterialPolicyCategory(mat);
-      if (!cat) continue;
-      const entry = map.get(mat.chapterId) ?? { Notes: 0, Mindmaps: 0, DPPs: 0 };
-      entry[cat] += 1;
-      map.set(mat.chapterId, entry);
-    }
-    return map;
-  }, [cohortMaterials]);
+  const adminSerialMatches = useMemo(() => {
+    if (!canInlineUploadPdf) return [];
+    const q = adminSerialQuery.trim();
+    if (!q) return [];
+    return materials
+      .filter((m) => matchesAdminSerialQuery(m, q))
+      .slice(0, 12);
+  }, [adminSerialQuery, canInlineUploadPdf, materials]);
 
   const activeChapter = useMemo(
     () => (activeChapterId ? chapters.find((c) => c.id === activeChapterId) ?? null : null),
@@ -463,23 +509,13 @@ export default function MaterialsPage() {
     return groupChapterMaterialsByTab(scoped);
   }, [activeChapter, bookmarkSet, cohortMaterials, onlyBookmarked]);
 
-  const groupedJeeChapterMaterials = useMemo(() => {
-    const empty: Record<JeeMaterialPolicyCategory, StudyMaterialRecord[]> = {
-      Notes: [],
-      Mindmaps: [],
-      DPPs: [],
-    };
-    if (!activeChapter) return empty;
-    const scoped = cohortMaterials.filter((m) => {
+  const activeChapterDppPdfs = useMemo(() => {
+    if (!activeChapter) return [];
+    return cohortMaterials.filter((m) => {
       if (m.chapterId !== activeChapter.id) return false;
       if (onlyBookmarked && !bookmarkSet.has(m.id)) return false;
-      return true;
+      return isConvertibleDppPdf(m);
     });
-    for (const mat of scoped) {
-      const cat = classifyJeeMaterialPolicyCategory(mat);
-      if (cat) empty[cat].push(mat);
-    }
-    return empty;
   }, [activeChapter, bookmarkSet, cohortMaterials, onlyBookmarked]);
 
   const cohortLabelMap = useMemo(
@@ -564,21 +600,19 @@ export default function MaterialsPage() {
   const handleSelectChapter = (chapterId: string) => {
     playClick();
     setActiveChapterId(chapterId);
-    if (isViewingJeeTrack) {
-      const jeeCounts = jeePolicyCountsMap.get(chapterId);
-      const exactDpps = chapterDppsMap.get(chapterId) ?? [];
-      if (jeeCounts?.Notes) setActiveSubTab('short-notes');
-      else if (jeeCounts?.Mindmaps) setActiveSubTab('mind-maps');
-      else if (jeeCounts?.DPPs || exactDpps.length > 0) setActiveSubTab('chapter-dpps');
-      else setActiveSubTab('short-notes');
-    } else {
-      const counts = chapterCountsMap.get(chapterId);
-      if (counts) {
-        const firstPopulated = CHAPTER_RESOURCE_TABS.find((t) => counts.byTab[t.id] > 0);
-        setActiveSubTab(firstPopulated?.id ?? 'short-notes');
+    const counts = chapterCountsMap.get(chapterId);
+    const exactDpps = chapterDppsMap.get(chapterId) ?? [];
+    if (counts) {
+      const firstPopulated = CHAPTER_RESOURCE_TABS.find((t) => counts.byTab[t.id] > 0);
+      if (firstPopulated) {
+        setActiveSubTab(firstPopulated.id);
+      } else if (exactDpps.length > 0) {
+        setActiveSubTab('chapter-dpps');
       } else {
         setActiveSubTab('short-notes');
       }
+    } else {
+      setActiveSubTab('short-notes');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -682,13 +716,8 @@ export default function MaterialsPage() {
       ? extractYouTubeId(previewMaterial.fileUrl)
       : null;
 
-  const currentTabItems = isViewingJeeTrack
-    ? activeSubTab === 'mind-maps'
-      ? groupedJeeChapterMaterials.Mindmaps
-      : activeSubTab === 'chapter-dpps'
-        ? groupedJeeChapterMaterials.DPPs
-        : groupedJeeChapterMaterials.Notes
-    : activeSubTab === 'chapter-dpps'
+  const currentTabItems =
+    activeSubTab === 'chapter-dpps'
       ? []
       : (groupedChapterMaterials[activeSubTab] ?? []);
 
@@ -847,6 +876,52 @@ export default function MaterialsPage() {
           </div>
         )}
 
+        {canInlineUploadPdf && convertedCbtBanner && (
+          <div
+            data-testid="converted-cbt-success-banner"
+            className="rounded-xl border border-orange-500/50 bg-orange-950/60 px-4 py-3 text-xs sm:text-sm text-orange-100 flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <Zap className="w-4 h-4 text-orange-400 shrink-0" />
+              CBT Ready: &ldquo;{convertedCbtBanner.test.title}&rdquo; ({convertedCbtBanner.questionCount} Qs ·{' '}
+              {(convertedCbtBanner.test.cohortIds ?? [convertedCbtBanner.test.cohortId]).join(', ')})
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setActiveDpp(convertedCbtBanner.test);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-white text-xs font-bold cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                Launch CBT Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setConvertedCbtBanner(null)}
+                className="text-orange-300 hover:text-white text-xs font-semibold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
+        {canInlineUploadPdf && convertError && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-xs sm:text-sm font-medium text-rose-200 flex items-center justify-between gap-3">
+            <span>{convertError}</span>
+            <button
+              type="button"
+              onClick={() => setConvertError(null)}
+              className="text-rose-300 hover:text-white text-xs font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {activeChapter ? (
           /* ================================================================
              CHAPTER DETAIL VIEW — 4 Structured Sub-Tabs (No Flat Dump)
@@ -941,213 +1016,116 @@ export default function MaterialsPage() {
               </div>
             </ReusableCard>
 
-            {/* Chapter Resource Sub-Tabs: Latest-Only 3 Tabs for JEE (Notes, Mindmaps, DPPs) or 5 Tabs for NEET/Board */}
-            {isViewingJeeTrack ? (
-              <div
-                role="tablist"
-                aria-label="JEE latest-only chapter resource categories"
-                data-testid="jee-latest-only-tabs"
-                className="grid grid-cols-3 gap-3"
-              >
-                {(
-                  [
-                    {
-                      id: 'short-notes' as ChapterWorkspaceTabId,
-                      label: 'Notes',
-                      description: 'Latest chapter notes PDF',
-                      count: groupedJeeChapterMaterials.Notes.length,
-                      Icon: FileText,
-                      accentOrange: false,
-                    },
-                    {
-                      id: 'mind-maps' as ChapterWorkspaceTabId,
-                      label: 'Mindmaps',
-                      description: 'Latest visual mindmap PDF',
-                      count: groupedJeeChapterMaterials.Mindmaps.length,
-                      Icon: Layers,
-                      accentOrange: false,
-                    },
-                    {
-                      id: 'chapter-dpps' as ChapterWorkspaceTabId,
-                      label: 'DPPs',
-                      description: 'Latest DPP PDFs & timed practice',
-                      count: groupedJeeChapterMaterials.DPPs.length + activeChapterDpps.items.length,
-                      Icon: ClipboardList,
-                      accentOrange: true,
-                    },
-                  ] as const
-                ).map(({ id, label, description, count, Icon, accentOrange }) => {
-                  const active =
-                    id === 'short-notes'
-                      ? activeSubTab === 'short-notes' ||
-                        activeSubTab === 'formula-sheets' ||
-                        activeSubTab === 'chapter-pyqs'
-                      : activeSubTab === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => {
-                        playClick();
-                        setActiveSubTab(id);
-                      }}
-                      className={`text-left p-3.5 sm:p-4 rounded-2xl border transition-all duration-150 cursor-pointer ${
-                        active
-                          ? accentOrange
-                            ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
-                            : 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
-                          : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <Icon
-                          className={`w-5 h-5 ${
-                            active
-                              ? 'text-white'
-                              : accentOrange
-                                ? 'text-[#F97316]'
-                                : 'text-[#2563EB] dark:text-sky-400'
-                          }`}
-                        />
-                        <span
-                          className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
-                            active ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      </div>
-                      <p className="mt-2 font-display text-sm sm:text-base font-bold leading-snug">
-                        {label}
-                      </p>
-                      <p
-                        className={`mt-0.5 text-[11px] sm:text-xs line-clamp-1 ${
-                          active
-                            ? accentOrange
-                              ? 'text-orange-100'
-                              : 'text-slate-200'
-                            : 'text-slate-500 dark:text-slate-400'
+            {/* Uniform 5-Section Master Blueprint Tabs across ALL tracks */}
+            <div
+              role="tablist"
+              aria-label="5-section chapter resource categories"
+              data-testid="blueprint-five-section-tabs"
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
+            >
+              {CHAPTER_RESOURCE_TABS.map((tab) => {
+                const Icon = TAB_ICONS[tab.id];
+                const count = groupedChapterMaterials[tab.id]?.length ?? 0;
+                const active = activeSubTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      playClick();
+                      setActiveSubTab(tab.id);
+                    }}
+                    className={`text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer ${
+                      active
+                        ? 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
+                        : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Icon
+                        className={`w-5 h-5 ${
+                          active ? 'text-white' : 'text-[#2563EB] dark:text-sky-400'
+                        }`}
+                      />
+                      <span
+                        className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                          count === 0
+                            ? active
+                              ? 'text-white/75'
+                              : 'text-slate-400 dark:text-slate-500'
+                            : active
+                              ? 'text-white/90'
+                              : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {description}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div
-                role="tablist"
-                aria-label="Chapter resource categories"
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
-              >
-                {CHAPTER_RESOURCE_TABS.map((tab) => {
-                  const Icon = TAB_ICONS[tab.id];
-                  const count = groupedChapterMaterials[tab.id]?.length ?? 0;
-                  const active = activeSubTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => {
-                        playClick();
-                        setActiveSubTab(tab.id);
-                      }}
-                      className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
-                        active
-                          ? 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-sm'
-                          : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#2563EB]'
+                        {count}
+                      </span>
+                    </div>
+                    <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
+                      {tab.label}
+                    </p>
+                    <p
+                      className={`mt-1 text-xs line-clamp-1 ${
+                        active ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <Icon
-                          className={`w-5 h-5 ${
-                            active ? 'text-white' : 'text-[#2563EB] dark:text-sky-400'
-                          }`}
-                        />
-                        <span
-                          className={`font-mono text-xs sm:text-sm font-bold tabular-nums ${
-                            count === 0
-                              ? active
-                                ? 'text-white/75'
-                                : 'text-slate-400 dark:text-slate-500'
-                              : active
-                                ? 'text-white/90'
-                                : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      </div>
-                      <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
-                        {tab.label}
-                      </p>
-                      <p
-                        className={`mt-1 text-xs line-clamp-1 ${
-                          active ? 'text-slate-200' : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {tab.description}
-                      </p>
-                    </button>
-                  );
-                })}
+                      {tab.description}
+                    </p>
+                  </button>
+                );
+              })}
 
-                {/* 5th Tab: Inline Chapter DPPs */}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeSubTab === 'chapter-dpps'}
-                  onClick={() => {
-                    playClick();
-                    setActiveSubTab('chapter-dpps');
-                  }}
-                  className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
-                    activeSubTab === 'chapter-dpps'
-                      ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
-                      : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#F97316]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <ClipboardList
-                      className={`w-5 h-5 ${
-                        activeSubTab === 'chapter-dpps' ? 'text-white' : 'text-[#F97316]'
-                      }`}
-                    />
-                    <span
-                      className={`font-mono text-sm font-bold tabular-nums ${
-                        activeSubTab === 'chapter-dpps'
-                          ? 'text-white/90'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {activeChapterDpps.items.length}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
-                    Chapter DPPs
-                  </p>
-                  <p
-                    className={`mt-1 text-xs line-clamp-1 ${
+              {/* 5th Section: DPP (Objective Mock Type) */}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSubTab === 'chapter-dpps'}
+                onClick={() => {
+                  playClick();
+                  setActiveSubTab('chapter-dpps');
+                }}
+                className={`text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer ${
+                  activeSubTab === 'chapter-dpps'
+                    ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
+                    : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#F97316]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <ClipboardList
+                    className={`w-5 h-5 ${
+                      activeSubTab === 'chapter-dpps' ? 'text-white' : 'text-[#F97316]'
+                    }`}
+                  />
+                  <span
+                    className={`font-mono text-sm font-bold tabular-nums ${
                       activeSubTab === 'chapter-dpps'
-                        ? 'text-orange-100'
+                        ? 'text-white/90'
                         : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    Timed inline practice exams
-                  </p>
-                </button>
-              </div>
-            )}
+                    {activeChapterDppPdfs.length + activeChapterDpps.items.length}
+                  </span>
+                </div>
+                <p className="mt-2.5 font-display text-sm sm:text-base font-bold leading-snug">
+                  DPP (Objective Mock)
+                </p>
+                <p
+                  className={`mt-1 text-xs line-clamp-1 ${
+                    activeSubTab === 'chapter-dpps'
+                      ? 'text-orange-100'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  Timed CBT mocks &amp; DPP PDFs
+                </p>
+              </button>
+            </div>
 
             {/* Resource Cards OR Inline Chapter DPPs Inside Selected Sub-Tab */}
             {activeSubTab === 'chapter-dpps' ? (
-              activeChapterDpps.items.length === 0 &&
-              (!isViewingJeeTrack || groupedJeeChapterMaterials.DPPs.length === 0) ? (
+              activeChapterDpps.items.length === 0 && activeChapterDppPdfs.length === 0 ? (
                 <EmptySectionCard
                   icon={<ClipboardList className="w-5 h-5" />}
                   title={`Generate a Custom ${cleanActiveChapterName} DPP`}
@@ -1159,61 +1137,105 @@ export default function MaterialsPage() {
                 />
               ) : (
                 <div className="space-y-5">
-                  {isViewingJeeTrack && groupedJeeChapterMaterials.DPPs.length > 0 && (
+                  {activeChapterDppPdfs.length > 0 && (
                     <div className="space-y-3">
                       <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Latest Chapter DPP PDFs ({groupedJeeChapterMaterials.DPPs.length})
+                        Chapter DPP PDFs ({activeChapterDppPdfs.length})
                       </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                        {groupedJeeChapterMaterials.DPPs.map((mat) => (
-                          <ReusableCard key={mat.id} interactive padding="sm" className="flex flex-col justify-between gap-3">
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between text-xs font-semibold text-[#F97316]">
-                                <span className="inline-flex items-center gap-1.5">
-                                  <FileText className="w-3.5 h-3.5" />
-                                  Latest DPP PDF
-                                </span>
-                                <span className="font-mono text-slate-500 dark:text-slate-400">
-                                  {formatBytes(mat.fileSizeBytes)}
-                                </span>
+                        {activeChapterDppPdfs.map((mat) => {
+                          const isConverting = convertingPdfId === mat.id;
+                          return (
+                            <ReusableCard key={mat.id} interactive padding="sm" className="flex flex-col justify-between gap-3">
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F97316]">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <FileText className="w-3.5 h-3.5" />
+                                    Chapter DPP PDF
+                                  </span>
+                                  <span className="font-mono text-slate-500 dark:text-slate-400">
+                                    {formatBytes(mat.fileSizeBytes)}
+                                  </span>
+                                </div>
+
+                                {canInlineUploadPdf && mat.serialCode && (
+                                  <button
+                                    type="button"
+                                    data-testid={`admin-pdf-serial-${mat.id}`}
+                                    onClick={() => handleCopySerialCode(mat.serialCode!)}
+                                    title="Admin-only PDF Serial Number (click to copy)"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-violet-400 font-mono text-[11px] font-bold hover:bg-violet-500/25 cursor-pointer"
+                                  >
+                                    <Hash className="w-3 h-3" />
+                                    SN: {mat.serialCode}
+                                    {copiedSerial === mat.serialCode ? (
+                                      <Check className="w-3 h-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="w-3 h-3 opacity-70" />
+                                    )}
+                                  </button>
+                                )}
+
+                                <h3 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white leading-snug">
+                                  {mat.title}
+                                </h3>
+                                {mat.description && (
+                                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                                    {mat.description}
+                                  </p>
+                                )}
                               </div>
-                              <h3 className="font-display text-base font-bold text-[#0B1B3B] dark:text-white leading-snug">
-                                {mat.title}
-                              </h3>
-                              {mat.description && (
-                                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                                  {mat.description}
-                                </p>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <ReusableButton
-                                variant="primary"
-                                size="sm"
-                                className="flex-1"
-                                onClick={() => handleOpenPreview(mat)}
-                              >
-                                <Maximize2 className="w-3.5 h-3.5" />
-                                Open PDF
-                              </ReusableButton>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleDownloadDocument(
-                                    mat.fileUrl,
-                                    mat.fileName || `${mat.title}.pdf`,
-                                    mat.id,
-                                    mat.title
-                                  )
-                                }
-                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border border-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-sky-300"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                PDF
-                              </button>
-                            </div>
-                          </ReusableCard>
-                        ))}
+
+                              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                                {canInlineUploadPdf && (
+                                  <button
+                                    type="button"
+                                    data-testid="convert-pdf-dpp-to-cbt-btn"
+                                    disabled={Boolean(convertingPdfId)}
+                                    onClick={() => void handleConvertPdfToCbt(mat)}
+                                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#F97316] hover:bg-[#EA580C] text-white transition-colors cursor-pointer disabled:opacity-55"
+                                  >
+                                    {isConverting ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Zap className="w-3.5 h-3.5" />
+                                    )}
+                                    {isConverting
+                                      ? convertPdfProgress || 'Converting to CBT...'
+                                      : 'Convert into CBT (1-Click · Same Title & Classes)'}
+                                  </button>
+                                )}
+
+                                <div className="flex items-center gap-2">
+                                  <ReusableButton
+                                    variant="primary"
+                                    size="sm"
+                                    className="flex-1"
+                                    onClick={() => handleOpenPreview(mat)}
+                                  >
+                                    <Maximize2 className="w-3.5 h-3.5" />
+                                    Open PDF
+                                  </ReusableButton>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleDownloadDocument(
+                                        mat.fileUrl,
+                                        mat.fileName || `${mat.title}.pdf`,
+                                        mat.id,
+                                        mat.title
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border border-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-sky-300"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    PDF
+                                  </button>
+                                </div>
+                              </div>
+                            </ReusableCard>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -1223,7 +1245,7 @@ export default function MaterialsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <p>
                           {activeChapterDpps.isExact
-                            ? `Showing timed Chapter DPPs matched to ${cleanActiveChapterName}. Launch any set inline with +4/-1 scoring.`
+                            ? `Showing timed Chapter DPPs matched to ${cleanActiveChapterName}. Launch any set inline.`
                             : `Showing recommended ${activeSubjectName} DPPs to practice right after ${cleanActiveChapterName}.`}
                         </p>
                         <button
@@ -1402,6 +1424,24 @@ export default function MaterialsPage() {
                             </button>
                           </div>
 
+                          {canInlineUploadPdf && mat.serialCode && (
+                            <button
+                              type="button"
+                              data-testid={`admin-pdf-serial-${mat.id}`}
+                              onClick={() => handleCopySerialCode(mat.serialCode!)}
+                              title="Admin-only PDF Serial Number (click to copy)"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-violet-400 font-mono text-[11px] font-bold hover:bg-violet-500/25 cursor-pointer"
+                            >
+                              <Hash className="w-3 h-3" />
+                              SN: {mat.serialCode}
+                              {copiedSerial === mat.serialCode ? (
+                                <Check className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3 h-3 opacity-70" />
+                              )}
+                            </button>
+                          )}
+
                           <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">
                             <Link
                               to={getHierarchicalMaterialPath(mat, {
@@ -1455,39 +1495,59 @@ export default function MaterialsPage() {
                         </div>
                       </div>
 
-                      <div className="px-6 pb-6 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
-                        <ReusableButton
-                          variant="primary"
-                          size="sm"
-                          className="flex-1"
-                          onClick={() => handleOpenPreview(mat)}
-                        >
-                          {isVid ? (
-                            <Play className="w-4 h-4" />
-                          ) : (
-                            <Maximize2 className="w-3.5 h-3.5" />
-                          )}
-                          {isVid ? 'Watch Video' : 'Open PDF Reader'}
-                        </ReusableButton>
-
-                        {!isVid && (
+                      <div className="px-6 pb-6 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                        {canInlineUploadPdf && isConvertibleDppPdf(mat) && (
                           <button
                             type="button"
-                            onClick={() =>
-                              void handleDownloadDocument(
-                                mat.fileUrl,
-                                mat.fileName || `${mat.title}.pdf`,
-                                mat.id,
-                                mat.title
-                              )
-                            }
-                            aria-label={`Download PDF ${mat.title}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shrink-0"
+                            data-testid="convert-pdf-dpp-to-cbt-btn"
+                            disabled={Boolean(convertingPdfId)}
+                            onClick={() => void handleConvertPdfToCbt(mat)}
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#F97316] hover:bg-[#EA580C] text-white transition-colors cursor-pointer disabled:opacity-55"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            Download
+                            {convertingPdfId === mat.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Zap className="w-3.5 h-3.5" />
+                            )}
+                            {convertingPdfId === mat.id
+                              ? convertPdfProgress || 'Converting to CBT...'
+                              : 'Convert into CBT (1-Click)'}
                           </button>
                         )}
+                        <div className="flex items-center gap-2.5">
+                          <ReusableButton
+                            variant="primary"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => handleOpenPreview(mat)}
+                          >
+                            {isVid ? (
+                              <Play className="w-4 h-4" />
+                            ) : (
+                              <Maximize2 className="w-3.5 h-3.5" />
+                            )}
+                            {isVid ? 'Watch Video' : 'Open PDF Reader'}
+                          </ReusableButton>
+
+                          {!isVid && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleDownloadDocument(
+                                  mat.fileUrl,
+                                  mat.fileName || `${mat.title}.pdf`,
+                                  mat.id,
+                                  mat.title
+                                )
+                              }
+                              aria-label={`Download PDF ${mat.title}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/40 text-[#2563EB] dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shrink-0"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Download
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </ReusableCard>
                   );
@@ -1512,6 +1572,30 @@ export default function MaterialsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setPreviewMaterial({
+                      id: 'prepskm-master-curriculum-blueprint-2026-27',
+                      title: 'Prepskm 2026–27 Master Curriculum & 5-Section Blueprint (28 Pages)',
+                      subjectId: 'subj-physics',
+                      chapterId: 'chap-jee27-phy-01',
+                      sectionName: 'Master Blueprint',
+                      resourceType: 'Notes',
+                      mediaType: 'pdf',
+                      cohorts: ['class-9', 'class-10', 'class-11-board', 'class-12-board', 'class-11-jee', 'class-12-jee', 'jee-dropper', 'class-11-neet', 'class-12-neet', 'neet-dropper'],
+                      fileUrl: MASTER_CURRICULUM_BLUEPRINT_PDF_URL,
+                      fileName: 'Prepskm_Master_Curriculum_Blueprint_2026_27.pdf',
+                      description:
+                        'Official 2026–27 Master Syllabus & 5-Section Architecture across CBSE 9–12, JEE (96 Chapters), and NEET UG (80 Chapters).',
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold preps-btn-secondary cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  2026–27 Blueprint PDF
+                </button>
                 {activeJeeBatchGuideline && (
                   <button
                     type="button"
@@ -1529,18 +1613,137 @@ export default function MaterialsPage() {
                         fileUrl: JEE_2027_SYLLABUS_PDF_URL,
                         fileName: 'JEE_2027_Complete_PCM_Master_Syllabus.pdf',
                         description:
-                          'Official 96-Chapter PCM Master Syllabus (Physics 33 · Chemistry 33 · Maths 30) with Batch Numbering & Latest-Only Policy.',
+                          'Official 96-Chapter PCM Master Syllabus (Physics 33 · Chemistry 33 · Maths 30) with Batch Numbering & 5-Section Pipeline.',
                       });
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold preps-btn-secondary cursor-pointer whitespace-nowrap"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    Master Syllabus PDF
+                    JEE 96-Ch PDF
                   </button>
                 )}
                 <GuestDownloadBadge />
               </div>
             </div>
+
+            {/* ADMIN-ONLY PDF Serial Number Search Bar & Instant Results */}
+            {canInlineUploadPdf && (
+              <div
+                data-testid="admin-serial-search-panel"
+                className="rounded-2xl border border-violet-500/35 bg-violet-950/20 p-4 space-y-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-400/40 text-violet-300 font-mono text-xs font-bold">
+                      <Hash className="w-3.5 h-3.5" />
+                      Admin Serial Lookup
+                    </span>
+                  </div>
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-violet-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      data-testid="admin-serial-search-input"
+                      value={adminSerialQuery}
+                      onChange={(e) => setAdminSerialQuery(e.target.value)}
+                      placeholder="Search any PDF across ALL classes by unique Serial No. (e.g. PSKM-PHY-12J-0001)..."
+                      aria-label="Admin search PDF by unique serial number"
+                      className="w-full pl-9 pr-4 py-2 rounded-xl border border-violet-500/35 bg-slate-950/70 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-400/50 font-mono"
+                    />
+                  </div>
+                  {adminSerialQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setAdminSerialQuery('')}
+                      className="text-xs font-semibold text-violet-300 hover:text-white cursor-pointer shrink-0"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {adminSerialQuery.trim() && (
+                  adminSerialMatches.length === 0 ? (
+                    <p className="text-xs text-slate-400 font-mono">
+                      No PDF found matching serial number &ldquo;{adminSerialQuery.trim()}&rdquo;.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                      {adminSerialMatches.map((mat) => {
+                        const subName = subjectMap.get(mat.subjectId)?.name ?? mat.subjectId;
+                        const chName = chapterMap.get(mat.chapterId) ?? mat.chapterId;
+                        const isConv = convertingPdfId === mat.id;
+                        return (
+                          <div
+                            key={mat.id}
+                            className="rounded-xl border border-violet-400/25 bg-slate-950/80 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => mat.serialCode && handleCopySerialCode(mat.serialCode)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-mono text-[11px] font-bold cursor-pointer"
+                              >
+                                <Hash className="w-3 h-3" />
+                                {mat.serialCode || mat.id}
+                                {copiedSerial === mat.serialCode ? (
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                ) : (
+                                  <Copy className="w-3 h-3 opacity-70" />
+                                )}
+                              </button>
+                              <span className="text-[10px] font-mono text-slate-400">
+                                {mat.sectionName || mat.resourceType}
+                              </span>
+                            </div>
+                            <p className="text-sm font-bold text-white line-clamp-1">{mat.title}</p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {subName} · {stripChapterNumberPrefix(chName)}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPreview(mat)}
+                                className="px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Open PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (mat.cohorts[0]) setSelectedCohort(mat.cohorts[0]);
+                                  setSelectedSubjectId(mat.subjectId);
+                                  handleSelectChapter(mat.chapterId);
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-slate-700 text-slate-200 hover:border-sky-400 text-[11px] font-semibold cursor-pointer"
+                              >
+                                Go to Chapter
+                              </button>
+                              {isConvertibleDppPdf(mat) && (
+                                <button
+                                  type="button"
+                                  data-testid="convert-pdf-dpp-to-cbt-btn"
+                                  disabled={Boolean(convertingPdfId)}
+                                  onClick={() => void handleConvertPdfToCbt(mat)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer disabled:opacity-55"
+                                >
+                                  {isConv ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <Zap className="w-3 h-3" />
+                                  )}
+                                  {isConv ? 'Converting...' : 'Convert to CBT'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+              </div>
+            )}
 
             {activeJeeBatchGuideline && libraryMode === 'chapters' && (
               <div
@@ -1551,7 +1754,7 @@ export default function MaterialsPage() {
                   {activeJeeBatchGuideline.breakdownSummary}
                 </span>
                 <span className="font-mono font-bold preps-text-accent">
-                  {activeJeeBatchGuideline.policyNote}
+                  5-Section Pipeline: Notes · Formulas · Mind Maps · PYQs · CBT DPPs
                 </span>
               </div>
             )}
@@ -1964,35 +2167,25 @@ export default function MaterialsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredChapters.map((ch, idx) => {
                   const counts = chapterCountsMap.get(ch.id);
-                  const jeeCounts = jeePolicyCountsMap.get(ch.id);
-                  const totalCount = isViewingJeeTrack
-                    ? (jeeCounts?.Notes ?? 0) + (jeeCounts?.Mindmaps ?? 0) + (jeeCounts?.DPPs ?? 0)
-                    : (counts?.total ?? 0);
+                  const totalCount = counts?.total ?? 0;
                   const exactDpps = chapterDppsMap.get(ch.id) ?? [];
                   const cleanTitle = stripChapterNumberPrefix(ch.name);
                   const badge = getChapterDisplayBadge(ch, selectedCohort, idx);
                   const summaryParts: string[] = [];
-                  if (isViewingJeeTrack) {
-                    if (jeeCounts?.Notes) summaryParts.push(`${jeeCounts.Notes} Notes`);
-                    if (jeeCounts?.Mindmaps) summaryParts.push(`${jeeCounts.Mindmaps} Mindmap`);
-                    const dppTotal = (jeeCounts?.DPPs ?? 0) + exactDpps.length;
-                    if (dppTotal > 0) summaryParts.push(`${dppTotal} ${dppTotal === 1 ? 'DPP' : 'DPPs'}`);
-                  } else {
-                    if (counts?.byTab['short-notes']) {
-                      summaryParts.push(`${counts.byTab['short-notes']} Notes`);
-                    }
-                    if (counts?.byTab['formula-sheets']) {
-                      summaryParts.push(`${counts.byTab['formula-sheets']} Formulas`);
-                    }
-                    if (counts?.byTab['mind-maps']) {
-                      summaryParts.push(`${counts.byTab['mind-maps']} Mind Maps`);
-                    }
-                    if (counts?.byTab['chapter-pyqs']) {
-                      summaryParts.push(`${counts.byTab['chapter-pyqs']} PYQs`);
-                    }
-                    if (exactDpps.length > 0) {
-                      summaryParts.push(`${exactDpps.length} ${exactDpps.length === 1 ? 'DPP' : 'DPPs'}`);
-                    }
+                  if (counts?.byTab['short-notes']) {
+                    summaryParts.push(`${counts.byTab['short-notes']} Notes`);
+                  }
+                  if (counts?.byTab['formula-sheets']) {
+                    summaryParts.push(`${counts.byTab['formula-sheets']} Formulas`);
+                  }
+                  if (counts?.byTab['mind-maps']) {
+                    summaryParts.push(`${counts.byTab['mind-maps']} Mind Maps`);
+                  }
+                  if (counts?.byTab['chapter-pyqs']) {
+                    summaryParts.push(`${counts.byTab['chapter-pyqs']} PYQs/DPP`);
+                  }
+                  if (exactDpps.length > 0) {
+                    summaryParts.push(`${exactDpps.length} ${exactDpps.length === 1 ? 'CBT DPP' : 'CBT DPPs'}`);
                   }
 
                   const chapterMaterials = cohortMaterials.filter((m) => m.chapterId === ch.id);
@@ -2127,7 +2320,7 @@ export default function MaterialsPage() {
                                   ? summaryParts.join(' · ')
                                   : canInlineUploadPdf
                                     ? 'Latest Notes, Mindmap & DPP Ready'
-                                    : 'Notes · Mindmap · DPPs'
+                                    : 'Notes · Formulas · Mind Maps · PYQs · CBT'
                                 : formulaResourceCount > 0
                                   ? `${formulaResourceCount} Notes & Formulas`
                                   : totalCount > 0

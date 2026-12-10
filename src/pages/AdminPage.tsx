@@ -57,6 +57,7 @@ import {
   saveUrlMaterialReliably,
   uploadPdfMaterialReliably,
 } from '../utils/serverPdfUpload';
+import { generateNextPdfSerialCode } from '../utils/pdfSerialNumber';
 import { MyPdfsManagerPanel } from '../components/admin/MyPdfsManagerPanel';
 import type {
   ChapterDifficulty,
@@ -778,12 +779,27 @@ export default function AdminPage() {
           matFile!.type === 'application/pdf' ||
           matFile!.name.toLowerCase().endsWith('.pdf'));
 
+      const existingEditMaterial = editingMaterialId
+        ? materials.find((m) => m.id === editingMaterialId)
+        : undefined;
+      const assignedSerialCode =
+        existingEditMaterial?.serialCode ||
+        generateNextPdfSerialCode({
+          subjectId: matSubId || subjects[0]?.id || 'subj-physics',
+          subjectName: resolvedSubName,
+          cohorts: syncResult.cohorts,
+          existingSerials: materials
+            .map((m) => m.serialCode)
+            .filter((s): s is string => Boolean(s)),
+        });
+
       let quotaNote = '';
 
       if (matFile && isPdfFileUpload) {
         const uploadedPdf = await uploadPdfMaterialReliably({
           material: {
             id: targetMaterialId,
+            serialCode: assignedSerialCode,
             title: matTitle.trim(),
             slug: cleanSlug,
             seoSlug: cleanSlug,
@@ -835,6 +851,7 @@ export default function AdminPage() {
         const savedRes = await saveUrlMaterialReliably({
           material: {
             id: targetMaterialId,
+            serialCode: assignedSerialCode,
             title: matTitle.trim(),
             slug: cleanSlug,
             seoSlug: cleanSlug,
@@ -2079,6 +2096,11 @@ export default function AdminPage() {
                           )}
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                              {m.serialCode && (
+                                <span className="mr-1.5 px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-500 dark:text-violet-300 font-mono text-[10px] font-bold">
+                                  {m.serialCode}
+                                </span>
+                              )}
                               {m.title}
                             </p>
                             <p className="text-xs text-slate-500">

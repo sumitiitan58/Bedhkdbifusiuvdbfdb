@@ -22,6 +22,7 @@ import {
 import { ReusableCard } from '../ReusableCard';
 import { ReusableButton } from '../ReusableButton';
 import { useAuth } from '../../context/AuthContext';
+import { usePlatformData } from '../../context/PlatformDataContext';
 import { makeSafeDocId } from '../../services/firestoreService';
 import { requestBulkPdfClassification } from '../../services/geminiClient';
 import {
@@ -32,6 +33,10 @@ import {
   type BulkResourceCategory,
   type ClassifiedPdfPlan,
 } from '../../utils/bulkPdfClassifier';
+import {
+  generateNextPdfSerialCode,
+  normalizeSerialCode,
+} from '../../utils/pdfSerialNumber';
 import {
   MAX_SERVER_PDF_BYTES,
   uploadPdfMaterialReliably,
@@ -58,7 +63,7 @@ const RESOURCE_CATEGORIES: BulkResourceCategory[] = [
 ];
 
 const EXAM_TARGETS: BulkExamTarget[] = ['JEE', 'NEET', 'JEE+NEET', 'CBSE', 'BSEB', 'UNKNOWN'];
-const CLASS_LEVELS: BulkClassLevel[] = ['Auto', '11', '12', 'Dropper'];
+const CLASS_LEVELS: BulkClassLevel[] = ['Auto', '9', '10', '11', '12', 'Dropper'];
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -75,11 +80,11 @@ export function BulkAiPdfUploaderPanel({
   chapters,
 }: BulkAiPdfUploaderPanelProps) {
   const { firebaseUser, isAdmin } = useAuth();
+  const { materials: existingMaterials } = usePlatformData();
   const authorized = isAdmin && isAuthorizedAdminEmail(firebaseUser?.email);
 
   const [plans, setPlans] = useState<ClassifiedPdfPlan[]>([]);
   const [dragActive, setDragActive] = useState(false);
-  const [autoUploadImmediate, setAutoUploadImmediate] = useState(true);
   const [extractingBundle, setExtractingBundle] = useState(false);
   const [bundleStatus, setBundleStatus] = useState<string | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
@@ -172,7 +177,7 @@ export function BulkAiPdfUploaderPanel({
       if (q) {
         const chName = chapterMap.get(p.chapterId)?.name?.toLowerCase() ?? '';
         const subjName = subjectMap.get(p.subjectId)?.name?.toLowerCase() ?? '';
-        const haystack = `${p.fileName} ${p.cleanTitle} ${p.examTarget} ${p.resourceType} ${chName} ${subjName}`.toLowerCase();
+        const haystack = `${p.serialCode ?? ''} ${p.fileName} ${p.cleanTitle} ${p.examTarget} ${p.resourceType} ${chName} ${subjName}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -377,8 +382,29 @@ export function BulkAiPdfUploaderPanel({
             );
           }
 
+          const usedSerials = new Set<string>(
+            existingMaterials.map((m) => normalizeSerialCode(m.serialCode)).filter(Boolean)
+          );
+          for (const other of plans) {
+            if (other.id !== plan.id && other.serialCode) {
+              usedSerials.add(normalizeSerialCode(other.serialCode));
+            }
+          }
+          const finalSerialCode =
+            normalizeSerialCode(plan.serialCode) ||
+            generateNextPdfSerialCode({
+              subjectId: effectiveSubjectId,
+              subjectName: subjectObj?.name,
+              cohorts:
+                plan.cohorts.length > 0
+                  ? plan.cohorts
+                  : ['class-11-jee', 'class-12-jee', 'jee-dropper'],
+              existingSerials: usedSerials,
+            });
+
           const baseRecord = {
             id: materialId,
+            serialCode: finalSerialCode,
             title: cleanTitle,
             slug: cleanSlug,
             seoSlug: cleanSlug,
@@ -536,6 +562,12 @@ export function BulkAiPdfUploaderPanel({
       'ch-phy-basic-maths';
 
     const existingKeys = new Set(plans.map((p) => `${p.fileName}::${p.file.size}`));
+    const usedSerials = new Set<string>(
+      existingMaterials.map((m) => normalizeSerialCode(m.serialCode)).filter(Boolean)
+    );
+    for (const p of plans) {
+      if (p.serialCode) usedSerials.add(normalizeSerialCode(p.serialCode));
+    }
     const newlyClassified: ClassifiedPdfPlan[] = [];
 
     for (let i = 0; i < allPdfFiles.length; i += 1) {
@@ -543,16 +575,18 @@ export function BulkAiPdfUploaderPanel({
       if (existingKeys.has(`${file.name}::${file.size}`)) continue;
       existingKeys.add(`${file.name}::${file.size}`);
       const plan = classifyPdfLocally({ file, subjects, chapters });
-      if (autoUploadImmediate && (!plan.subjectId || !plan.chapterId)) {
-        newlyClassified.push({
-          ...plan,
-          subjectId: plan.subjectId || fallbackSubjectId,
-          chapterId: plan.chapterId || fallbackChapterId,
-          selected: true,
-        });
-      } else {
-        newlyClassified.push(plan);
-      }
+      const resolvedSubjectId = plan.subjectId || fallbackSubjectId;
+      const serialCode = generateNextPdfSerialCode({
+        subjectId: resolvedSubjectId,
+        subjectName: subjectMap.get(resolvedSubjectId)?.name,
+        cohorts: plan.cohorts,
+        existingSerials: usedSerials,
+      });
+      usedSerials.add(serialCode);
+      newlyClassified.push({
+        ...plan,
+        serialCode,
+      });
       if ((i + 1) % 30 === 0) {
         await yieldToMainThread();
       }
@@ -566,19 +600,13 @@ export function BulkAiPdfUploaderPanel({
     setVisibleRowLimit(60);
     setPlans((prev) => [...newlyClassified, ...prev]);
 
-    if (autoUploadImmediate) {
-      setBanner({
-        type: 'info',
-        text: `Queued ${newlyClassified.length} PDF${newlyClassified.length === 1 ? '' : 's'} — uploading one-by-one directly to Firebase Firestore so every file saves reliably...`,
-      });
-      void publishBatchSequentially(newlyClassified, true);
-    } else {
-      setBanner({
-        type: 'ok',
-        text: `Queued ${newlyClassified.length} PDF${newlyClassified.length === 1 ? '' : 's'}. Review tracks/chapters below and click Publish Selected to upload one-by-one to Firebase.`,
-      });
-      void runGeminiClassification(newlyClassified);
-    }
+    // Review-first staging mode: NEVER auto-publish on drop. Admin edits & verifies rows first,
+    // then explicitly clicks "Confirm & Publish" when satisfied.
+    setBanner({
+      type: 'ok',
+      text: `Staged ${newlyClassified.length} PDF${newlyClassified.length === 1 ? '' : 's'} with unique serial numbers. Review and edit titles, classes, categories, or chapters below — nothing publishes until you click "Confirm & Publish".`,
+    });
+    void runGeminiClassification(newlyClassified);
   };
 
   const updatePlanRow = (
@@ -586,7 +614,7 @@ export function BulkAiPdfUploaderPanel({
     patch: Partial<
       Pick<
         ClassifiedPdfPlan,
-        'cleanTitle' | 'examTarget' | 'classLevel' | 'subjectId' | 'chapterId' | 'resourceType' | 'selected'
+        'serialCode' | 'cleanTitle' | 'examTarget' | 'classLevel' | 'subjectId' | 'chapterId' | 'resourceType' | 'selected'
       >
     >
   ) => {
@@ -626,6 +654,8 @@ export function BulkAiPdfUploaderPanel({
 
         return {
           ...plan,
+          serialCode:
+            patch.serialCode !== undefined ? normalizeSerialCode(patch.serialCode) : plan.serialCode,
           cleanTitle: patch.cleanTitle ?? plan.cleanTitle,
           examTarget: nextExam,
           classLevel: nextClass,
@@ -768,28 +798,22 @@ export function BulkAiPdfUploaderPanel({
           </div>
         </div>
 
-        {/* Direct Sequential Firebase Cloud Storage Queue Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs">
+        {/* Review-First Manual Publish Strip */}
+        <div
+          data-testid="bulk-review-first-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs"
+        >
           <div className="flex items-center gap-2 text-emerald-200">
             <Database className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong className="font-bold text-white">Cloud Storage + Metadata-Only Firestore:</strong>{' '}
-              PDFs (up to 50 MB each) upload to Firebase Cloud Storage; only the permanent download URL and metadata stay in Firestore (always well under 1 MB).
+              <strong className="font-bold text-white">Review-First Manual Publish:</strong>{' '}
+              Dropping PDFs stages them in the editable table with auto-assigned unique serial numbers. Nothing uploads or publishes until you finish all changes and click <strong>Confirm &amp; Publish</strong>.
             </span>
           </div>
-          <label className="inline-flex items-center gap-2 cursor-pointer shrink-0 font-bold text-white">
-            <input
-              type="checkbox"
-              checked={autoUploadImmediate}
-              onChange={(e) => {
-                playClick();
-                setAutoUploadImmediate(e.target.checked);
-              }}
-              className="h-4 w-4 rounded accent-emerald-500 cursor-pointer"
-            />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-200 font-bold shrink-0">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            <span>Auto-Start 1-by-1 Upload on Drop</span>
-          </label>
+            Manual Publish Only
+          </span>
         </div>
 
         {/* Multi-PDF & ZIP Bundle Dropzone */}
@@ -845,7 +869,7 @@ export function BulkAiPdfUploaderPanel({
           <p className="text-sm sm:text-base font-bold text-white">
             {extractingBundle
               ? bundleStatus || 'Extracting PDFs from ZIP bundle...'
-              : 'Drop PDFs (1 to 300+) or a .ZIP Bundle — Uploads One-by-One Directly to Firebase'}
+              : 'Drop PDFs (1 to 300+) or a .ZIP Bundle to Stage & Review Before Publishing'}
           </p>
           <p className="text-xs text-slate-400 mt-1">
             Example filenames:{' '}
@@ -1113,19 +1137,20 @@ export function BulkAiPdfUploaderPanel({
                 type="button"
                 variant="primary"
                 size="sm"
+                data-testid="bulk-confirm-publish-btn"
                 disabled={publishing || stats.selectedPublishable === 0}
                 onClick={() => void handlePublishSelected()}
               >
                 {publishing ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Uploading ({publishProgress.done}/{publishProgress.total})
+                    Publishing ({publishProgress.done}/{publishProgress.total})
                   </>
                 ) : (
                   <>
                     <FileUp className="w-4 h-4" />
-                    Upload {stats.selectedPublishable} PDF
-                    {stats.selectedPublishable === 1 ? '' : 's'} (1-by-1)
+                    Confirm &amp; Publish {stats.selectedPublishable} PDF
+                    {stats.selectedPublishable === 1 ? '' : 's'}
                   </>
                 )}
               </ReusableButton>
@@ -1178,14 +1203,21 @@ export function BulkAiPdfUploaderPanel({
                       </td>
 
                       <td className="py-3 px-3 align-top space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                          <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                          <span className="truncate max-w-[230px]" title={plan.fileName}>
-                            {plan.fileName}
-                          </span>
-                          <span className="text-slate-500 shrink-0">
-                            ({formatFileSize(plan.file.size)})
-                          </span>
+                        <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                            <span className="truncate max-w-[175px]" title={plan.fileName}>
+                              {plan.fileName}
+                            </span>
+                            <span className="text-slate-500 shrink-0">
+                              ({formatFileSize(plan.file.size)})
+                            </span>
+                          </div>
+                          {plan.serialCode && (
+                            <span className="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/35 font-mono text-[10px] font-bold text-violet-200 shrink-0">
+                              {plan.serialCode}
+                            </span>
+                          )}
                         </div>
                         <input
                           type="text"
@@ -1251,6 +1283,8 @@ export function BulkAiPdfUploaderPanel({
                           className="w-full px-2 py-1.5 rounded-lg border border-slate-700/80 bg-[#090F1D] text-xs text-slate-300 focus:outline-none focus:border-sky-400 disabled:opacity-60"
                         >
                           <option value="Auto">Class: Auto</option>
+                          <option value="9">Class 9</option>
+                          <option value="10">Class 10</option>
                           <option value="11">Class 11</option>
                           <option value="12">Class 12</option>
                           <option value="Dropper">Dropper</option>

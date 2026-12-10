@@ -780,6 +780,7 @@ export function buildMaterialFirestorePayload(
     resourceType: safeResourceType,
     mediaType: mat.mediaType ?? 'pdf',
     cohorts: finalCohorts,
+    ...(mat.serialCode ? { serialCode: mat.serialCode.trim().toUpperCase().slice(0, 40) } : {}),
     fileUrl: mat.fileUrl.trim().slice(0, 740000),
     ...(mat.thumbnailUrl ? { thumbnailUrl: mat.thumbnailUrl.trim().slice(0, 290000) } : {}),
     ...(mat.attachments && mat.attachments.length > 0
@@ -979,6 +980,47 @@ export async function deleteMaterialDoc(material: StudyMaterialRecord) {
   }
 }
 
+export async function purgeAllMaterialsFromFirebase(
+  knownMaterials: StudyMaterialRecord[] = []
+): Promise<{ deletedCount: number }> {
+  assertAuthorizedAdminSession();
+  let deletedCount = 0;
+
+  for (const mat of knownMaterials) {
+    await deleteServerMaterialIfPresent(mat.id);
+    deletedCount += 1;
+  }
+
+  try {
+    const { purgeAllRtdbMaterials } = await import('../utils/serverPdfUpload');
+    await purgeAllRtdbMaterials();
+  } catch {
+    // ignore RTDB purge fallback errors
+  }
+
+  try {
+    const snap = await getDocs(collection(db, 'materials'));
+    for (const docSnap of snap.docs) {
+      const data = docSnap.data() as Partial<StudyMaterialRecord>;
+      await deleteDoc(docSnap.ref);
+      deletedCount += 1;
+      if (data.storagePath) {
+        await deleteStorageFileIfPresent(data.storagePath);
+      }
+      if (data.fileUrl && isFirestorePdfUri(data.fileUrl)) {
+        await deleteFirestorePdfChunks(docSnap.id);
+      }
+    }
+    catalogMemoryCache.delete('materials');
+  } catch (err) {
+    if (!recordFirestoreQuotaIfExhausted(err, 'purge:materials')) {
+      console.warn('[Firestore] Partial material purge:', err);
+    }
+  }
+
+  return { deletedCount };
+}
+
 export async function saveLecture(
   lec: Omit<VideoLectureRecord, 'createdAt' | 'updatedAt' | 'createdAtIso'>,
   isEdit: boolean
@@ -1049,6 +1091,11 @@ export async function saveMockTestWithQuestions(
     isPublished: test.isPublished ?? test.status === 'published',
     destination: test.destination,
     cohortId: test.cohortId,
+    ...(Array.isArray(test.cohortIds) && test.cohortIds.length > 0
+      ? { cohortIds: test.cohortIds.slice(0, 30) }
+      : {}),
+    ...(test.sourceMaterialId ? { sourceMaterialId: test.sourceMaterialId.slice(0, 128) } : {}),
+    ...(test.sourceSerialCode ? { sourceSerialCode: test.sourceSerialCode.slice(0, 40) } : {}),
     examCategory: test.examCategory.trim().slice(0, 80),
     ...(test.examType ? { examType: test.examType } : {}),
     ...(test.syllabus ? { syllabus: test.syllabus.slice(0, 30) } : {}),

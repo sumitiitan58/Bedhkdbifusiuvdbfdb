@@ -10,13 +10,15 @@ import {
 } from 'lucide-react';
 import { ReusableButton } from '../ReusableButton';
 import { useAuth } from '../../context/AuthContext';
+import { usePlatformData } from '../../context/PlatformDataContext';
 import { makeSafeDocId } from '../../services/firestoreService';
 import {
   saveUrlMaterialReliably,
   uploadPdfMaterialReliably,
 } from '../../utils/serverPdfUpload';
+import { generateNextPdfSerialCode, normalizeSerialCode } from '../../utils/pdfSerialNumber';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../../utils/cohortSync';
-import { getChapterDisplayBadge, isJeeCohort } from '../../data/jee2027PcmSyllabus';
+import { getChapterDisplayBadge } from '../../data/jee2027PcmSyllabus';
 import { generateCleanSlug, stripChapterNumberPrefix } from '../../utils/seoHelpers';
 import { playClick, playSuccess } from '../../utils/soundEffects';
 import type { ChapterRecord, StudentCohortId } from '../../types';
@@ -30,12 +32,6 @@ export type InlinePdfCategory =
   | 'Mind Maps'
   | 'Chapter PYQs'
   | 'Chapter DPPs';
-
-const JEE_POLICY_CATEGORIES: Array<{ value: InlinePdfCategory; label: string; hint: string }> = [
-  { value: 'Notes', label: 'Notes', hint: 'Latest chapter notes PDF (replaces outdated notes)' },
-  { value: 'Mindmaps', label: 'Mindmaps', hint: 'Latest visual chapter mindmap PDF' },
-  { value: 'DPPs', label: 'DPPs', hint: 'Latest chapter DPP sheet PDF' },
-];
 
 const ALL_PDF_CATEGORIES: Array<{ value: InlinePdfCategory; label: string; hint: string }> = [
   { value: 'Notes', label: 'Notes', hint: 'Latest chapter notes PDF' },
@@ -88,18 +84,11 @@ export function ChapterAddPdfModal({
   onSuccess,
 }: ChapterAddPdfModalProps) {
   const { firebaseUser, isAdmin } = useAuth();
+  const { materials: existingMaterials } = usePlatformData();
   const cleanChapterName = stripChapterNumberPrefix(chapter.name);
-  const isJeeTarget =
-    (activeCohort !== 'all' && isJeeCohort(activeCohort)) ||
-    (chapter.cohorts.length > 0 && chapter.cohorts.every((c) => isJeeCohort(c)));
-  const categoryOptions = isJeeTarget ? JEE_POLICY_CATEGORIES : ALL_PDF_CATEGORIES;
-  const normalizedDefaultCategory: InlinePdfCategory = isJeeTarget
-    ? defaultCategory === 'Mind Maps' || defaultCategory === 'Mindmaps'
-      ? 'Mindmaps'
-      : defaultCategory === 'Chapter DPPs' || defaultCategory === 'DPPs'
-        ? 'DPPs'
-        : 'Notes'
-    : defaultCategory === 'Short Notes'
+  const categoryOptions = ALL_PDF_CATEGORIES;
+  const normalizedDefaultCategory: InlinePdfCategory =
+    defaultCategory === 'Short Notes'
       ? 'Notes'
       : defaultCategory === 'Mind Maps'
         ? 'Mindmaps'
@@ -108,8 +97,30 @@ export function ChapterAddPdfModal({
           : defaultCategory;
   const badge = getChapterDisplayBadge(chapter, activeCohort);
 
+  const syncPreview = useMemo(() => {
+    const base: StudentCohortId[] =
+      activeCohort && activeCohort !== 'all'
+        ? [activeCohort]
+        : chapter.cohorts.length > 0
+          ? [...chapter.cohorts]
+          : ['class-12-jee'];
+    return expandWithDropperMirror(base, chapter.cohorts);
+  }, [activeCohort, chapter.cohorts]);
+
+  const suggestedSerial = useMemo(
+    () =>
+      generateNextPdfSerialCode({
+        subjectId: chapter.subjectId,
+        subjectName,
+        cohorts: syncPreview.cohorts,
+        existingSerials: existingMaterials.map((m) => m.serialCode ?? '').filter(Boolean),
+      }),
+    [chapter.subjectId, subjectName, syncPreview.cohorts, existingMaterials]
+  );
+
   const [category, setCategory] = useState<InlinePdfCategory>(normalizedDefaultCategory);
   const [title, setTitle] = useState(`${cleanChapterName} — ${normalizedDefaultCategory}`);
+  const [serialCode, setSerialCode] = useState(suggestedSerial);
   const [description, setDescription] = useState('');
   const [sourceMode, setSourceMode] = useState<'file' | 'url'>('file');
   const [file, setFile] = useState<File | null>(null);
@@ -120,18 +131,6 @@ export function ChapterAddPdfModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const authorizedEmail = isAdmin && isAuthorizedAdminEmail(firebaseUser?.email);
-
-  // Determine base target cohorts from the active selection + chapter cohorts,
-  // then auto-expand to mirror Class 11/12 <-> Dropper repositories without duplicates.
-  const syncPreview = useMemo(() => {
-    const base: StudentCohortId[] =
-      activeCohort && activeCohort !== 'all'
-        ? [activeCohort]
-        : chapter.cohorts.length > 0
-          ? [...chapter.cohorts]
-          : ['class-12-jee'];
-    return expandWithDropperMirror(base, chapter.cohorts);
-  }, [activeCohort, chapter.cohorts]);
 
   if (!authorizedEmail) {
     return null;
@@ -187,10 +186,13 @@ export function ChapterAddPdfModal({
         `Download ${title.trim()} (${category}) for ${cleanChapterName} (${subjectName}) on Prepskm.`
       ).slice(0, 300);
 
+      const finalSerialCode = normalizeSerialCode(serialCode) || suggestedSerial;
+
       if (sourceMode === 'file' && file) {
         await uploadPdfMaterialReliably({
           material: {
             id: materialId,
+            serialCode: finalSerialCode,
             title: title.trim(),
             slug: cleanSlug,
             seoSlug: cleanSlug,
@@ -217,6 +219,7 @@ export function ChapterAddPdfModal({
         await saveUrlMaterialReliably({
           material: {
             id: materialId,
+            serialCode: finalSerialCode,
             title: title.trim(),
             slug: cleanSlug,
             seoSlug: cleanSlug,
@@ -243,7 +246,7 @@ export function ChapterAddPdfModal({
         syncPreview.mirroredLabels.length > 0
           ? ` (Auto-synced to ${syncPreview.mirroredLabels.join(', ')})`
           : '';
-      onSuccess?.(`Published "${title.trim()}" into ${cleanChapterName}${mirrorSummary}`);
+      onSuccess?.(`Published "${title.trim()}" [${finalSerialCode}] into ${cleanChapterName}${mirrorSummary}`);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload PDF. Please retry.');
@@ -276,7 +279,7 @@ export function ChapterAddPdfModal({
               Add PDF to {badge.primaryBadge} · {cleanChapterName}
             </h2>
             <p className="text-xs text-slate-400">
-              {subjectName} · {isJeeTarget ? 'Latest-Only Policy: Notes, Mindmaps & DPPs' : 'Instant chapter publish with automatic Dropper synchronization'}
+              {subjectName} · Master 5-Section Pipeline · Auto-Sync + Unique Serial Number
             </p>
           </div>
           <button
@@ -292,9 +295,14 @@ export function ChapterAddPdfModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
           {/* Auto-Sync Mirroring Indicator */}
           <div className="rounded-xl border border-sky-500/25 bg-sky-950/25 px-3.5 py-2.5 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
-              <GitMerge className="w-4 h-4 shrink-0 text-sky-400" />
-              <span>Automatic Class 11/12 ↔ Dropper Sync Active</span>
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-sky-300">
+              <span className="inline-flex items-center gap-2">
+                <GitMerge className="w-4 h-4 shrink-0 text-sky-400" />
+                <span>Automatic Class 11/12 ↔ Dropper Sync Active</span>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-violet-500/20 border border-violet-400/35 font-mono text-[11px] font-bold text-violet-200">
+                SN: {normalizeSerialCode(serialCode) || suggestedSerial}
+              </span>
             </div>
             <p className="text-[11px] text-slate-300 leading-relaxed">
               This upload publishes once and mirrors automatically to:{' '}
@@ -307,7 +315,7 @@ export function ChapterAddPdfModal({
           {/* Resource Category */}
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Resource Category {isJeeTarget ? '(Latest Only: Notes · Mindmaps · DPPs)' : ''}
+              Resource Category (5-Section Master Blueprint)
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {categoryOptions.map((opt) => {
@@ -422,17 +430,31 @@ export function ChapterAddPdfModal({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Short Description (Optional)
-            </label>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. High-yield revision notes with NCERT highlights & solved examples"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#090F1D] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Admin Unique Serial Number
+              </label>
+              <input
+                type="text"
+                value={serialCode}
+                onChange={(e) => setSerialCode(e.target.value.toUpperCase())}
+                placeholder={suggestedSerial}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-violet-500/40 bg-[#090F1D] font-mono text-xs font-bold text-violet-200 placeholder:text-slate-500 focus:outline-none focus:border-violet-400"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Short Description (Optional)
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g. High-yield revision notes & solved examples"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#090F1D] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+              />
+            </div>
           </div>
 
           {submitting && (

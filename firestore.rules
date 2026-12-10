@@ -147,8 +147,9 @@ service cloud.firestore {
 
     function isValidMaterial(data, materialId) {
       return data.keys().hasAll(['id', 'title', 'subjectId', 'chapterId', 'sectionName', 'resourceType', 'cohorts', 'fileUrl', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'title', 'slug', 'seoSlug', 'seoKeywords', 'seoDescription', 'isPublished', 'subjectId', 'chapterId', 'sectionName', 'resourceType', 'mediaType', 'cohorts', 'fileUrl', 'thumbnailUrl', 'attachments', 'storagePath', 'fileName', 'fileSizeBytes', 'mimeType', 'durationMinutes', 'description', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'serialCode', 'title', 'slug', 'seoSlug', 'seoKeywords', 'seoDescription', 'isPublished', 'subjectId', 'chapterId', 'sectionName', 'resourceType', 'mediaType', 'cohorts', 'fileUrl', 'thumbnailUrl', 'attachments', 'storagePath', 'fileName', 'fileSizeBytes', 'mimeType', 'durationMinutes', 'description', 'uploadedBy', 'createdAt', 'updatedAt']) &&
         data.id == materialId &&
+        (!('serialCode' in data) || (data.serialCode is string && data.serialCode.size() <= 40)) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         (!('slug' in data) || (data.slug is string && data.slug.size() <= 140)) &&
         (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 400)) &&
@@ -211,7 +212,7 @@ service cloud.firestore {
 
     function isValidMockTest(data, testId) {
       return data.keys().hasAll(['id', 'title', 'destination', 'cohortId', 'examCategory', 'totalQuestions', 'totalMarks', 'durationMinutes', 'positiveMarks', 'negativeMarks', 'negativeMarkingEnabled', 'showSolutionsAfterSubmit', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'title', 'slug', 'seoDescription', 'isPublished', 'destination', 'cohortId', 'examCategory', 'examType', 'syllabus', 'instructions', 'subjectId', 'chapterId', 'subjectRanges', 'totalQuestions', 'totalMarks', 'durationMinutes', 'positiveMarks', 'negativeMarks', 'negativeMarkingEnabled', 'showSolutionsAfterSubmit', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'title', 'slug', 'seoDescription', 'isPublished', 'destination', 'cohortId', 'cohortIds', 'sourceMaterialId', 'sourceSerialCode', 'examCategory', 'examType', 'syllabus', 'instructions', 'subjectId', 'chapterId', 'subjectRanges', 'totalQuestions', 'totalMarks', 'durationMinutes', 'positiveMarks', 'negativeMarks', 'negativeMarkingEnabled', 'showSolutionsAfterSubmit', 'status', 'createdAt', 'updatedAt']) &&
         data.id == testId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         (!('slug' in data) || (data.slug is string && data.slug.size() <= 140)) &&
@@ -219,6 +220,9 @@ service cloud.firestore {
         (!('isPublished' in data) || data.isPublished is bool) &&
         data.destination in ['cbt-mock', 'dpp'] &&
         isValidCohortId(data.cohortId) &&
+        (!('cohortIds' in data) || isValidCohortList(data.cohortIds)) &&
+        (!('sourceMaterialId' in data) || (data.sourceMaterialId is string && data.sourceMaterialId.size() <= 128)) &&
+        (!('sourceSerialCode' in data) || (data.sourceSerialCode is string && data.sourceSerialCode.size() <= 40)) &&
         data.examCategory is string && data.examCategory.size() >= 1 && data.examCategory.size() <= 80 &&
         (!('examType' in data) || data.examType in ['JEE Main', 'JEE Advanced', 'NEET UG', 'Board Exam', 'Custom']) &&
         (!('syllabus' in data) || (data.syllabus is list && data.syllabus.size() <= 30)) &&

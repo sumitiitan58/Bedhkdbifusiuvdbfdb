@@ -16,27 +16,27 @@ export interface ChapterResourceTabMeta {
 export const CHAPTER_RESOURCE_TABS: ChapterResourceTabMeta[] = [
   {
     id: 'short-notes',
-    label: 'Short Notes',
-    shortLabel: 'Short Notes',
-    description: 'High-yield concise chapter notes & concept explanations',
+    label: 'Notes',
+    shortLabel: 'Notes',
+    description: 'NCERT line-by-line conceptual theory, derivations & Exam Hall Traps',
   },
   {
     id: 'formula-sheets',
     label: 'Formula Sheets',
     shortLabel: 'Formula Sheets',
-    description: 'Rapid-revision equations, identities & master formula PDFs',
+    description: '1-page A4 rapid-revision equations, reactions, diagram keys & formats',
   },
   {
     id: 'mind-maps',
-    label: 'Mind Maps / Revision PDFs',
-    shortLabel: 'Mind Maps & Revision',
-    description: 'Visual mind maps, reaction charts & quick revision sheets',
+    label: 'Mind Maps',
+    shortLabel: 'Mind Maps',
+    description: 'Visual flowcharts, reaction roadmaps & 5-minute active recall trees',
   },
   {
     id: 'chapter-pyqs',
-    label: 'Chapter PYQs',
-    shortLabel: 'Chapter PYQs',
-    description: 'Previous Year Questions, important problems & practice sheets',
+    label: 'PYQs / DPP',
+    shortLabel: 'PYQs / DPP',
+    description: 'Chapter-wise Past 10–15 Year PYQs & structured practice DPP PDFs',
   },
 ];
 
