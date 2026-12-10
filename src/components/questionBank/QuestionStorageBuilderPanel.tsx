@@ -16,6 +16,7 @@ import {
 } from '../../services/questionBankService';
 import {
   filterStoredQuestions,
+  pruneCascadeSelections,
   sampleBankQuestionsByType,
   type Difficulty,
   type QuestionType,
@@ -117,35 +118,32 @@ export function QuestionStorageBuilderPanel({
     [modeQuestions]
   );
 
-  const availableChapters = useMemo(() => {
-    const subSet = new Set(selectedSubjects.map((s) => s.toLowerCase()));
-    const filtered = subSet.size > 0
-      ? modeQuestions.filter((q) => subSet.has(q.subject.toLowerCase()))
-      : modeQuestions;
-    return Array.from(new Set(filtered.map((q) => q.chapter))).sort((a, b) => a.localeCompare(b));
-  }, [modeQuestions, selectedSubjects]);
+  const cascadeState = useMemo(
+    () =>
+      pruneCascadeSelections({
+        pool: modeQuestions,
+        selectedSubjects,
+        selectedChapters,
+        selectedTopics,
+      }),
+    [modeQuestions, selectedChapters, selectedSubjects, selectedTopics]
+  );
 
-  const availableTopics = useMemo(() => {
-    const subSet = new Set(selectedSubjects.map((s) => s.toLowerCase()));
-    const chapSet = new Set(selectedChapters.map((c) => c.toLowerCase()));
-    const filtered = modeQuestions.filter((q) => {
-      if (subSet.size > 0 && !subSet.has(q.subject.toLowerCase())) return false;
-      if (chapSet.size > 0 && !chapSet.has(q.chapter.toLowerCase())) return false;
-      return true;
-    });
-    return Array.from(new Set(filtered.map((q) => q.topic))).sort((a, b) => a.localeCompare(b));
-  }, [modeQuestions, selectedChapters, selectedSubjects]);
+  const availableChapters = cascadeState.availableChapters;
+  const availableTopics = cascadeState.availableTopics;
+  const effectiveChapters = cascadeState.prunedChapters;
+  const effectiveTopics = cascadeState.prunedTopics;
 
   const matchingPool = useMemo(
     () =>
       filterStoredQuestions(modeQuestions, {
         targetMode: mode,
         subjects: selectedSubjects,
-        chapters: selectedChapters,
-        topics: selectedTopics,
+        chapters: effectiveChapters,
+        topics: effectiveTopics,
         difficulties: selectedDifficulties,
       }),
-    [mode, modeQuestions, selectedChapters, selectedDifficulties, selectedSubjects, selectedTopics]
+    [effectiveChapters, effectiveTopics, mode, modeQuestions, selectedDifficulties, selectedSubjects]
   );
 
   const availableByType = useMemo(() => {
@@ -155,6 +153,52 @@ export function QuestionStorageBuilderPanel({
     });
     return map;
   }, [matchingPool]);
+
+  const handleToggleSubject = (sub: string) => {
+    playClick();
+    setErrorMsg(null);
+    const nextSubjects = selectedSubjects.includes(sub)
+      ? selectedSubjects.filter((item) => item !== sub)
+      : [...selectedSubjects, sub];
+    const nextCascade = pruneCascadeSelections({
+      pool: modeQuestions,
+      selectedSubjects: nextSubjects,
+      selectedChapters,
+      selectedTopics,
+    });
+    setSelectedSubjects(nextSubjects);
+    setSelectedChapters(nextCascade.prunedChapters);
+    setSelectedTopics(nextCascade.prunedTopics);
+  };
+
+  const handleToggleChapter = (chap: string) => {
+    playClick();
+    setErrorMsg(null);
+    const nextChapters = selectedChapters.includes(chap)
+      ? selectedChapters.filter((item) => item !== chap)
+      : [...selectedChapters, chap];
+    const nextCascade = pruneCascadeSelections({
+      pool: modeQuestions,
+      selectedSubjects,
+      selectedChapters: nextChapters,
+      selectedTopics,
+    });
+    setSelectedChapters(nextCascade.prunedChapters);
+    setSelectedTopics(nextCascade.prunedTopics);
+  };
+
+  const handleClearChapters = () => {
+    playClick();
+    setErrorMsg(null);
+    const nextCascade = pruneCascadeSelections({
+      pool: modeQuestions,
+      selectedSubjects,
+      selectedChapters: [],
+      selectedTopics,
+    });
+    setSelectedChapters([]);
+    setSelectedTopics(nextCascade.prunedTopics);
+  };
 
   const toggleItem = <T extends string>(list: T[], value: T, setter: (next: T[]) => void) => {
     playClick();
@@ -218,8 +262,8 @@ export function QuestionStorageBuilderPanel({
     const result = sampleBankQuestionsByType(modeQuestions, {
       targetMode: mode,
       subjects: selectedSubjects,
-      chapters: selectedChapters,
-      topics: selectedTopics,
+      chapters: effectiveChapters,
+      topics: effectiveTopics,
       difficulties: selectedDifficulties,
       countsByType: effectiveCounts,
     });
@@ -237,10 +281,10 @@ export function QuestionStorageBuilderPanel({
           ? `${selectedSubjects.length} Subjects`
           : 'Multi-Subject';
     const chapterLabel =
-      selectedChapters.length === 1
-        ? ` — ${selectedChapters[0]}`
-        : selectedChapters.length > 1
-          ? ` (${selectedChapters.length} Chapters)`
+      effectiveChapters.length === 1
+        ? ` — ${effectiveChapters[0]}`
+        : effectiveChapters.length > 1
+          ? ` (${effectiveChapters.length} Chapters)`
           : '';
 
     const durationMinutes =
@@ -327,14 +371,14 @@ export function QuestionStorageBuilderPanel({
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5" data-testid={`qbank-subjects-${mode.toLowerCase()}`}>
                 {availableSubjects.map((sub) => {
                   const active = selectedSubjects.includes(sub);
                   return (
                     <button
                       key={sub}
                       type="button"
-                      onClick={() => toggleItem(selectedSubjects, sub, setSelectedSubjects)}
+                      onClick={() => handleToggleSubject(sub)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
                         active
                           ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
@@ -389,29 +433,26 @@ export function QuestionStorageBuilderPanel({
             <div className="rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Chapters {selectedChapters.length > 0 ? `(${selectedChapters.length})` : `(All ${availableChapters.length})`}
+                  Chapters {effectiveChapters.length > 0 ? `(${effectiveChapters.length})` : `(All ${availableChapters.length})`}
                 </span>
-                {selectedChapters.length > 0 && (
+                {effectiveChapters.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedChapters([]);
-                      setSelectedTopics([]);
-                    }}
+                    onClick={handleClearChapters}
                     className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
                   >
                     Clear
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1" data-testid={`qbank-chapters-${mode.toLowerCase()}`}>
                 {availableChapters.map((chap) => {
-                  const active = selectedChapters.includes(chap);
+                  const active = effectiveChapters.includes(chap);
                   return (
                     <button
                       key={chap}
                       type="button"
-                      onClick={() => toggleItem(selectedChapters, chap, setSelectedChapters)}
+                      onClick={() => handleToggleChapter(chap)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -425,13 +466,13 @@ export function QuestionStorageBuilderPanel({
               </div>
             </div>
 
-            {/* Topics */}
+            {/* Topics (Dynamically cascaded from selected Subjects & Chapters) */}
             <div className="rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Topics {selectedTopics.length > 0 ? `(${selectedTopics.length})` : `(All ${availableTopics.length})`}
+                  Topics {effectiveTopics.length > 0 ? `(${effectiveTopics.length})` : `(All ${availableTopics.length})`}
                 </span>
-                {selectedTopics.length > 0 && (
+                {effectiveTopics.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedTopics([])}
@@ -441,14 +482,14 @@ export function QuestionStorageBuilderPanel({
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1" data-testid={`qbank-topics-${mode.toLowerCase()}`}>
                 {availableTopics.map((topic) => {
-                  const active = selectedTopics.includes(topic);
+                  const active = effectiveTopics.includes(topic);
                   return (
                     <button
                       key={topic}
                       type="button"
-                      onClick={() => toggleItem(selectedTopics, topic, setSelectedTopics)}
+                      onClick={() => toggleItem(effectiveTopics, topic, setSelectedTopics)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                         active
                           ? 'bg-indigo-600 border-indigo-600 text-white'

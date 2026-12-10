@@ -10,6 +10,7 @@ export interface QuestionMarksRule {
 
 export interface BundleQuestion {
   id: string;
+  chapter?: string; // optional per-question chapter for multi-chapter bundles
   type?: QuestionType; // default: 'SCQ'
   topic: string;
   difficulty: Difficulty;
@@ -22,7 +23,8 @@ export interface BundleQuestion {
 
 export interface QuestionBankBundle {
   schemaVersion?: string;
-  chapter: string;
+  chapter?: string; // optional when multi-chapter bundle uses chapters[] or per-question q.chapter
+  chapters?: string[]; // optional explicit list of chapters in a multi-chapter bundle
   subject: string;
   exam: string;
   targets?: TargetMode[]; // default: ['STORAGE', 'DPP', 'MOCK']
@@ -32,6 +34,7 @@ export interface QuestionBankBundle {
 
 export interface NormalizedBundleQuestion {
   id: string;
+  chapter: string;
   type: QuestionType;
   topic: string;
   difficulty: Difficulty;
@@ -46,6 +49,7 @@ export interface NormalizedQuestionBankBundle {
   schemaVersion: string;
   wasLegacyV1: boolean;
   chapter: string;
+  chapters: string[];
   subject: string;
   exam: string;
   targets: TargetMode[];
@@ -59,6 +63,7 @@ export interface StoredQuestionBankMeta {
   subject: string;
   subjectSlug: string;
   chapter: string;
+  chapters?: string[];
   chapterSlug: string;
   exam: string;
   targets: TargetMode[];
@@ -94,6 +99,7 @@ export interface BundleSummary {
   wasLegacyV1: boolean;
   subject: string;
   chapter: string;
+  chapters: string[];
   exam: string;
   targets: TargetMode[];
   totalQuestions: number;
@@ -229,10 +235,12 @@ export function summarizeNormalizedBundle(bundle: NormalizedQuestionBankBundle):
     HARD: 0,
   };
   const topicSet = new Set<string>();
+  const chapterSet = new Set<string>(bundle.chapters || []);
 
   for (const q of bundle.questions) {
     typeCounts[q.type] += 1;
     difficultyCounts[q.difficulty] += 1;
+    if (q.chapter) chapterSet.add(q.chapter);
     if (q.topic) topicSet.add(q.topic);
   }
 
@@ -241,6 +249,7 @@ export function summarizeNormalizedBundle(bundle: NormalizedQuestionBankBundle):
     wasLegacyV1: bundle.wasLegacyV1,
     subject: bundle.subject,
     chapter: bundle.chapter,
+    chapters: Array.from(chapterSet),
     exam: bundle.exam,
     targets: bundle.targets,
     totalQuestions: bundle.questions.length,
@@ -284,13 +293,28 @@ export function parseAndValidateQuestionBankBundle(params: {
 
   const raw = parsed as Partial<QuestionBankBundle>;
   const subject = typeof raw.subject === 'string' ? raw.subject.trim() : '';
-  const chapter = typeof raw.chapter === 'string' ? raw.chapter.trim() : '';
+  const topLevelChapter = typeof raw.chapter === 'string' ? raw.chapter.trim() : '';
+  const declaredChapters = Array.isArray(raw.chapters)
+    ? Array.from(
+        new Set(
+          raw.chapters
+            .map((c) => (typeof c === 'string' ? c.trim() : ''))
+            .filter(Boolean)
+        )
+      )
+    : [];
   const exam = typeof raw.exam === 'string' ? raw.exam.trim() : 'General';
 
   if (!subject) errors.push('Missing required field: "subject".');
-  if (!chapter) errors.push('Missing required field: "chapter".');
   if (!Array.isArray(raw.questions) || raw.questions.length === 0) {
     errors.push('Missing or empty "questions" array in questions.json.');
+  } else {
+    const anyQuestionHasChapter = raw.questions.some(
+      (q) => q && typeof q === 'object' && typeof q.chapter === 'string' && q.chapter.trim().length > 0
+    );
+    if (!topLevelChapter && !anyQuestionHasChapter && declaredChapters.length === 0) {
+      errors.push('Missing required field: "chapter" (or per-question "q.chapter" for multi-chapter bundles).');
+    }
   }
 
   if (errors.length > 0) {
@@ -358,7 +382,18 @@ export function parseAndValidateQuestionBankBundle(params: {
       : 'MEDIUM';
     const difficulty: Difficulty = VALID_DIFFICULTIES.has(rawDiff) ? rawDiff : 'MEDIUM';
 
-    const topic = typeof item.topic === 'string' && item.topic.trim() ? item.topic.trim() : chapter;
+    const questionChapter =
+      (typeof item.chapter === 'string' && item.chapter.trim()) ||
+      topLevelChapter ||
+      declaredChapters[0] ||
+      '';
+    if (!questionChapter) {
+      errors.push(`${label}: missing "chapter" (neither q.chapter nor top-level chapter is set).`);
+      return;
+    }
+
+    const topic =
+      typeof item.topic === 'string' && item.topic.trim() ? item.topic.trim() : questionChapter;
 
     // Validate answer by question type
     let normalizedAnswer: string | string[];
@@ -459,6 +494,7 @@ export function parseAndValidateQuestionBankBundle(params: {
 
     normalizedQuestions.push({
       id,
+      chapter: questionChapter,
       type,
       topic,
       difficulty,
@@ -490,10 +526,24 @@ export function parseAndValidateQuestionBankBundle(params: {
     return { ok: false, errors, warnings };
   }
 
+  // Register all unique chapters from bundleJson.chapters or per-question q.chapter values
+  const questionUniqueChapters = Array.from(new Set(normalizedQuestions.map((q) => q.chapter)));
+  const uniqueChapters =
+    declaredChapters.length > 0
+      ? Array.from(new Set([...declaredChapters, ...questionUniqueChapters]))
+      : questionUniqueChapters;
+
+  const displayChapter =
+    topLevelChapter ||
+    (uniqueChapters.length === 1
+      ? uniqueChapters[0]
+      : `${uniqueChapters.length} Chapters (${uniqueChapters.slice(0, 2).join(', ')}${uniqueChapters.length > 2 ? '…' : ''})`);
+
   const normalizedBundle: NormalizedQuestionBankBundle = {
     schemaVersion,
     wasLegacyV1,
-    chapter,
+    chapter: displayChapter,
+    chapters: uniqueChapters,
     subject,
     exam,
     targets,
@@ -795,4 +845,69 @@ export function sampleBankQuestionsByType(
   }
 
   return { sampled, availableByType, shortfalls };
+}
+
+/**
+ * Dynamic Subject -> Chapter -> Topic cascading filter helpers for Custom DPP & Mock Builder UI.
+ */
+export function getAvailableChaptersForSelection(
+  pool: StoredBankQuestion[],
+  selectedSubjects: string[]
+): string[] {
+  const subSet = new Set(selectedSubjects.map((s) => s.toLowerCase()));
+  const filtered =
+    subSet.size > 0
+      ? pool.filter((q) => subSet.has(q.subject.toLowerCase()))
+      : pool;
+  return Array.from(new Set(filtered.map((q) => q.chapter).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b)
+  );
+}
+
+export function getAvailableTopicsForSelection(
+  pool: StoredBankQuestion[],
+  selectedSubjects: string[],
+  selectedChapters: string[]
+): string[] {
+  const subSet = new Set(selectedSubjects.map((s) => s.toLowerCase()));
+  const chapSet = new Set(selectedChapters.map((c) => c.toLowerCase()));
+  const filtered = pool.filter((q) => {
+    if (subSet.size > 0 && !subSet.has(q.subject.toLowerCase())) return false;
+    if (chapSet.size > 0 && !chapSet.has(q.chapter.toLowerCase())) return false;
+    return true;
+  });
+  return Array.from(new Set(filtered.map((q) => q.topic).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b)
+  );
+}
+
+export function pruneCascadeSelections(params: {
+  pool: StoredBankQuestion[];
+  selectedSubjects: string[];
+  selectedChapters: string[];
+  selectedTopics: string[];
+}): {
+  availableChapters: string[];
+  availableTopics: string[];
+  prunedChapters: string[];
+  prunedTopics: string[];
+} {
+  const availableChapters = getAvailableChaptersForSelection(params.pool, params.selectedSubjects);
+  const availChapSet = new Set(availableChapters.map((c) => c.toLowerCase()));
+  const prunedChapters = params.selectedChapters.filter((c) => availChapSet.has(c.toLowerCase()));
+
+  const availableTopics = getAvailableTopicsForSelection(
+    params.pool,
+    params.selectedSubjects,
+    prunedChapters
+  );
+  const availTopicSet = new Set(availableTopics.map((t) => t.toLowerCase()));
+  const prunedTopics = params.selectedTopics.filter((t) => availTopicSet.has(t.toLowerCase()));
+
+  return {
+    availableChapters,
+    availableTopics,
+    prunedChapters,
+    prunedTopics,
+  };
 }

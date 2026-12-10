@@ -399,8 +399,20 @@ export function QuestionBankZipImporterPanel() {
                   <strong className="text-slate-800 dark:text-slate-200">
                     {parsedHandle.summary.targets.join(', ')}
                   </strong>{' '}
-                  · {parsedHandle.summary.topics.length} topics
+                  · {parsedHandle.summary.chapters.length} {parsedHandle.summary.chapters.length === 1 ? 'chapter' : 'chapters'} · {parsedHandle.summary.topics.length} topics
                 </p>
+                {parsedHandle.summary.chapters.length > 1 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {parsedHandle.summary.chapters.map((ch) => (
+                      <span
+                        key={ch}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
+                      >
+                        {ch}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2.5">
@@ -621,6 +633,24 @@ export function QuestionBankZipImporterPanel() {
                       </button>
                     )}
                   </div>
+
+                  {bank.chapters && bank.chapters.length > 1 && (
+                    <div className="flex flex-wrap gap-1">
+                      {bank.chapters.slice(0, 6).map((ch) => (
+                        <span
+                          key={ch}
+                          className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        >
+                          {ch}
+                        </span>
+                      ))}
+                      {bank.chapters.length > 6 && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-500">
+                          +{bank.chapters.length - 6} more
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                     <span className="inline-flex items-center gap-1 font-bold">

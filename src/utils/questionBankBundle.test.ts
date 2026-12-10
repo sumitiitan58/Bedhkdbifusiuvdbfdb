@@ -5,6 +5,7 @@ import {
   evaluateBankQuestionAnswer,
   evaluateBankSession,
   parseAndValidateQuestionBankBundle,
+  pruneCascadeSelections,
   sampleBankQuestionsByType,
   type StoredBankQuestion,
 } from './questionBankBundle';
@@ -235,4 +236,159 @@ test('filtering and per-type random sampling never repeats questions and respect
   assert.equal(sampled.sampled.length, 15);
   assert.equal(new Set(sampled.sampled.map((q) => q.id)).size, 15);
   assert.equal(sampled.sampled.some((q) => q.id === 'Q1'), false);
+});
+
+test('multi-chapter bundle preserves per-question q.chapter || bundleJson.chapter and registers all unique chapters', () => {
+  const multiChapterJson = JSON.stringify({
+    schemaVersion: '2.0',
+    subject: 'Physics',
+    chapter: 'JEE 2027 Complete Class 11 Physics Pack',
+    chapters: [
+      'Basic Maths & Vectors',
+      'Units and Measurements',
+      'Motion in a Straight Line (1D)',
+    ],
+    exam: 'JEE Main 2027',
+    totalQuestions: 4,
+    questions: [
+      {
+        id: 'Q1',
+        chapter: 'Basic Maths & Vectors',
+        type: 'SCQ',
+        topic: 'Dot & Cross Product',
+        difficulty: 'EASY',
+        answer: 'A',
+        questionImage: 'images/Q1_q.webp',
+        solutionImage: 'images/Q1_sol.webp',
+      },
+      {
+        id: 'Q2',
+        chapter: 'Units and Measurements',
+        type: 'NUMERICAL',
+        topic: 'Vernier Calipers',
+        difficulty: 'HARD',
+        answer: '2.46',
+        questionImage: 'images/Q2_q.webp',
+        solutionImage: 'images/Q2_sol.webp',
+      },
+      {
+        id: 'Q3',
+        chapter: 'Motion in a Straight Line (1D)',
+        type: 'SCQ',
+        topic: 'Kinematics Graphs',
+        difficulty: 'MEDIUM',
+        answer: 'C',
+        questionImage: 'images/Q3_q.webp',
+        solutionImage: 'images/Q3_sol.webp',
+      },
+      {
+        id: 'Q4',
+        // Omitted q.chapter -> falls back to top-level bundleJson.chapter
+        type: 'AR',
+        topic: 'General Physics',
+        difficulty: 'MEDIUM',
+        answer: 'B',
+        questionImage: 'images/Q4_q.webp',
+        solutionImage: 'images/Q4_sol.webp',
+      },
+    ],
+  });
+
+  const res = parseAndValidateQuestionBankBundle({
+    rawJsonText: multiChapterJson,
+    zipEntryPaths: [
+      'questions.json',
+      'images/Q1_q.webp',
+      'images/Q1_sol.webp',
+      'images/Q2_q.webp',
+      'images/Q2_sol.webp',
+      'images/Q3_q.webp',
+      'images/Q3_sol.webp',
+      'images/Q4_q.webp',
+      'images/Q4_sol.webp',
+    ],
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.bundle?.questions[0].chapter, 'Basic Maths & Vectors');
+  assert.equal(res.bundle?.questions[1].chapter, 'Units and Measurements');
+  assert.equal(res.bundle?.questions[2].chapter, 'Motion in a Straight Line (1D)');
+  assert.equal(res.bundle?.questions[3].chapter, 'JEE 2027 Complete Class 11 Physics Pack');
+  assert.deepEqual(res.summary?.chapters, [
+    'Basic Maths & Vectors',
+    'Units and Measurements',
+    'Motion in a Straight Line (1D)',
+    'JEE 2027 Complete Class 11 Physics Pack',
+  ]);
+});
+
+test('dynamic Subject -> Chapter -> Topic cascading filters topics and auto-deselects invalid topics', () => {
+  const pool: StoredBankQuestion[] = [
+    {
+      id: 'P1',
+      bankId: 'b1',
+      subject: 'Physics',
+      chapter: 'Basic Maths & Vectors',
+      topic: 'Dot & Cross Product',
+      difficulty: 'EASY',
+      type: 'SCQ',
+      answer: 'A',
+      marks: { correct: 4, wrong: -1 },
+      questionUrl: 'p1.webp',
+      solutionUrl: 'p1s.webp',
+      targets: ['STORAGE', 'DPP', 'MOCK'],
+      createdAt: '2026-12-10T00:00:00Z',
+    },
+    {
+      id: 'P2',
+      bankId: 'b1',
+      subject: 'Physics',
+      chapter: 'Units and Measurements',
+      topic: 'Vernier Calipers',
+      difficulty: 'HARD',
+      type: 'NUMERICAL',
+      answer: '2.46',
+      marks: { correct: 4, wrong: -1 },
+      questionUrl: 'p2.webp',
+      solutionUrl: 'p2s.webp',
+      targets: ['STORAGE', 'DPP', 'MOCK'],
+      createdAt: '2026-12-10T00:00:00Z',
+    },
+    {
+      id: 'C1',
+      bankId: 'b2',
+      subject: 'Chemistry',
+      chapter: 'Mole Concept',
+      topic: 'Limiting Reagent',
+      difficulty: 'MEDIUM',
+      type: 'SCQ',
+      answer: 'C',
+      marks: { correct: 4, wrong: -1 },
+      questionUrl: 'c1.webp',
+      solutionUrl: 'c1s.webp',
+      targets: ['STORAGE', 'DPP', 'MOCK'],
+      createdAt: '2026-12-10T00:00:00Z',
+    },
+  ];
+
+  // Selecting Subject = Physics (no chapter) shows only Physics topics
+  const physicsAll = pruneCascadeSelections({
+    pool,
+    selectedSubjects: ['Physics'],
+    selectedChapters: [],
+    selectedTopics: ['Limiting Reagent', 'Vernier Calipers'],
+  });
+  assert.deepEqual(physicsAll.availableChapters, ['Basic Maths & Vectors', 'Units and Measurements']);
+  assert.deepEqual(physicsAll.availableTopics, ['Dot & Cross Product', 'Vernier Calipers']);
+  assert.deepEqual(physicsAll.prunedTopics, ['Vernier Calipers']); // Chemistry topic pruned!
+
+  // Selecting Chapter = Basic Maths & Vectors immediately restricts Topics and deselects Vernier Calipers
+  const vectorsOnly = pruneCascadeSelections({
+    pool,
+    selectedSubjects: ['Physics'],
+    selectedChapters: ['Basic Maths & Vectors'],
+    selectedTopics: ['Vernier Calipers', 'Dot & Cross Product'],
+  });
+  assert.deepEqual(vectorsOnly.availableTopics, ['Dot & Cross Product']);
+  assert.deepEqual(vectorsOnly.prunedTopics, ['Dot & Cross Product']);
 });
