@@ -29,6 +29,7 @@ import { PdfQuestionExtractorPanel } from '../components/admin/PdfQuestionExtrac
 import { SupportInboxPanel } from '../components/admin/SupportInboxPanel';
 import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
 import { BulkAiPdfUploaderPanel } from '../components/admin/BulkAiPdfUploaderPanel';
+import { StorageRootZipProcessorPanel } from '../components/admin/StorageRootZipProcessorPanel';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../utils/cohortSync';
@@ -77,6 +78,7 @@ import type {
 } from '../types';
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
+  { id: 'storage-root-zips', label: 'Storage Root ZIPs', description: 'Unpack root .zip files → Master Blueprint' },
   { id: 'my-pdfs', label: 'My PDFs (Edit / Category)', description: 'View, categorize, edit & delete all PDFs' },
   { id: 'bulk-ai-upload', label: 'Bulk AI PDF Uploader', description: 'Upload 100+ PDFs with AI auto-sorting' },
   { id: 'analytics', label: 'Rank & Weightage Analytics', description: 'Percentile, colleges & high-yield map' },
@@ -110,7 +112,7 @@ export default function AdminPage() {
     isUsingStarterCatalog,
   } = usePlatformData();
 
-  const [activeTab, setActiveTab] = useState('bulk-ai-upload');
+  const [activeTab, setActiveTab] = useState('storage-root-zips');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [syncingJee, setSyncingJee] = useState(false);
@@ -2281,6 +2283,10 @@ export default function AdminPage() {
                   setActiveTab('uploads');
                 }}
               />
+            )}
+
+            {activeTab === 'storage-root-zips' && (
+              <StorageRootZipProcessorPanel subjects={subjects} chapters={chapters} />
             )}
 
             {activeTab === 'bulk-ai-upload' && (

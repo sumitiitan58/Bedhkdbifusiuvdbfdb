@@ -23,5 +23,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "api/_lib/runtime-globals.d.ts"]
+  "exclude": ["dist", "functions", "api/_lib/runtime-globals.d.ts"]
 }
