@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -31,6 +32,7 @@ import { AdminAnalyticsPanel } from '../components/admin/AdminAnalyticsPanel';
 import { BulkAiPdfUploaderPanel } from '../components/admin/BulkAiPdfUploaderPanel';
 import { StorageRootZipProcessorPanel } from '../components/admin/StorageRootZipProcessorPanel';
 import { QuestionBankZipImporterPanel } from '../components/admin/QuestionBankZipImporterPanel';
+import { AdminAppearancePanel } from '../components/admin/AdminAppearancePanel';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../utils/cohortSync';
@@ -79,8 +81,9 @@ import type {
 } from '../types';
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
+  { id: 'appearance', label: 'Theme & Navigation', description: 'Set default theme & layout for everyone' },
   { id: 'storage-root-zips', label: 'Storage Root ZIPs', description: 'Unpack root .zip files → Master Blueprint' },
-  { id: 'question-bank-zip', label: 'Question Bank ZIP Importer', description: 'Import v1/v2 Q-Bank .zip → Storage, DPP & Mock' },
+  { id: 'question-bank-zip', label: 'Question Bank ZIP Importer', description: 'Bulk multi-ZIP import → Storage, DPP & Mock' },
   { id: 'my-pdfs', label: 'My PDFs (Edit / Category)', description: 'View, categorize, edit & delete all PDFs' },
   { id: 'bulk-ai-upload', label: 'Bulk AI PDF Uploader', description: 'Upload 100+ PDFs with AI auto-sorting' },
   { id: 'analytics', label: 'Rank & Weightage Analytics', description: 'Percentile, colleges & high-yield map' },
@@ -114,7 +117,20 @@ export default function AdminPage() {
     isUsingStarterCatalog,
   } = usePlatformData();
 
-  const [activeTab, setActiveTab] = useState('storage-root-zips');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    initialTabParam && ADMIN_SECTIONS.some((s) => s.id === initialTabParam)
+      ? initialTabParam
+      : 'storage-root-zips'
+  );
+
+  useEffect(() => {
+    const requestedTab = searchParams.get('tab');
+    if (requestedTab && ADMIN_SECTIONS.some((s) => s.id === requestedTab) && requestedTab !== activeTab) {
+      setActiveTab(requestedTab);
+    }
+  }, [activeTab, searchParams]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [syncingJee, setSyncingJee] = useState(false);
@@ -1103,6 +1119,11 @@ export default function AdminPage() {
             onSelect={(id) => {
               playClick();
               setActiveTab(id);
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                next.set('tab', id);
+                return next;
+              }, { replace: true });
             }}
           />
 
@@ -2286,6 +2307,8 @@ export default function AdminPage() {
                 }}
               />
             )}
+
+            {activeTab === 'appearance' && <AdminAppearancePanel />}
 
             {activeTab === 'storage-root-zips' && (
               <StorageRootZipProcessorPanel subjects={subjects} chapters={chapters} />

@@ -2,37 +2,41 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Database,
   Download,
   FileArchive,
   Layers,
   Loader2,
+  Play,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
+  StopCircle,
   Trash2,
   Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import { ReusableCard } from '../ReusableCard';
 import { ReusableButton } from '../ReusableButton';
 import { useAuth } from '../../context/AuthContext';
+import { useQuestionBankImport, type ZipImportJob } from '../../context/QuestionBankImportContext';
 import { isAuthorizedAdminEmail } from '../../utils/cohortSync';
+import { formatZipBytes } from '../../utils/questionBankImportQueue';
 import {
   createSampleV2BundleZipBlob,
   deleteStoredQuestionBank,
   fetchStoredQuestionBanksAndQuestions,
-  importValidatedQuestionBankBundle,
-  inspectQuestionBankZipFile,
   QUESTION_BANKS_UPDATED_EVENT,
-  type BundleUploadProgress,
-  type ParsedZipBundleHandle,
 } from '../../services/questionBankService';
 import type {
   Difficulty,
   QuestionType,
   StoredQuestionBankMeta,
 } from '../../utils/questionBankBundle';
-import { playClick, playSuccess } from '../../utils/soundEffects';
+import { playClick } from '../../utils/soundEffects';
 
 const TYPE_META: Record<QuestionType, { label: string; color: string }> = {
   SCQ: { label: 'SCQ (Single Choice)', color: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
@@ -47,32 +51,50 @@ const DIFF_META: Record<Difficulty, { label: string; color: string }> = {
   HARD: { label: 'Hard', color: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' },
 };
 
-interface SampleCropPreview {
-  id: string;
-  type: QuestionType;
-  topic: string;
-  difficulty: Difficulty;
-  qUrl: string;
-  solUrl: string;
+function statusBadge(status: ZipImportJob['status']) {
+  switch (status) {
+    case 'queued':
+      return { label: 'Queued', cls: 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300' };
+    case 'validating':
+      return { label: 'Validating...', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' };
+    case 'ready':
+      return { label: 'Validated · Ready', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
+    case 'uploading':
+      return { label: 'Uploading in Background', cls: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' };
+    case 'completed':
+      return { label: 'Imported Live', cls: 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200' };
+    case 'cancelled':
+      return { label: 'Cancelled', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' };
+    case 'failed':
+      return { label: 'Validation / Upload Failed', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+  }
 }
 
 export function QuestionBankZipImporterPanel() {
   const { firebaseUser, isAdmin } = useAuth();
   const authorized = isAdmin && isAuthorizedAdminEmail(firebaseUser?.email);
 
+  const {
+    jobs,
+    summary,
+    lastFeedback,
+    clearFeedback,
+    enqueueZipFiles,
+    startBatchUpload,
+    uploadSingleJob,
+    retryJob,
+    cancelCurrentUpload,
+    cancelAllUploads,
+    removeJob,
+    clearCompletedJobs,
+    clearAllJobs,
+  } = useQuestionBankImport();
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cancelRef = useRef(false);
-
   const [dragActive, setDragActive] = useState(false);
-  const [inspecting, setInspecting] = useState(false);
-  const [parsedHandle, setParsedHandle] = useState<ParsedZipBundleHandle | null>(null);
-  const [samplePreviews, setSamplePreviews] = useState<SampleCropPreview[]>([]);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
-
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState<BundleUploadProgress | null>(null);
-  const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [autoUploadOnDrop, setAutoUploadOnDrop] = useState(false);
+  const [expandedJobIds, setExpandedJobIds] = useState<Record<string, boolean>>({});
+  const [localToast, setLocalToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [storedBanks, setStoredBanks] = useState<StoredQuestionBankMeta[]>([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
@@ -96,100 +118,12 @@ export function QuestionBankZipImporterPanel() {
     return () => window.removeEventListener(QUESTION_BANKS_UPDATED_EVENT, handler);
   }, [refreshBanks]);
 
-  // Revoke object URLs when sample previews change or unmount
-  useEffect(() => {
-    return () => {
-      samplePreviews.forEach((p) => {
-        if (p.qUrl.startsWith('blob:')) URL.revokeObjectURL(p.qUrl);
-        if (p.solUrl.startsWith('blob:')) URL.revokeObjectURL(p.solUrl);
-      });
-    };
-  }, [samplePreviews]);
-
-  const handleZipFile = async (file: File | null) => {
-    if (!file) return;
-    setToast(null);
-    setValidationErrors([]);
-    setValidationWarnings([]);
-    setParsedHandle(null);
-    setSamplePreviews([]);
-    setProgress(null);
-    setInspecting(true);
-
-    try {
-      const res = await inspectQuestionBankZipFile(file);
-      if (!res.ok) {
-        setValidationErrors(res.errors);
-        setValidationWarnings(res.warnings);
-        setToast({
-          type: 'err',
-          text: res.errors[0] || 'ZIP bundle validation failed.',
-        });
-        return;
-      }
-
-      setParsedHandle(res.handle);
-      setValidationWarnings(res.handle.warnings);
-
-      // Generate visual thumbnail previews for first 2 questions
-      const previews: SampleCropPreview[] = [];
-      for (const q of res.handle.bundle.questions.slice(0, 2)) {
-        const qPath = res.handle.resolvedImagePaths.get(q.questionImage) || q.questionImage;
-        const solPath = res.handle.resolvedImagePaths.get(q.solutionImage) || q.solutionImage;
-        const qFile = res.handle.zip.file(qPath);
-        const solFile = res.handle.zip.file(solPath);
-        if (qFile && solFile) {
-          const [qBlob, solBlob] = await Promise.all([qFile.async('blob'), solFile.async('blob')]);
-          previews.push({
-            id: q.id,
-            type: q.type,
-            topic: q.topic,
-            difficulty: q.difficulty,
-            qUrl: URL.createObjectURL(qBlob),
-            solUrl: URL.createObjectURL(solBlob),
-          });
-        }
-      }
-      setSamplePreviews(previews);
-      playSuccess();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to inspect ZIP bundle.';
-      setValidationErrors([msg]);
-      setToast({ type: 'err', text: msg });
-    } finally {
-      setInspecting(false);
-    }
-  };
-
-  const handleStartUpload = async () => {
-    if (!parsedHandle || !authorized) return;
-    playClick();
-    cancelRef.current = false;
-    setUploading(true);
-    setToast(null);
-
-    try {
-      const result = await importValidatedQuestionBankBundle({
-        handle: parsedHandle,
-        uploadedBy: firebaseUser?.email || 'admin@prepskm.in',
-        onProgress: (p) => setProgress(p),
-        shouldCancel: () => cancelRef.current,
-      });
-
-      playSuccess();
-      setToast({
-        type: 'ok',
-        text: `Imported "${result.bankMeta.chapter}" (${result.questions.length} questions) to Storage & Question Bank${result.retriedCount > 0 ? ` (${result.retriedCount} retries recovered)` : ''}. Available immediately in /dpp and /cbt-mocks!`,
-      });
-      setParsedHandle(null);
-      setSamplePreviews([]);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      await refreshBanks();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Upload failed.';
-      setToast({ type: 'err', text: msg });
-    } finally {
-      setUploading(false);
+  const handleSelectFiles = async (files: FileList | File[] | null) => {
+    if (!files || files.length === 0) return;
+    setLocalToast(null);
+    const added = await enqueueZipFiles(files, { autoUpload: autoUploadOnDrop });
+    if (added > 0 && fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -207,7 +141,7 @@ export function QuestionBankZipImporterPanel() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      setToast({
+      setLocalToast({
         type: 'err',
         text: err instanceof Error ? err.message : 'Failed to generate sample ZIP.',
       });
@@ -222,13 +156,13 @@ export function QuestionBankZipImporterPanel() {
     setDeletingBankId(bank.bankId);
     try {
       await deleteStoredQuestionBank(bank.bankId);
-      setToast({
+      setLocalToast({
         type: 'ok',
         text: `Removed Question Bank "${bank.chapter}" (${bank.totalQuestions} questions).`,
       });
       await refreshBanks();
     } catch (err) {
-      setToast({
+      setLocalToast({
         type: 'err',
         text: err instanceof Error ? err.message : 'Delete failed.',
       });
@@ -251,20 +185,22 @@ export function QuestionBankZipImporterPanel() {
     );
   }
 
+  const activeToast = localToast || lastFeedback;
+
   return (
-    <div className="space-y-6">
-      {/* Header Card */}
+    <div className="space-y-6" data-testid="question-bank-zip-importer-panel">
+      {/* Header & Bulk Dropzone Card */}
       <ReusableCard className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Universal Question Bank Bundle · v1.0 & v2.0
+              Bulk Multi-ZIP · Background Queue · Universal v1.0 &amp; v2.0
             </p>
             <h2 className="font-display text-2xl font-extrabold text-[#0F214D] dark:text-white mt-0.5">
-              Question Bank ZIP Bundle Importer
+              Question Bank Bulk ZIP Importer
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-              Import a standardized <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">.zip</code> containing <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">questions.json</code> and <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">images/*.webp</code> once — automatically powers Question Storage, Custom DPP Builder (<code className="text-xs">/dpp</code>), and NTA CBT Mocks (<code className="text-xs">/cbt-mocks</code>).
+              Drop or select <strong>multiple <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">.zip</code> bundles at once</strong>. Uploads run continuously in the background even if you switch Admin tabs or browse <code className="text-xs">/dpp</code> and <code className="text-xs">/cbt-mocks</code>.
             </p>
           </div>
           <ReusableButton
@@ -283,25 +219,38 @@ export function QuestionBankZipImporterPanel() {
         </div>
 
         {/* Inline Toast Banner */}
-        {toast && (
+        {activeToast && (
           <div
             role="status"
-            className={`rounded-xl px-4 py-3 text-sm font-medium flex items-start gap-2.5 border ${
-              toast.type === 'ok'
+            className={`rounded-xl px-4 py-3 text-sm font-medium flex items-start justify-between gap-2.5 border ${
+              activeToast.type === 'ok'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
                 : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
             }`}
           >
-            {toast.type === 'ok' ? (
-              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
-            ) : (
-              <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            )}
-            <span>{toast.text}</span>
+            <div className="flex items-start gap-2">
+              {activeToast.type === 'ok' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
+              )}
+              <span>{activeToast.text}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => {
+                setLocalToast(null);
+                clearFeedback();
+              }}
+              className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
-        {/* Dropzone */}
+        {/* Multi-ZIP Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -311,8 +260,9 @@ export function QuestionBankZipImporterPanel() {
           onDrop={(e) => {
             e.preventDefault();
             setDragActive(false);
-            const dropped = e.dataTransfer.files?.[0] ?? null;
-            void handleZipFile(dropped);
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              void handleSelectFiles(e.dataTransfer.files);
+            }
           }}
           className={`rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-colors ${
             dragActive
@@ -324,244 +274,423 @@ export function QuestionBankZipImporterPanel() {
             ref={fileInputRef}
             type="file"
             accept=".zip,application/zip"
+            multiple
+            data-testid="bulk-zip-file-input"
             className="hidden"
-            onChange={(e) => void handleZipFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => void handleSelectFiles(e.target.files)}
           />
           <FileArchive className="w-10 h-10 text-indigo-600 dark:text-indigo-400 mx-auto mb-3" />
           <h3 className="font-display text-base font-bold text-[#0F214D] dark:text-white">
-            Drop your Question Bank <span className="text-indigo-600 dark:text-indigo-400">.zip</span> bundle here
+            Drop one or multiple Question Bank{' '}
+            <span className="text-indigo-600 dark:text-indigo-400">.zip</span> bundles here
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-xl mx-auto">
-            Supports SCQ, MCQ (Multi-Correct with partial marking), NUMERICAL (with optional tolerance range), and Assertion–Reason (AR). Backward-compatible with v1.0 bundles.
+            Supports multi-chapter bundles, SCQ, MCQ (with partial marking), NUMERICAL (with tolerance), and Assertion–Reason (AR). Add more ZIPs anytime even while a background upload is running.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             <ReusableButton
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              disabled={inspecting || uploading}
             >
-              {inspecting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Upload className="w-4 h-4" />
-              )}
-              {inspecting ? 'Validating ZIP & Images...' : 'Select .zip Bundle'}
+              <Upload className="w-4 h-4" />
+              Select Multiple .zip Bundles
             </ReusableButton>
+
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700">
+              <input
+                type="checkbox"
+                checked={autoUploadOnDrop}
+                onChange={(e) => setAutoUploadOnDrop(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Auto-upload in background immediately after validation
+            </label>
           </div>
         </div>
 
-        {/* Validation Errors */}
-        {validationErrors.length > 0 && (
-          <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold text-sm">
-              <AlertTriangle className="w-4 h-4" />
-              Validation Failed ({validationErrors.length} {validationErrors.length === 1 ? 'issue' : 'issues'})
-            </div>
-            <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-rose-700 dark:text-rose-300">
-              {validationErrors.map((err, idx) => (
-                <li key={idx}>{err}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Validation Warnings */}
-        {validationWarnings.length > 0 && (
-          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs text-amber-800 dark:text-amber-200 space-y-1">
-            {validationWarnings.map((w, idx) => (
-              <p key={idx}>• {w}</p>
-            ))}
-          </div>
-        )}
-
-        {/* Validated Summary Preview */}
-        {parsedHandle && (
-          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-white dark:bg-[#0D1323] p-5 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div>
+        {/* Bulk Queue Toolbar & Overall Progress */}
+        {jobs.length > 0 && (
+          <div
+            data-testid="bulk-zip-queue-panel"
+            className="rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-white dark:bg-[#0D1323] p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                    Validated · Ready to Upload
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                    Schema v{parsedHandle.summary.schemaVersion}
-                    {parsedHandle.summary.wasLegacyV1 ? ' (v1.0 defaults applied)' : ''}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {(parsedHandle.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
-                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-[#0F214D] dark:text-white">
+                    Bulk Upload Queue ({jobs.length} {jobs.length === 1 ? 'ZIP' : 'ZIPs'})
+                  </h3>
+                  {summary.uploading > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Running in Background · {summary.overallPercent}%
+                    </span>
+                  )}
                 </div>
-                <h3 className="font-display text-xl font-extrabold text-[#0F214D] dark:text-white mt-1.5">
-                  {parsedHandle.summary.subject} — {parsedHandle.summary.chapter}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                  Exam: <strong className="text-slate-800 dark:text-slate-200">{parsedHandle.summary.exam}</strong> · Targets:{' '}
-                  <strong className="text-slate-800 dark:text-slate-200">
-                    {parsedHandle.summary.targets.join(', ')}
-                  </strong>{' '}
-                  · {parsedHandle.summary.chapters.length} {parsedHandle.summary.chapters.length === 1 ? 'chapter' : 'chapters'} · {parsedHandle.summary.topics.length} topics
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Ready: <strong>{summary.ready}</strong> · Uploading: <strong>{summary.uploading}</strong> · Completed: <strong>{summary.completed}</strong>
+                  {summary.failed > 0 ? (
+                    <>
+                      {' '}
+                      · Failed: <strong className="text-rose-600 dark:text-rose-400">{summary.failed}</strong>
+                    </>
+                  ) : null}
+                  {summary.totalQuestions > 0 ? (
+                    <>
+                      {' '}
+                      · Questions: <strong>{summary.completedQuestions}/{summary.totalQuestions}</strong>
+                    </>
+                  ) : null}
                 </p>
-                {parsedHandle.summary.chapters.length > 1 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {parsedHandle.summary.chapters.map((ch) => (
-                      <span
-                        key={ch}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
-                      >
-                        {ch}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
 
-              <div className="flex items-center gap-2.5">
-                {uploading ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {summary.ready > 0 && (
+                  <ReusableButton
+                    size="sm"
+                    onClick={() => {
+                      playClick();
+                      startBatchUpload();
+                    }}
+                  >
+                    <Play className="w-4 h-4" />
+                    {summary.uploading > 0
+                      ? `Queue All Ready (${summary.ready})`
+                      : `Upload All ${summary.ready} Ready ZIP${summary.ready === 1 ? '' : 's'} in Background`}
+                  </ReusableButton>
+                )}
+
+                {summary.uploading > 0 && (
                   <ReusableButton
                     variant="secondary"
                     size="sm"
                     onClick={() => {
-                      cancelRef.current = true;
+                      playClick();
+                      cancelAllUploads();
                     }}
                   >
-                    Cancel Upload
+                    <StopCircle className="w-4 h-4 text-rose-500" />
+                    Stop Batch
                   </ReusableButton>
-                ) : (
-                  <>
-                    <ReusableButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setParsedHandle(null);
-                        setSamplePreviews([]);
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                    >
-                      Clear
-                    </ReusableButton>
-                    <ReusableButton size="sm" onClick={handleStartUpload}>
-                      <Upload className="w-4 h-4" />
-                      Upload {parsedHandle.summary.totalQuestions} Questions ({parsedHandle.summary.totalQuestions * 2} WebPs)
-                    </ReusableButton>
-                  </>
+                )}
+
+                {(summary.completed > 0 || summary.cancelled > 0) && (
+                  <ReusableButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      playClick();
+                      clearCompletedJobs();
+                    }}
+                  >
+                    Clear Done
+                  </ReusableButton>
+                )}
+
+                {summary.uploading === 0 && (
+                  <ReusableButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      playClick();
+                      clearAllJobs();
+                    }}
+                  >
+                    Clear Queue
+                  </ReusableButton>
                 )}
               </div>
             </div>
 
-            {/* Breakdown Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 p-4 border border-slate-200/80 dark:border-slate-800">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Total Questions
-                </p>
-                <p className="font-display text-3xl font-extrabold text-[#0F214D] dark:text-white mt-1">
-                  {parsedHandle.summary.totalQuestions}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {parsedHandle.summary.totalQuestions * 2} verified image crops (batch concurrency = 10)
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 p-4 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Breakdown by Question Type
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['SCQ', 'MCQ', 'NUMERICAL', 'AR'] as QuestionType[]).map((t) => (
-                    <div
-                      key={t}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between ${TYPE_META[t].color}`}
-                    >
-                      <span>{t}</span>
-                      <span>{parsedHandle.summary.typeCounts[t]}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 p-4 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Breakdown by Difficulty
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(['EASY', 'MEDIUM', 'HARD'] as Difficulty[]).map((d) => (
-                    <div
-                      key={d}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 ${DIFF_META[d].color}`}
-                    >
-                      <span>{DIFF_META[d].label}</span>
-                      <span>{parsedHandle.summary.difficultyCounts[d]}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  Target path: <code className="font-mono">banks/{parsedHandle.summary.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-')}/...</code>
-                </p>
-              </div>
-            </div>
-
-            {/* Live Upload Progress Bar */}
-            {progress && (
-              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-[#0F214D] dark:text-white">
-                  <span className="flex items-center gap-2">
-                    {progress.phase !== 'done' && <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}
-                    {progress.phase === 'uploading-images'
-                      ? `Uploading WebP Crops (${progress.uploadedImages}/${progress.totalImages})`
-                      : progress.phase === 'writing-database'
-                        ? `Writing Question Bank Documents (${progress.writtenDocs}/${progress.totalDocs})`
-                        : 'Import Complete'}
+            {/* Batch Overall Progress Bar */}
+            {(summary.isWorking || summary.completed > 0) && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[#0F214D] dark:text-white">
+                  <span>
+                    Overall Batch Progress ({summary.completed}/{summary.total} ZIPs done)
                   </span>
-                  <span>{progress.percent}%</span>
+                  <span>{summary.overallPercent}%</span>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-200"
-                    style={{ width: `${progress.percent}%` }}
+                    className={`h-full transition-all duration-200 ${
+                      summary.isWorking ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${summary.overallPercent}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span className="truncate">{progress.currentItem}</span>
-                  {progress.retriedCount > 0 && (
-                    <span>Transient retries recovered: {progress.retriedCount}</span>
-                  )}
-                </div>
               </div>
             )}
 
-            {/* Visual Sample Crops Preview */}
-            {samplePreviews.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Verified Crop Preview (First {samplePreviews.length} Questions)
-                </p>
-                <div className="space-y-3">
-                  {samplePreviews.map((sp) => (
-                    <div
-                      key={sp.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/70 dark:bg-slate-900/50 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                        <span className="font-mono text-indigo-600 dark:text-indigo-400">{sp.id}</span>
-                        <span className={`px-2 py-0.5 rounded border ${TYPE_META[sp.type].color}`}>{sp.type}</span>
-                        <span className={`px-2 py-0.5 rounded ${DIFF_META[sp.difficulty].color}`}>{sp.difficulty}</span>
-                        <span className="text-slate-600 dark:text-slate-300">{sp.topic}</span>
+            {/* Individual Queued ZIP Cards */}
+            <div className="space-y-3">
+              {jobs.map((job) => {
+                const badge = statusBadge(job.status);
+                const isExpanded = Boolean(expandedJobIds[job.id]);
+                const h = job.handle;
+
+                return (
+                  <div
+                    key={job.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                          {h && (
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              v{h.summary.schemaVersion}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatZipBytes(job.fileSizeBytes)} · {job.fileName}
+                          </span>
+                        </div>
+
+                        {h ? (
+                          <>
+                            <h4 className="font-display text-base font-extrabold text-[#0F214D] dark:text-white">
+                              {h.summary.subject} — {h.summary.chapter}
+                            </h4>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                              Exam: <strong>{h.summary.exam}</strong> ·{' '}
+                              <strong>{h.summary.totalQuestions} Qs</strong> ({h.summary.totalQuestions * 2} WebPs) ·{' '}
+                              {h.summary.chapters.length} {h.summary.chapters.length === 1 ? 'chapter' : 'chapters'} ·{' '}
+                              {h.summary.topics.length} topics
+                            </p>
+                          </>
+                        ) : (
+                          <h4 className="font-display text-sm font-bold text-[#0F214D] dark:text-white truncate">
+                            {job.fileName}
+                          </h4>
+                        )}
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-2">
-                          <p className="text-[11px] font-bold text-slate-500 mb-1">Question (_q.webp)</p>
-                          <img src={sp.qUrl} alt={`${sp.id} question preview`} className="w-full max-h-44 object-contain" />
-                        </div>
-                        <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white p-2">
-                          <p className="text-[11px] font-bold text-emerald-700 mb-1">Solution (_sol.webp)</p>
-                          <img src={sp.solUrl} alt={`${sp.id} solution preview`} className="w-full max-h-44 object-contain" />
-                        </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {job.status === 'ready' && (
+                          <ReusableButton
+                            size="sm"
+                            onClick={() => {
+                              playClick();
+                              uploadSingleJob(job.id);
+                            }}
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            Upload
+                          </ReusableButton>
+                        )}
+                        {job.status === 'uploading' && (
+                          <ReusableButton
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              playClick();
+                              cancelCurrentUpload();
+                            }}
+                          >
+                            Cancel
+                          </ReusableButton>
+                        )}
+                        {(job.status === 'failed' || job.status === 'cancelled') && (
+                          <ReusableButton
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              playClick();
+                              void retryJob(job.id);
+                            }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Retry
+                          </ReusableButton>
+                        )}
+                        {h && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedJobIds((prev) => ({
+                                ...prev,
+                                [job.id]: !prev[job.id],
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <>
+                                Hide Preview <ChevronUp className="w-3.5 h-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                Details <ChevronDown className="w-3.5 h-3.5" />
+                              </>
+                            )}
+                          </button>
+                        )}
+                        {job.status !== 'uploading' && (
+                          <button
+                            type="button"
+                            aria-label={`Remove ${job.fileName}`}
+                            onClick={() => removeJob(job.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+
+                    {/* Multi-Chapter Chips */}
+                    {h && h.summary.chapters.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {h.summary.chapters.map((ch) => (
+                          <span
+                            key={ch}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
+                          >
+                            {ch}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Per-ZIP Upload Progress Bar */}
+                    {job.progress && (job.status === 'uploading' || job.status === 'completed') && (
+                      <div className="rounded-lg border border-indigo-200/70 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/25 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold text-[#0F214D] dark:text-white">
+                          <span className="flex items-center gap-1.5 truncate">
+                            {job.status === 'uploading' && (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />
+                            )}
+                            {job.progress.phase === 'uploading-images'
+                              ? `Uploading WebP Crops (${job.progress.uploadedImages}/${job.progress.totalImages})`
+                              : job.progress.phase === 'writing-database'
+                                ? `Writing Question Documents (${job.progress.writtenDocs}/${job.progress.totalDocs})`
+                                : `Imported ${job.progress.totalDocs} Questions Live`}
+                          </span>
+                          <span className="shrink-0">{job.progress.percent}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-200 ${
+                              job.status === 'completed'
+                                ? 'bg-emerald-500'
+                                : 'bg-indigo-600 dark:bg-indigo-400'
+                            }`}
+                            style={{ width: `${job.progress.percent}%` }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                          {job.progress.currentItem}
+                          {job.progress.retriedCount > 0
+                            ? ` · ${job.progress.retriedCount} retries recovered`
+                            : ''}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Validation Errors / Warnings */}
+                    {job.errors.length > 0 && (
+                      <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-3 space-y-1">
+                        <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold text-xs">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>
+                            {job.errors.length} {job.errors.length === 1 ? 'Issue' : 'Issues'}
+                          </span>
+                        </div>
+                        <ul className="list-disc pl-4 space-y-0.5 text-xs text-rose-700 dark:text-rose-300">
+                          {job.errors.slice(0, 6).map((err, idx) => (
+                            <li key={idx}>{err}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {job.warnings.length > 0 && (
+                      <div className="rounded-lg border border-amber-300/80 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-800 dark:text-amber-200 space-y-0.5">
+                        {job.warnings.map((w, idx) => (
+                          <p key={idx}>• {w}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Expandable Breakdown + Sample Crops Preview */}
+                    {isExpanded && h && (
+                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="rounded-lg bg-white dark:bg-slate-950/60 p-3 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Breakdown by Type
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(['SCQ', 'MCQ', 'NUMERICAL', 'AR'] as QuestionType[]).map((t) => (
+                                <div
+                                  key={t}
+                                  className={`px-2 py-1 rounded border text-xs font-bold flex items-center justify-between ${TYPE_META[t].color}`}
+                                >
+                                  <span>{t}</span>
+                                  <span>{h.summary.typeCounts[t]}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-white dark:bg-slate-950/60 p-3 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Breakdown by Difficulty
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(['EASY', 'MEDIUM', 'HARD'] as Difficulty[]).map((d) => (
+                                <div
+                                  key={d}
+                                  className={`px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1.5 ${DIFF_META[d].color}`}
+                                >
+                                  <span>{DIFF_META[d].label}</span>
+                                  <span>{h.summary.difficultyCounts[d]}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {job.samplePreviews.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Verified Crop Preview (First {job.samplePreviews.length} Questions)
+                            </p>
+                            {job.samplePreviews.map((sp) => (
+                              <div
+                                key={sp.id}
+                                className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 bg-white dark:bg-slate-950/60 space-y-2"
+                              >
+                                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                                  <span className="font-mono text-indigo-600 dark:text-indigo-400">{sp.id}</span>
+                                  <span className={`px-2 py-0.5 rounded border ${TYPE_META[sp.type].color}`}>{sp.type}</span>
+                                  <span className={`px-2 py-0.5 rounded ${DIFF_META[sp.difficulty].color}`}>{sp.difficulty}</span>
+                                  <span className="text-slate-600 dark:text-slate-300">{sp.topic}</span>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                  <div className="rounded border border-slate-200 dark:border-slate-700 bg-white p-2">
+                                    <p className="text-[10px] font-bold text-slate-500 mb-1">Question (_q.webp)</p>
+                                    <img src={sp.qUrl} alt={`${sp.id} question preview`} className="w-full max-h-40 object-contain" />
+                                  </div>
+                                  <div className="rounded border border-slate-200 dark:border-slate-700 bg-white p-2">
+                                    <p className="text-[10px] font-bold text-emerald-700 mb-1">Solution (_sol.webp)</p>
+                                    <img src={sp.solUrl} alt={`${sp.id} solution preview`} className="w-full max-h-40 object-contain" />
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </ReusableCard>
@@ -588,7 +717,7 @@ export function QuestionBankZipImporterPanel() {
           </div>
         ) : storedBanks.length === 0 ? (
           <div className="py-8 text-center text-sm text-slate-500">
-            No question banks stored yet. Upload a .zip bundle above to populate Storage, /dpp, and /cbt-mocks.
+            No question banks stored yet. Upload one or more .zip bundles above to populate Storage, /dpp, and /cbt-mocks.
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -623,7 +752,7 @@ export function QuestionBankZipImporterPanel() {
                         onClick={() => void handleDeleteBank(bank)}
                         disabled={deletingBankId === bank.bankId}
                         aria-label={`Delete ${bank.chapter}`}
-                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       >
                         {deletingBankId === bank.bankId ? (
                           <Loader2 className="w-4 h-4 animate-spin" />

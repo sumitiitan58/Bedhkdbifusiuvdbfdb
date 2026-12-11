@@ -25,6 +25,7 @@ import {
   saveAppearanceDefaults,
   subscribeAppearanceDefaults,
 } from '../services/firestoreService';
+import { useAuth } from './AuthContext';
 
 export type BackdropThemeId = 'nebula' | 'emerald' | 'solar' | 'arctic';
 
@@ -73,9 +74,10 @@ export interface ThemeContextValue {
   setLayoutStyle: (layoutId: LayoutStyleId) => void;
   resetLayoutStyle: () => void;
 
-  /** Admin-configurable live global site defaults (synced via Firestore platformSettings/appearance) */
+  /** Admin-configurable live global site defaults (synced via Firebase RTDB + Firestore) */
   siteDefaultTheme: ThemeId;
   siteDefaultLayoutStyle: LayoutStyleId;
+  canCustomizeAppearance: boolean;
   savingSiteDefaults: boolean;
   saveSiteAppearanceDefaults: (
     themeId: ThemeId,
@@ -199,23 +201,28 @@ function getInitialLiteMode(): boolean {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
+  const { isAdmin } = useAuth();
   const [siteDefaultTheme, setSiteDefaultTheme] = useState<ThemeId>(getCachedSiteDefaultTheme);
   const [siteDefaultLayoutStyle, setSiteDefaultLayoutStyle] = useState<LayoutStyleId>(
     getCachedSiteDefaultLayout
   );
   const [savingSiteDefaults, setSavingSiteDefaults] = useState(false);
 
-  const [activeTheme, setActiveThemeState] = useState<ThemeId>(getInitialActiveTheme);
-  const [layoutStyle, setLayoutStyleState] = useState<LayoutStyleId>(getInitialLayoutStyle);
+  const [activeTheme, setActiveThemeState] = useState<ThemeId>(getCachedSiteDefaultTheme);
+  const [layoutStyle, setLayoutStyleState] = useState<LayoutStyleId>(getCachedSiteDefaultLayout);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState<boolean>(false);
   const [backdropTheme, setBackdropThemeState] = useState<BackdropThemeId>(getInitialBackdropTheme);
   const [liteMode, setLiteModeState] = useState<boolean>(getInitialLiteMode);
 
-  const activeThemeConfig = useMemo(() => getThemeById(activeTheme), [activeTheme]);
-  const activeLayoutConfig = useMemo(() => getLayoutStyleById(layoutStyle), [layoutStyle]);
+  // Non-admin visitors always receive the Admin's live global Theme & Navigation Layout
+  const effectiveTheme: ThemeId = isAdmin ? activeTheme : siteDefaultTheme;
+  const effectiveLayoutStyle: LayoutStyleId = isAdmin ? layoutStyle : siteDefaultLayoutStyle;
+
+  const activeThemeConfig = useMemo(() => getThemeById(effectiveTheme), [effectiveTheme]);
+  const activeLayoutConfig = useMemo(() => getLayoutStyleById(effectiveLayoutStyle), [effectiveLayoutStyle]);
   const theme: ThemeMode = activeThemeConfig.baseMode;
 
-  // Live subscription to Admin-configured site-wide defaults in Firestore (platformSettings/appearance)
+  // Live subscription to Admin-configured site-wide defaults (Firebase RTDB + Firestore)
   useEffect(() => {
     const unsub = subscribeAppearanceDefaults((remote) => {
       const nextTheme: ThemeId =
@@ -237,19 +244,35 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         // ignore storage quota errors
       }
 
-      if (!hasUserThemeOverride()) {
+      if (!isAdmin || !hasUserThemeOverride()) {
         setActiveThemeState(nextTheme);
       }
-      if (!hasUserLayoutOverride()) {
+      if (!isAdmin || !hasUserLayoutOverride()) {
         setLayoutStyleState(nextLayout);
       }
     });
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
+
+  // If user signs out of Admin, immediately snap back to the live site-wide defaults and close studio
+  useEffect(() => {
+    if (!isAdmin) {
+      setIsThemeStudioOpen(false);
+      setActiveThemeState(siteDefaultTheme);
+      setLayoutStyleState(siteDefaultLayoutStyle);
+    } else {
+      if (hasUserThemeOverride()) {
+        setActiveThemeState(getInitialActiveTheme());
+      }
+      if (hasUserLayoutOverride()) {
+        setLayoutStyleState(getInitialLayoutStyle());
+      }
+    }
+  }, [isAdmin, siteDefaultTheme, siteDefaultLayoutStyle]);
 
   useEffect(() => {
     const root = document.documentElement;
-    const config = getThemeById(activeTheme);
+    const config = getThemeById(effectiveTheme);
 
     if (config.isDark) {
       root.classList.add('dark');
@@ -275,18 +298,18 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     } catch {
       // Ignore storage quota errors
     }
-  }, [activeTheme]);
+  }, [effectiveTheme]);
 
   useEffect(() => {
     const root = document.documentElement;
-    const config = getLayoutStyleById(layoutStyle);
+    const config = getLayoutStyleById(effectiveLayoutStyle);
     root.setAttribute('data-layout-style', config.id);
     try {
       window.localStorage.setItem(LAYOUT_STORAGE_KEY, config.id);
     } catch {
       // Ignore storage quota errors
     }
-  }, [layoutStyle]);
+  }, [effectiveLayoutStyle]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -307,15 +330,19 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
   }, [liteMode]);
 
-  const setActiveTheme = useCallback((themeId: ThemeId) => {
-    const resolved = getThemeById(themeId).id;
-    try {
-      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
-    } catch {
-      // ignore
-    }
-    setActiveThemeState(resolved);
-  }, []);
+  const setActiveTheme = useCallback(
+    (themeId: ThemeId) => {
+      if (!isAdmin) return;
+      const resolved = getThemeById(themeId).id;
+      try {
+        window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setActiveThemeState(resolved);
+    },
+    [isAdmin]
+  );
 
   const resetTheme = useCallback(() => {
     try {
@@ -327,6 +354,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   }, [siteDefaultTheme]);
 
   const randomizeTheme = useCallback(() => {
+    if (!isAdmin) return siteDefaultTheme;
     try {
       window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
     } catch {
@@ -338,17 +366,21 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       return nextId;
     });
     return nextId;
-  }, [siteDefaultTheme]);
+  }, [isAdmin, siteDefaultTheme]);
 
-  const setLayoutStyle = useCallback((layoutId: LayoutStyleId) => {
-    const resolved = getLayoutStyleById(layoutId).id;
-    try {
-      window.localStorage.setItem(LAYOUT_USER_OVERRIDE_KEY, '1');
-    } catch {
-      // ignore
-    }
-    setLayoutStyleState(resolved);
-  }, []);
+  const setLayoutStyle = useCallback(
+    (layoutId: LayoutStyleId) => {
+      if (!isAdmin) return;
+      const resolved = getLayoutStyleById(layoutId).id;
+      try {
+        window.localStorage.setItem(LAYOUT_USER_OVERRIDE_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setLayoutStyleState(resolved);
+    },
+    [isAdmin]
+  );
 
   const resetLayoutStyle = useCallback(() => {
     try {
@@ -389,24 +421,35 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     []
   );
 
-  const openThemeStudio = useCallback(() => setIsThemeStudioOpen(true), []);
+  const openThemeStudio = useCallback(() => {
+    if (!isAdmin) return;
+    setIsThemeStudioOpen(true);
+  }, [isAdmin]);
   const closeThemeStudio = useCallback(() => setIsThemeStudioOpen(false), []);
-  const toggleThemeStudio = useCallback(() => setIsThemeStudioOpen((v) => !v), []);
+  const toggleThemeStudio = useCallback(() => {
+    if (!isAdmin) return;
+    setIsThemeStudioOpen((v) => !v);
+  }, [isAdmin]);
 
-  const setTheme = useCallback((mode: ThemeMode) => {
-    try {
-      window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
-    } catch {
-      // ignore
-    }
-    setActiveThemeState((prev) => {
-      const current = getThemeById(prev);
-      if (current.baseMode === mode) return prev;
-      return getDefaultThemeForMode(mode);
-    });
-  }, []);
+  const setTheme = useCallback(
+    (mode: ThemeMode) => {
+      if (!isAdmin) return;
+      try {
+        window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setActiveThemeState((prev) => {
+        const current = getThemeById(prev);
+        if (current.baseMode === mode) return prev;
+        return getDefaultThemeForMode(mode);
+      });
+    },
+    [isAdmin]
+  );
 
   const toggleTheme = useCallback(() => {
+    if (!isAdmin) return;
     try {
       window.localStorage.setItem(THEME_USER_OVERRIDE_KEY, '1');
     } catch {
@@ -418,7 +461,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       if (currentMode === 'sepia') return getDefaultThemeForMode('dark');
       return getDefaultThemeForMode('light');
     });
-  }, []);
+  }, [isAdmin]);
 
   const setBackdropTheme = useCallback((next: BackdropThemeId) => {
     setBackdropThemeState(next);
@@ -442,27 +485,28 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      activeTheme,
+      activeTheme: effectiveTheme,
       activeThemeConfig,
       setActiveTheme,
       resetTheme,
       randomizeTheme,
-      isThemeStudioOpen,
+      isThemeStudioOpen: isAdmin && isThemeStudioOpen,
       openThemeStudio,
       closeThemeStudio,
       toggleThemeStudio,
-      layoutStyle,
+      layoutStyle: effectiveLayoutStyle,
       activeLayoutConfig,
       setLayoutStyle,
       resetLayoutStyle,
       siteDefaultTheme,
       siteDefaultLayoutStyle,
+      canCustomizeAppearance: isAdmin,
       savingSiteDefaults,
       saveSiteAppearanceDefaults,
       theme,
       setTheme,
       toggleTheme,
-      uiStyle: activeTheme,
+      uiStyle: effectiveTheme,
       uiStylePreset: activeThemeConfig,
       setUiStyle: setActiveTheme,
       resetUiStyle: resetTheme,
@@ -474,16 +518,17 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       toggleLiteMode,
     }),
     [
-      activeTheme,
+      effectiveTheme,
       activeThemeConfig,
       setActiveTheme,
       resetTheme,
       randomizeTheme,
+      isAdmin,
       isThemeStudioOpen,
       openThemeStudio,
       closeThemeStudio,
       toggleThemeStudio,
-      layoutStyle,
+      effectiveLayoutStyle,
       activeLayoutConfig,
       setLayoutStyle,
       resetLayoutStyle,

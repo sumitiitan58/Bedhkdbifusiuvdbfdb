@@ -16,7 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import { THEMES } from '../config/themes';
 import { useAuth } from '../context/AuthContext';
 import { usePrepskm2 } from '../context/Prepskm2Context';
-import { requestPrepsAiImageAnalysis } from '../services/geminiClient';
+import { requestPrepsAiChat, requestPrepsAiImageAnalysis } from '../services/geminiClient';
 import {
   PREPSBOT_CAPABILITY_GROUPS,
   detectBuddyWakeWord,
@@ -367,7 +367,7 @@ export function FloatingPrepsBot() {
     liteMode,
     toggleLiteMode,
   } = useTheme();
-  const { cohortId, selectCohort } = useAuth();
+  const { cohortId, selectCohort, isAdmin } = useAuth();
   const { toggleZenMode, setCommandPaletteOpen } = usePrepskm2();
 
   const [awake, setAwake] = useState(false);
@@ -591,35 +591,55 @@ export function FloatingPrepsBot() {
           return true;
 
         case 'set-theme':
+          if (!isAdmin) {
+            showWhisper('Bhai, site theme aur navigation sirf Prepskm Admin change kar sakte hain!');
+            return true;
+          }
           playSuccess();
           setActiveTheme(action.themeId);
-          showWhisper(`${action.label} theme laga diya bhai, kaisa lag raha hai?`);
+          showWhisper(`${action.label} theme preview laga diya Admin!`);
           return true;
 
         case 'random-theme': {
+          if (!isAdmin) {
+            showWhisper('Bhai, site theme aur navigation sirf Prepskm Admin change kar sakte hain!');
+            return true;
+          }
           playSuccess();
           const nextId = randomizeTheme();
           const nextName = THEMES.find((t) => t.id === nextId)?.name || nextId;
-          showWhisper(`Surprise! ${nextName} theme laga diya dost!`);
+          showWhisper(`Surprise! ${nextName} theme preview laga diya!`);
           return true;
         }
 
         case 'set-mode':
+          if (!isAdmin) {
+            showWhisper('Bhai, site theme aur navigation sirf Prepskm Admin change kar sakte hain!');
+            return true;
+          }
           playSuccess();
           setTheme(action.mode);
-          showWhisper(`${action.mode.toUpperCase()} mode on kar diya bhai!`);
+          showWhisper(`${action.mode.toUpperCase()} mode preview on kar diya!`);
           return true;
 
         case 'open-theme-studio':
+          if (!isAdmin) {
+            showWhisper('Bhai, site theme aur navigation sirf Prepskm Admin change kar sakte hain!');
+            return true;
+          }
           playClick();
           openThemeStudio();
-          showWhisper('Theme Studio khol diya — apni pasand ka style chun le!');
+          showWhisper('Admin Theme Studio khol diya!');
           return true;
 
         case 'set-layout':
+          if (!isAdmin) {
+            showWhisper('Bhai, navigation layout sirf Prepskm Admin change kar sakte hain!');
+            return true;
+          }
           playSuccess();
           setLayoutStyle(action.layoutId);
-          showWhisper(`${action.label} layout set kar diya bhai!`);
+          showWhisper(`${action.label} layout preview set kar diya!`);
           return true;
 
         case 'toggle-zen':
@@ -689,6 +709,7 @@ export function FloatingPrepsBot() {
     [
       downloadScreenshot,
       handleCaptureScreenshot,
+      isAdmin,
       lastScreenshot,
       liteMode,
       navigate,
@@ -720,48 +741,31 @@ export function FloatingPrepsBot() {
       const handledLocally = await runDirectAction(clean, true);
       if (handledLocally) return;
 
-      // 2. Otherwise stream natural voice-friend reply from /api/buddy/instant
+      // 2. Otherwise talk via the EXACT SAME Preps AI API (/api/chat -> /api/preps-ai -> /api/gemini/chat)
       const wake = detectBuddyWakeWord(clean);
       const userPrompt = (wake.woke && wake.remainder ? wake.remainder : clean).trim();
 
       setBusy(true);
       setCaption('Soch raha hoon bhai...');
       try {
-        const res = await fetch('/api/buddy/instant', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: userPrompt,
-            history: historyRef.current.slice(-6),
+        const prepsAiHistory = historyRef.current.slice(-6).map((turn) => ({
+          role: turn.role === 'model' ? ('assistant' as const) : ('user' as const),
+          text: turn.text,
+        }));
+
+        const data = await requestPrepsAiChat({
+          message: userPrompt,
+          history: prepsAiHistory,
+          voiceMode: true,
+          studentContext: {
+            buddyMode: true,
             currentPath: location.pathname,
             cohortId,
-          }),
+            isAdmin,
+          },
         });
 
-        if (!res.ok) {
-          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(errJson?.error || `Buddy network issue (${res.status})`);
-        }
-
-        let accumulated = '';
-        if (res.body && typeof res.body.getReader === 'function') {
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            accumulated += decoder.decode(value, { stream: true });
-            const liveClean = extractEmbeddedBuddyCommand(accumulated).spokenText;
-            if (liveClean) {
-              setCaption(liveClean);
-            }
-          }
-          accumulated += decoder.decode();
-        } else {
-          accumulated = await res.text();
-        }
-
-        const { command, spokenText } = extractEmbeddedBuddyCommand(accumulated);
+        const { command, spokenText } = extractEmbeddedBuddyCommand(data.reply || '');
         const finalText = spokenText || 'Done bhai!';
 
         historyRef.current = [
@@ -770,7 +774,7 @@ export function FloatingPrepsBot() {
           { role: 'model', text: finalText },
         ];
 
-        // Execute embedded [CMD:...] action if Gemini inferred an indirect command!
+        // Execute embedded [CMD:...] action if Preps AI inferred an indirect command
         if (command) {
           await runDirectAction(command, true);
         }
@@ -786,7 +790,7 @@ export function FloatingPrepsBot() {
         setBusy(false);
       }
     },
-    [cohortId, location.pathname, runDirectAction, scheduleAutoSleep, showWhisper]
+    [cohortId, isAdmin, location.pathname, runDirectAction, scheduleAutoSleep, showWhisper]
   );
 
   useEffect(() => {
@@ -1080,7 +1084,9 @@ export function FloatingPrepsBot() {
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          {PREPSBOT_CAPABILITY_GROUPS.map((group) => (
+          {PREPSBOT_CAPABILITY_GROUPS.filter(
+            (group) => group.id !== 'themes' || isAdmin
+          ).map((group) => (
             <div key={group.id} className="space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-wider preps-text-secondary">
                 {group.title}

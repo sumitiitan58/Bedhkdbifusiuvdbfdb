@@ -15,8 +15,9 @@ import {
   type Query,
   type DocumentData,
 } from 'firebase/firestore';
+import { onValue, ref as rtdbRef, set as rtdbSet } from 'firebase/database';
 import { deleteObject, ref } from 'firebase/storage';
-import { db, handleFirestoreError, OperationType, storage } from '../firebase/config';
+import { db, handleFirestoreError, OperationType, rtdb, storage } from '../firebase/config';
 import type {
   ChapterRecord,
   ClassGroupRecord,
@@ -1289,12 +1290,58 @@ export interface SiteAppearanceDefaults {
 export function subscribeAppearanceDefaults(
   onData: (defaults: SiteAppearanceDefaults | null) => void
 ): () => void {
-  const ref = doc(db, 'platformSettings', 'appearance');
-  return onSnapshot(
-    ref,
+  let latestFromRtdb: SiteAppearanceDefaults | null = null;
+  let latestFromFs: SiteAppearanceDefaults | null = null;
+
+  const emitBest = () => {
+    if (latestFromRtdb) {
+      onData(latestFromRtdb);
+    } else if (latestFromFs) {
+      onData(latestFromFs);
+    } else {
+      onData(null);
+    }
+  };
+
+  let unsubRtdb = () => {};
+  if (rtdb) {
+    try {
+      const appearanceRef = rtdbRef(rtdb, 'platformSettings/appearance');
+      unsubRtdb = onValue(
+        appearanceRef,
+        (snap) => {
+          const data = snap.val() as {
+            defaultThemeId?: string;
+            defaultLayoutStyleId?: string;
+            updatedBy?: string;
+          } | null;
+          if (data?.defaultThemeId && data?.defaultLayoutStyleId) {
+            latestFromRtdb = {
+              defaultThemeId: data.defaultThemeId,
+              defaultLayoutStyleId: data.defaultLayoutStyleId,
+              updatedBy: data.updatedBy,
+            };
+          } else {
+            latestFromRtdb = null;
+          }
+          emitBest();
+        },
+        () => {
+          // RTDB unavailable or denied — fall back cleanly to Firestore
+        }
+      );
+    } catch {
+      // ignore RTDB setup errors
+    }
+  }
+
+  const fsRef = doc(db, 'platformSettings', 'appearance');
+  const unsubFs = onSnapshot(
+    fsRef,
     (snap) => {
       if (!snap.exists()) {
-        onData(null);
+        latestFromFs = null;
+        emitBest();
         return;
       }
       const data = snap.data() as {
@@ -1303,33 +1350,60 @@ export function subscribeAppearanceDefaults(
         updatedBy?: string;
       };
       if (data.defaultThemeId && data.defaultLayoutStyleId) {
-        onData({
+        latestFromFs = {
           defaultThemeId: data.defaultThemeId,
           defaultLayoutStyleId: data.defaultLayoutStyleId,
           updatedBy: data.updatedBy,
-        });
+        };
       } else {
-        onData(null);
+        latestFromFs = null;
       }
+      emitBest();
     },
     () => {
-      onData(null);
+      // Firestore quota/offline — keep RTDB value intact
+      if (!latestFromRtdb) onData(null);
     }
   );
+
+  return () => {
+    unsubRtdb();
+    unsubFs();
+  };
 }
 
 export async function saveAppearanceDefaults(cfg: SiteAppearanceDefaults): Promise<void> {
   assertAuthorizedAdminSession();
+  const safeThemeId = cfg.defaultThemeId.trim().slice(0, 48);
+  const safeLayoutId = cfg.defaultLayoutStyleId.trim().slice(0, 48);
+  const safeUpdatedBy = cfg.updatedBy ? cfg.updatedBy.trim().slice(0, 128) : undefined;
+  const payload = {
+    id: 'appearance',
+    defaultThemeId: safeThemeId,
+    defaultLayoutStyleId: safeLayoutId,
+    ...(safeUpdatedBy ? { updatedBy: safeUpdatedBy } : {}),
+    updatedAtIso: new Date().toISOString(),
+  };
+
+  let rtdbSaved = false;
+  if (rtdb) {
+    try {
+      await rtdbSet(rtdbRef(rtdb, 'platformSettings/appearance'), payload);
+      rtdbSaved = true;
+    } catch (err) {
+      console.warn('[Prepskm] RTDB appearance defaults write failed:', err);
+    }
+  }
+
   try {
     await setDoc(doc(db, 'platformSettings', 'appearance'), {
-      id: 'appearance',
-      defaultThemeId: cfg.defaultThemeId.trim().slice(0, 48),
-      defaultLayoutStyleId: cfg.defaultLayoutStyleId.trim().slice(0, 48),
-      ...(cfg.updatedBy ? { updatedBy: cfg.updatedBy.trim().slice(0, 128) } : {}),
+      ...payload,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'platformSettings/appearance');
+    if (!rtdbSaved) {
+      handleFirestoreError(err, OperationType.WRITE, 'platformSettings/appearance');
+    }
   }
 }
 

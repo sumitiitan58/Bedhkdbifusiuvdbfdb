@@ -35,8 +35,8 @@ interface CoOpFriend {
 const DEMO_COOP_FRIENDS: CoOpFriend[] = [
   { id: 'f1', handle: '@aarav_jee27', track: 'JEE Main', streakDays: 19, status: 'Solving Rotational Mechanics', focusMinsToday: 115 },
   { id: 'f2', handle: '@meera_neet', track: 'NEET UG', streakDays: 24, status: 'In 50m Pomodoro Focus', focusMinsToday: 140 },
-  { id: 'f3', handle: '@lucas_sat', track: 'Digital SAT', streakDays: 12, status: 'Bluebook Math Sprint', focusMinsToday: 75 },
-  { id: 'f4', handle: '@sana_ap', track: 'AP Physics C', streakDays: 16, status: 'Revising Gauss Law Zine', focusMinsToday: 90 },
+  { id: 'f3', handle: '@kabir_adv', track: 'JEE Advanced', streakDays: 12, status: 'Calculus PYQ Sprint', focusMinsToday: 75 },
+  { id: 'f4', handle: '@sana_12th', track: 'Class 12 Board', streakDays: 16, status: 'Revising Gauss Law Notes', focusMinsToday: 90 },
 ];
 
 const PRESET_NUDGES = [
@@ -53,9 +53,9 @@ const LEAGUE_BOARDS = {
     { rank: 3, name: '@dev_blr', region: 'Bengaluru · JEE', hours: 34.0, accuracy: 89 },
   ],
   global: [
-    { rank: 1, name: '@mei_sg', region: 'Singapore · IB HL', hours: 41.0, accuracy: 94 },
-    { rank: 2, name: '@alex_ny', region: 'New York · Digital SAT', hours: 37.5, accuracy: 92 },
-    { rank: 3, name: '@omar_dxb', region: 'Dubai · AP STEM', hours: 35.4, accuracy: 90 },
+    { rank: 1, name: '@aditya_pat', region: 'Patna · JEE Adv', hours: 41.0, accuracy: 94 },
+    { rank: 2, name: '@priya_hyd', region: 'Hyderabad · NEET UG', hours: 37.5, accuracy: 92 },
+    { rank: 3, name: '@aryan_pune', region: 'Pune · JEE Main', hours: 35.4, accuracy: 90 },
   ],
 };
 
@@ -423,7 +423,7 @@ export default function SocialSquadsPage() {
                     <option>Chemistry · Chemical Bonding</option>
                     <option>Mathematics · Definite Integration</option>
                     <option>Biology · Genetics &amp; NCERT</option>
-                    <option>Digital SAT · Math Sprint</option>
+                    <option>JEE Main · Full PCM Sprint</option>
                   </select>
                 </div>
               </div>

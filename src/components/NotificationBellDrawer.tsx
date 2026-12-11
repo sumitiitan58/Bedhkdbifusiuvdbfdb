@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { extractMistakeEntries } from '../utils/testAnalysisEngine';
-import { GLOBAL_EXAM_FORM_RADAR } from '../data/globalBlueprintData';
 import { playClick } from '../utils/soundEffects';
 
 interface NotificationItem {
@@ -64,7 +63,6 @@ export function NotificationBellDrawer() {
 
     const nextSunday = new Date();
     const daysUntilSun = (7 - nextSunday.getDay()) % 7 || 7;
-    const nextExam = GLOBAL_EXAM_FORM_RADAR[0];
 
     const list: NotificationItem[] = [];
 
@@ -90,14 +88,14 @@ export function NotificationBellDrawer() {
       });
     }
 
-    if (nextExam && attempts.length > 0) {
+    if (attempts.length > 0) {
       list.push({
-        id: `notif-radar-${nextExam.id}`,
-        title: `Exam Radar: ${nextExam.exam}`,
-        body: `${nextExam.milestone} — ${nextExam.region}. Check upcoming exam dates inside Workspace.`,
+        id: 'notif-radar-jee-neet-sunday',
+        title: 'Weekly All-India CBT Mock Reminder',
+        body: `Next Sunday Live CBT Mock opens in ${daysUntilSun} day${daysUntilSun === 1 ? '' : 's'}. Review your weak chapters in Workspace before test day.`,
         to: '/workspace',
         category: 'radar',
-        timeLabel: nextExam.status,
+        timeLabel: 'Upcoming',
       });
     }
 
@@ -105,7 +103,7 @@ export function NotificationBellDrawer() {
       list.push({
         id: 'notif-welcome-start',
         title: 'Ready for Your First Mock or DPP',
-        body: `Sunday Live Global Mock opens in ${daysUntilSun} day${daysUntilSun === 1 ? '' : 's'}. Complete any DPP or CBT Mock to unlock personalized alerts.`,
+        body: `Sunday Live CBT Mock opens in ${daysUntilSun} day${daysUntilSun === 1 ? '' : 's'}. Complete any DPP or CBT Mock to unlock personalized alerts.`,
         to: '/cbt-mocks',
         category: 'global-mock',
         timeLabel: 'Start Here',

@@ -6,7 +6,7 @@ import { ThemeSelectorGrid } from './ThemeSelectorGrid';
 import { playClick } from '../../utils/soundEffects';
 
 export function ThemeStudioModal() {
-  const { isThemeStudioOpen, closeThemeStudio, activeThemeConfig } = useTheme();
+  const { isThemeStudioOpen, closeThemeStudio, activeThemeConfig, canCustomizeAppearance } = useTheme();
 
   useEffect(() => {
     if (!isThemeStudioOpen) return;
@@ -18,6 +18,8 @@ export function ThemeStudioModal() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isThemeStudioOpen, closeThemeStudio]);
+
+  if (!canCustomizeAppearance) return null;
 
   return (
     <AnimatePresence>

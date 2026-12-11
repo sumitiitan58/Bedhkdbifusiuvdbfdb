@@ -117,7 +117,7 @@ export function Footer() {
             © {new Date().getFullYear()} {BRAND_CONFIG.name} · Created by{' '}
             <span className="text-slate-900 dark:text-[#F8FAFC] font-semibold">Sumit Kumar</span> ({BRAND_CONFIG.creatorHandle}). 100% Free Forever.
           </p>
-          <p>JEE Main · JEE Advanced · NEET UG · SAT / AP / IB / MCAT</p>
+          <p>JEE Main · JEE Advanced · NEET UG · Class 9–12 Boards</p>
         </div>
       </div>
     </footer>

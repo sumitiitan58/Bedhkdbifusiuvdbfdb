@@ -9,6 +9,7 @@ import { DownloadGateProvider } from './context/DownloadGateContext';
 import { PlatformDataProvider } from './context/PlatformDataContext';
 import { ExamProvider } from './context/ExamContext';
 import { Prepskm2Provider } from './context/Prepskm2Context';
+import { QuestionBankImportProvider } from './context/QuestionBankImportContext';
 import { DownloadGateModal } from './components/monetization/DownloadGateModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ZenStudyOverlay } from './components/ZenStudyOverlay';
@@ -16,6 +17,7 @@ import { LiveTeacherModal } from './components/live-teacher/LiveTeacherModal';
 import { ThemeStudioModal } from './components/theme/ThemeStudioModal';
 import { ScrollToTop } from './components/ScrollToTop';
 import { OfflineSyncBanner } from './components/OfflineSyncBanner';
+import { BackgroundZipImportBanner } from './components/admin/BackgroundZipImportBanner';
 import { FloatingPrepsBot } from './components/FloatingPrepsBot';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
@@ -72,14 +74,15 @@ function RouteProgressBar() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider>
-        <LanguageProvider>
-          <AuthProvider>
-            <DownloadGateProvider>
-              <PlatformDataProvider>
-                <ExamProvider>
-                  <Prepskm2Provider>
-                    <BrowserRouter>
+      <LanguageProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <QuestionBankImportProvider>
+              <DownloadGateProvider>
+                <PlatformDataProvider>
+                  <ExamProvider>
+                    <Prepskm2Provider>
+                      <BrowserRouter>
                       <RouteProgressBar />
                       <ScrollToTop />
                       <Suspense
@@ -132,15 +135,17 @@ export default function App() {
                       <LiveTeacherModal />
                       <ThemeStudioModal />
                       <OfflineSyncBanner />
+                      <BackgroundZipImportBanner />
                       <FloatingPrepsBot />
                     </BrowserRouter>
                   </Prepskm2Provider>
                 </ExamProvider>
               </PlatformDataProvider>
             </DownloadGateProvider>
-          </AuthProvider>
-        </LanguageProvider>
-      </ThemeProvider>
-    </ErrorBoundary>
+          </QuestionBankImportProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </LanguageProvider>
+  </ErrorBoundary>
   );
 }

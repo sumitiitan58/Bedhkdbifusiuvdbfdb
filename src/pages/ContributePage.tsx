@@ -26,18 +26,17 @@ const UGC_STORAGE_KEY = 'prepskm_ugc_submissions_v1';
 
 const EXAM_TRACK_LABELS: Record<string, string> = {
   JEE_MAIN: 'JEE Main',
+  JEE_ADVANCED: 'JEE Advanced',
   NEET_UG: 'NEET UG',
-  SAT_DIGITAL: 'Digital SAT',
-  AP_PHYSICS_C: 'AP Physics C',
-  IB_DIPLOMA: 'IB Diploma',
-  MCAT_PREMED: 'MCAT Pre-Med',
+  CBSE_BOARD: 'CBSE Boards',
+  BSEB_BOARD: 'Bihar Board (BSEB)',
 };
 
 const ALL_TRACK_KEYS = Object.keys(EXAM_TRACK_LABELS);
 
 export default function ContributePage() {
   const { firebaseUser, isAdmin, openOnboardingModal } = useAuth();
-  const [examTracks, setExamTracks] = useState<string[]>(['JEE_MAIN', 'AP_PHYSICS_C']);
+  const [examTracks, setExamTracks] = useState<string[]>(['JEE_MAIN', 'NEET_UG']);
   const [subject, setSubject] = useState<UniversalQuestionRecord['subject']>('Physics');
   const [chapter, setChapter] = useState('Electrostatics & Gauss Law');
   const [roundTag, setRoundTag] = useState<UniversalQuestionRecord['roundTag']>('round_1_sureshot');
@@ -148,7 +147,7 @@ export default function ContributePage() {
     <PageLayout>
       <SeoHead
         title="Topper UGC Portal — Community Question Bank | Prepskm"
-        description="Submit structured KaTeX questions with Option-Trap explanations and elimination hints across JEE, NEET, Digital SAT, AP, IB, and MCAT."
+        description="Submit structured KaTeX questions with Option-Trap explanations and elimination hints across JEE Main, JEE Advanced, NEET UG, and Class 9–12 Boards."
         canonicalPath="/contribute"
       />
 
@@ -161,7 +160,7 @@ export default function ContributePage() {
             Topper UGC Portal
           </h1>
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
-            Verified toppers and educators contribute structured KaTeX questions once — powering JEE Main, NEET UG, Digital SAT, AP Physics C, IB Diploma, and MCAT Pre-Med.
+            Verified toppers and educators contribute structured KaTeX questions once — powering JEE Main, JEE Advanced, NEET UG, and Class 9–12 Board exams.
           </p>
         </div>
 

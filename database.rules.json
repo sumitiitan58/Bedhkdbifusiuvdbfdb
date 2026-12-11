@@ -33,6 +33,12 @@
         ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
       }
     },
+    "platformSettings": {
+      ".read": true,
+      "$settingId": {
+        ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'saurav586kumar@gmail.com' || auth.token.email === 'rahuldhi638@gmail.com' || auth.token.email === 'sumitk31207@gmail.com')"
+      }
+    },
     "dm": {
       ".read": false,
       ".write": false

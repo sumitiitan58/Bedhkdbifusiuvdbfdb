@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  CalendarClock,
   CheckCircle2,
   Download,
   Eye,
@@ -18,7 +17,6 @@ import {
 } from 'lucide-react';
 import {
   FORMULA_INTUITION_CARDS,
-  GLOBAL_EXAM_FORM_RADAR,
   SYLLABUS_ROI_BENCHMARKS,
 } from '../../data/globalBlueprintData';
 import { useLanguage } from '../../context/LanguageContext';
@@ -649,37 +647,6 @@ export function WorkspaceBoostersPanel() {
                     ))}
                   </div>
                 )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Row 3: Global Exam Form & Admit-Card Countdown Radar */}
-      <div className="rounded-2xl bg-[#0B1120] border border-slate-800 p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <CalendarClock className="w-5 h-5 text-emerald-400" />
-          <h3 className="font-display text-base font-bold text-white">
-            Global Exam Registration &amp; Admit-Card Radar
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {GLOBAL_EXAM_FORM_RADAR.map((item) => {
-            const diffDays = Math.max(
-              0,
-              Math.ceil((new Date(item.targetDateIso).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-            );
-            return (
-              <div
-                key={item.id}
-                className="p-3.5 rounded-xl bg-[#060A14]/80 border border-slate-800 space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wider">
-                  <span className="text-slate-400 truncate">{item.region}</span>
-                  <span className="font-mono text-[#00D4FF] shrink-0 tabular-nums">{diffDays}d</span>
-                </div>
-                <p className="font-display text-xs font-bold text-white leading-snug">{item.exam}</p>
-                <p className="text-[11px] text-slate-400">{item.milestone}</p>
               </div>
             );
           })}

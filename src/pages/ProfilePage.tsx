@@ -161,7 +161,9 @@ export default function ProfilePage() {
             </h1>
             <p className="mt-1 text-sm preps-text-secondary">
               {activeTab === 'settings'
-                ? 'Manage your exam track, 16 visual themes, 8 UI layouts, reading comfort, focus mode, audio, and language in one place.'
+                ? isAdmin
+                  ? 'Manage exam track, site-wide default themes & navigation layouts, reading comfort, focus mode, audio, and language in one place.'
+                  : 'Manage your exam track, reading comfort, focus mode, audio, and language in one place.'
                 : 'Manage your student profile photo, active JEE/NEET/Board track, and 365-day study consistency.'}
             </p>
           </div>

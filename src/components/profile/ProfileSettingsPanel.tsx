@@ -53,10 +53,10 @@ function readStoredFontScale(): FontScaleOption {
   return 'standard';
 }
 
-const SETTINGS_ANCHORS = [
+const SETTINGS_ANCHORS: Array<{ id: string; label: string; adminOnly?: boolean }> = [
   { id: 'settings-track', label: 'Exam Track' },
-  { id: 'settings-themes', label: '16 Themes' },
-  { id: 'settings-layouts', label: '8 UI Layouts' },
+  { id: 'settings-themes', label: '16 Themes', adminOnly: true },
+  { id: 'settings-layouts', label: '8 UI Layouts', adminOnly: true },
   { id: 'settings-display', label: 'Display & Comfort' },
   { id: 'settings-focus', label: 'Focus & Audio' },
   { id: 'settings-language', label: 'Language' },
@@ -152,8 +152,10 @@ export function ProfileSettingsPanel() {
 
   const handleResetAllPreferences = () => {
     playSuccess();
-    resetTheme();
-    resetLayoutStyle();
+    if (isAdmin) {
+      resetTheme();
+      resetLayoutStyle();
+    }
     setLang('en');
     setFontScale('standard');
     setSoundEnabled(true);
@@ -161,7 +163,9 @@ export function ProfileSettingsPanel() {
     if (paperEyeCare) togglePaperEyeCare();
     if (liteMode) toggleLiteMode();
     setSettingsToast(
-      `All preferences reset to site defaults (${siteDefaultThemeName} · ${siteDefaultLayoutName} · English).`
+      isAdmin
+        ? `All preferences reset to site defaults (${siteDefaultThemeName} · ${siteDefaultLayoutName} · English).`
+        : 'Display comfort, audio, and language reset to defaults (Standard text · English).'
     );
   };
 
@@ -193,7 +197,7 @@ export function ProfileSettingsPanel() {
         aria-label="Settings quick jump"
         className="flex flex-wrap items-center gap-1.5"
       >
-        {SETTINGS_ANCHORS.map((item) => (
+        {SETTINGS_ANCHORS.filter((item) => !item.adminOnly || isAdmin).map((item) => (
           <a
             key={item.id}
             href={`#${item.id}`}
@@ -362,39 +366,42 @@ export function ProfileSettingsPanel() {
         </section>
       )}
 
-      {/* SECTION B: 16 STUDENT VISUAL THEMES (Distinct Color Palette per Theme) */}
-      <section id="settings-themes" className="scroll-mt-24">
-        <ReusableCard className="space-y-5">
-          <div
-            className="space-y-1 pb-4"
-            style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
-          >
-            <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 shrink-0" />
-              <span>Appearance · 16 Distinct Color Palettes</span>
-            </p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold preps-text-primary">
-              Choose Your Theme &amp; Color Palette
-            </h2>
-            <p className="text-sm preps-text-secondary">
-              Active style:{' '}
-              <strong className="font-semibold preps-text-primary">
-                {activeThemeConfig.name}
-              </strong>{' '}
-              · Site default is {siteDefaultThemeName} ({siteDefaultLayoutName}). Every theme transforms colors, borders, shadows, and typography across all pages.
-            </p>
-          </div>
+      {/* SECTION B & C: ADMIN-ONLY VISUAL THEMES & NAVIGATION LAYOUTS */}
+      {isAdmin && (
+        <>
+          <section id="settings-themes" className="scroll-mt-24">
+            <ReusableCard className="space-y-5">
+              <div
+                className="space-y-1 pb-4"
+                style={{ borderBottom: 'var(--border-width) solid var(--border-color)' }}
+              >
+                <p className="text-xs font-mono font-bold uppercase tracking-[0.12em] preps-text-accent flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 shrink-0" />
+                  <span>Admin Appearance Studio · 16 Distinct Color Palettes</span>
+                </p>
+                <h2 className="font-display text-xl sm:text-2xl font-bold preps-text-primary">
+                  Preview &amp; Choose Theme Palette
+                </h2>
+                <p className="text-sm preps-text-secondary">
+                  Active preview:{' '}
+                  <strong className="font-semibold preps-text-primary">
+                    {activeThemeConfig.name}
+                  </strong>{' '}
+                  · Published default for everyone: {siteDefaultThemeName} ({siteDefaultLayoutName}). Click &quot;Set Active Style as Site Default&quot; above to publish to all students.
+                </p>
+              </div>
 
-          <ThemeSelectorGrid />
-        </ReusableCard>
-      </section>
+              <ThemeSelectorGrid />
+            </ReusableCard>
+          </section>
 
-      {/* SECTION C: 8 SWITCHABLE UI SHELL & NAVIGATION LAYOUT STYLES */}
-      <section id="settings-layouts" className="scroll-mt-24">
-        <ReusableCard>
-          <LayoutStyleSelector />
-        </ReusableCard>
-      </section>
+          <section id="settings-layouts" className="scroll-mt-24">
+            <ReusableCard>
+              <LayoutStyleSelector />
+            </ReusableCard>
+          </section>
+        </>
+      )}
 
       {/* SECTION D & E: DISPLAY COMFORT + FOCUS & AUDIO */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -402,41 +409,62 @@ export function ProfileSettingsPanel() {
           <ReusableCard className="space-y-5 h-full">
             <div>
               <h2 className="font-display text-lg font-bold preps-text-primary">
-                Display Mode, Text Scale &amp; Eye Comfort
+                {isAdmin ? 'Display Mode, Text Scale & Eye Comfort' : 'Reading Text Scale & Eye Comfort'}
               </h2>
               <p className="text-xs preps-text-secondary mt-0.5">
-                Quickly switch Light/Dark/Sepia, adjust text size, or enable eye-care and lite mode.
+                {isAdmin
+                  ? 'Quickly preview Light/Dark/Sepia, adjust text size, or enable eye-care and lite mode.'
+                  : 'Adjust reading text size or enable eye-care and lite performance mode for comfortable study.'}
               </p>
             </div>
 
-            {/* Quick Mode Buttons */}
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Quick theme mode">
-              {quickModes.map((mode) => {
-                const Icon = mode.icon;
-                const active = theme === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    data-testid={`quick-theme-${mode.id}`}
-                    aria-pressed={active}
-                    onClick={() => {
-                      playClick();
-                      setTheme(mode.id);
-                    }}
-                    className={`flex flex-col items-start gap-1 p-2.5 sm:p-3 text-left transition-all min-w-0 ${
-                      active ? 'preps-btn-primary' : 'preps-btn-secondary'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="text-xs font-bold truncate w-full">{mode.label}</span>
-                    <span className="text-[11px] leading-tight opacity-80 truncate w-full">
-                      {mode.detail}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {isAdmin ? (
+              /* Quick Mode Buttons (Admin only) */
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Quick theme mode">
+                {quickModes.map((mode) => {
+                  const Icon = mode.icon;
+                  const active = theme === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      data-testid={`quick-theme-${mode.id}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        playClick();
+                        setTheme(mode.id);
+                      }}
+                      className={`flex flex-col items-start gap-1 p-2.5 sm:p-3 text-left transition-all min-w-0 ${
+                        active ? 'preps-btn-primary' : 'preps-btn-secondary'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="text-xs font-bold truncate w-full">{mode.label}</span>
+                      <span className="text-[11px] leading-tight opacity-80 truncate w-full">
+                        {mode.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                data-testid="admin-managed-appearance-notice"
+                className="px-3.5 py-2.5 rounded-xl preps-surface-subcard flex items-start gap-2.5 text-xs"
+              >
+                <ShieldCheck className="w-4 h-4 preps-text-accent shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="font-semibold preps-text-primary">
+                    Site Theme &amp; Navigation Managed by Prepskm Admin
+                  </p>
+                  <p className="preps-text-secondary mt-0.5">
+                    Active site default:{' '}
+                    <strong className="preps-text-primary">{siteDefaultThemeName}</strong> ·{' '}
+                    <strong className="preps-text-primary">{siteDefaultLayoutName}</strong>
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Reading Font Scale */}
             <div className="space-y-2">
@@ -710,7 +738,9 @@ export function ProfileSettingsPanel() {
               Reset All Display &amp; App Preferences
             </h2>
             <p className="text-xs preps-text-secondary mt-0.5">
-              Restores {siteDefaultThemeName} theme, {siteDefaultLayoutName} layout, Standard text scale, and English interface without touching your study progress.
+              {isAdmin
+                ? `Restores ${siteDefaultThemeName} theme, ${siteDefaultLayoutName} layout, Standard text scale, and English interface without touching your study progress.`
+                : 'Restores Standard text scale, audio preferences, and English interface without touching your study progress.'}
             </p>
           </div>
           <button

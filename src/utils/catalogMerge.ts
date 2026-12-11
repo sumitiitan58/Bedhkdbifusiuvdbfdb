@@ -67,12 +67,18 @@ export function mergeClassGroups(
   fsClassGroups: ClassGroupRecord[],
   starterGroups: ClassGroupRecord[] = STARTER_CLASS_GROUPS
 ): ClassGroupRecord[] {
-  if (fsClassGroups.length === 0) return starterGroups;
+  const isRetiredGlobalGroup = (g: ClassGroupRecord) =>
+    g.id === 'grp-global' || normalizeName(g.name) === 'global exams';
+
+  const cleanStarter = starterGroups.filter((g) => !isRetiredGlobalGroup(g));
+  const cleanFs = fsClassGroups.filter((g) => !isRetiredGlobalGroup(g));
+
+  if (cleanFs.length === 0) return cleanStarter;
 
   const byId = new Map<string, ClassGroupRecord>();
   const existingSubIds = new Set<string>();
 
-  for (const g of fsClassGroups) {
+  for (const g of cleanFs) {
     byId.set(g.id, { ...g, subClasses: [...g.subClasses] });
     for (const sc of g.subClasses) existingSubIds.add(sc.id);
   }
@@ -86,7 +92,7 @@ export function mergeClassGroups(
     'class-12-neet',
     'neet-dropper',
   ]);
-  for (const sg of starterGroups) {
+  for (const sg of cleanStarter) {
     const missingRequired = sg.subClasses.filter(
       (sc) => requiredSubIds.has(sc.id) && !existingSubIds.has(sc.id)
     );

@@ -51,15 +51,17 @@ const LAB_TABS: Array<{ id: LabTabId; label: string; badge: string }> = [
 
 const TUKKA_TRACK_LABELS: Record<string, string> = {
   JEE_MAIN: 'JEE Main',
+  JEE_ADVANCED: 'JEE Advanced',
   NEET_UG: 'NEET UG',
-  SAT_DIGITAL: 'Digital SAT',
-  AP_PHYSICS_C: 'AP Physics C',
-  IB_DIPLOMA: 'IB Diploma',
-  MCAT_PREMED: 'MCAT Pre-Med',
+  CBSE_BOARD: 'Class 12 Board',
+  BSEB_BOARD: 'Bihar Board',
 };
 
 function formatTukkaTracks(tracks: string[]): string {
-  return tracks.map((t) => TUKKA_TRACK_LABELS[t] ?? t.replace(/_/g, ' ')).join(' / ');
+  const valid = tracks
+    .filter((t) => Boolean(TUKKA_TRACK_LABELS[t]))
+    .map((t) => TUKKA_TRACK_LABELS[t]);
+  return (valid.length > 0 ? valid : ['JEE Main', 'NEET UG']).join(' / ');
 }
 
 export default function TukkaLabPage() {
@@ -302,7 +304,7 @@ export default function TukkaLabPage() {
               Scientific &ldquo;Tukka Mode&rdquo; &amp; Exam-IQ Lab
             </h1>
             <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
-              Competitive exams (JEE, NEET, Digital SAT, AP, MCAT) are risk-management games. Master 50-50 elimination, Option-Trap Autopsy, Skip-Skill, Reverse-Feynman mastery, and Marks-Per-Hour arbitrage.
+              Competitive exams (JEE Main, JEE Advanced, NEET UG, and Boards) are risk-management games. Master 50-50 elimination, Option-Trap Autopsy, Skip-Skill, Reverse-Feynman mastery, and Marks-Per-Hour arbitrage.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1120] border border-cyan-500/30 text-xs font-semibold text-cyan-300 shrink-0 tabular-nums">
