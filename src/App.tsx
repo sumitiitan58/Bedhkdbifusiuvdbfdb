@@ -10,6 +10,7 @@ import { PlatformDataProvider } from './context/PlatformDataContext';
 import { ExamProvider } from './context/ExamContext';
 import { Prepskm2Provider } from './context/Prepskm2Context';
 import { QuestionBankImportProvider } from './context/QuestionBankImportContext';
+import { MoreVaultProvider } from './context/MoreVaultContext';
 import { DownloadGateModal } from './components/monetization/DownloadGateModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ZenStudyOverlay } from './components/ZenStudyOverlay';
@@ -27,6 +28,7 @@ const Community = lazy(() => import('./pages/Community'));
 const Pricing = lazy(() => import('./pages/Pricing'));
 const ArenaPage = lazy(() => import('./pages/ArenaPage'));
 const MaterialsPage = lazy(() => import('./pages/MaterialsPage'));
+const MorePage = lazy(() => import('./pages/MorePage'));
 const MaterialDetailPage = lazy(() => import('./pages/MaterialDetailPage'));
 const LecturesPage = lazy(() => import('./pages/LecturesPage'));
 const CbtMocksPage = lazy(() => import('./pages/CbtMocksPage'));
@@ -77,12 +79,13 @@ export default function App() {
       <LanguageProvider>
         <AuthProvider>
           <ThemeProvider>
-            <QuestionBankImportProvider>
-              <DownloadGateProvider>
-                <PlatformDataProvider>
-                  <ExamProvider>
-                    <Prepskm2Provider>
-                      <BrowserRouter>
+            <MoreVaultProvider>
+              <QuestionBankImportProvider>
+                <DownloadGateProvider>
+                  <PlatformDataProvider>
+                    <ExamProvider>
+                      <Prepskm2Provider>
+                        <BrowserRouter>
                       <RouteProgressBar />
                       <ScrollToTop />
                       <Suspense
@@ -97,6 +100,7 @@ export default function App() {
                           <Route path="/pricing" element={<Pricing />} />
                           <Route path="/arena" element={<ArenaPage />} />
                           <Route path="/materials" element={<MaterialsPage />} />
+                          <Route path="/more" element={<MorePage />} />
                           <Route
                             path="/materials/:classSlug/:subjectSlug/:chapterSlug"
                             element={<MaterialDetailPage />}
@@ -138,11 +142,12 @@ export default function App() {
                       <BackgroundZipImportBanner />
                       <FloatingPrepsBot />
                     </BrowserRouter>
-                  </Prepskm2Provider>
-                </ExamProvider>
-              </PlatformDataProvider>
-            </DownloadGateProvider>
-          </QuestionBankImportProvider>
+                    </Prepskm2Provider>
+                  </ExamProvider>
+                </PlatformDataProvider>
+              </DownloadGateProvider>
+            </QuestionBankImportProvider>
+          </MoreVaultProvider>
         </ThemeProvider>
       </AuthProvider>
     </LanguageProvider>

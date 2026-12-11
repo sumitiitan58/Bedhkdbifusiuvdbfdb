@@ -80,6 +80,15 @@ export function CommandPalette() {
         run: () => go('/learn'),
       },
       {
+        id: 'nav-more',
+        group: 'Navigation',
+        title: 'More — Guess Papers & Nested Folders',
+        subtitle: 'Open Guess Paper folder, nested study folders & curated exam PDFs',
+        keywords: 'more guess paper nested folder pdf vault files',
+        icon: BookOpenCheck,
+        run: () => go('/more'),
+      },
+      {
         id: 'nav-cbt',
         group: 'Navigation',
         title: 'NTA CBT Mock Test Engine',

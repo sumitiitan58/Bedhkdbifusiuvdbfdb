@@ -7,6 +7,7 @@ export type RoutePath =
   | '/arena'
   | '/games'
   | '/materials'
+  | '/more'
   | '/lectures'
   | '/cbt-mocks'
   | '/community'

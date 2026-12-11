@@ -395,6 +395,30 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "roomId", "roomName", "roomVisibility", "inviteCode", "fromUid", "fromUsername", "fromDisplayName", "toUid", "toUsername", "status", "createdAt", "updatedAt"]
+    },
+    "MoreVaultNode": {
+      "title": "MoreVaultNode",
+      "description": "Nested folder or PDF file stored inside the More Study Vault (including Guess Paper and subfolders).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["folder", "file"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 400 },
+        "fileUrl": { "type": "string", "maxLength": 4096 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileSizeBytes": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 160 },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "kind", "name", "updatedAt"]
     }
   },
   "firestore": {
@@ -419,6 +443,7 @@
     "/communityRooms/{roomId}/members/{memberUid}": { "schema": { "$ref": "#/entities/RoomMember" }, "description": "Room membership subcollection" },
     "/communityRooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/CommunityMessage" }, "description": "Real-time messages, images, and reactions" },
     "/roomInviteCodes/{code}": { "schema": { "$ref": "#/entities/RoomInviteCode" }, "description": "Exact-match invite code to room lookup" },
-    "/roomInvites/{inviteId}": { "schema": { "$ref": "#/entities/RoomInvite" }, "description": "Direct peer room invitations by username" }
+    "/roomInvites/{inviteId}": { "schema": { "$ref": "#/entities/RoomInvite" }, "description": "Direct peer room invitations by username" },
+    "/moreNodes/{nodeId}": { "schema": { "$ref": "#/entities/MoreVaultNode" }, "description": "Nested folders and Guess Paper PDFs in the More section" }
   }
 }

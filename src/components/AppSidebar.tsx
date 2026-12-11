@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   FileSpreadsheet,
+  FolderOpen,
   Gamepad2,
   GitPullRequest,
   Home,
@@ -61,6 +62,14 @@ const DEEP_TOOL_LINKS: DeepToolLink[] = [
     labelKey: 'sidebar.materials',
     fallbackLabel: 'Study Materials & Notes',
     icon: BookOpen,
+  },
+  {
+    id: 'more',
+    to: '/more',
+    matchPath: '/more',
+    labelKey: 'sidebar.more',
+    fallbackLabel: 'More (Guess Papers)',
+    icon: FolderOpen,
   },
   {
     id: 'dpp',
@@ -174,6 +183,7 @@ const PRIMARY_ICONS: Record<string, typeof Home> = {
   '/dpp': FileSpreadsheet,
   '/cbt-mocks': ClipboardCheck,
   '/arena': Gamepad2,
+  '/more': FolderOpen,
 };
 
 interface AppSidebarProps {

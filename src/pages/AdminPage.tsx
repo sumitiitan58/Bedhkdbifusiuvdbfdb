@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -33,6 +33,7 @@ import { BulkAiPdfUploaderPanel } from '../components/admin/BulkAiPdfUploaderPan
 import { StorageRootZipProcessorPanel } from '../components/admin/StorageRootZipProcessorPanel';
 import { QuestionBankZipImporterPanel } from '../components/admin/QuestionBankZipImporterPanel';
 import { AdminAppearancePanel } from '../components/admin/AdminAppearancePanel';
+import { AdminAiBuddyPanel } from '../components/admin/AdminAiBuddyPanel';
 import { useAuth } from '../context/AuthContext';
 import { usePlatformData } from '../context/PlatformDataContext';
 import { expandWithDropperMirror, isAuthorizedAdminEmail } from '../utils/cohortSync';
@@ -81,6 +82,7 @@ import type {
 } from '../types';
 
 const ADMIN_SECTIONS: SidebarSectionItem[] = [
+  { id: 'admin-ai-buddy', label: 'Admin AI Buddy', description: 'AI agent for folders, Guess Papers & Undo/Redo' },
   { id: 'appearance', label: 'Theme & Navigation', description: 'Set default theme & layout for everyone' },
   { id: 'storage-root-zips', label: 'Storage Root ZIPs', description: 'Unpack root .zip files → Master Blueprint' },
   { id: 'question-bank-zip', label: 'Question Bank ZIP Importer', description: 'Bulk multi-ZIP import → Storage, DPP & Mock' },
@@ -2306,6 +2308,36 @@ export default function AdminPage() {
                   setActiveTab('uploads');
                 }}
               />
+            )}
+
+            {activeTab === 'admin-ai-buddy' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-5 py-4">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold preps-text-primary">
+                      More Section &amp; Guess Paper Folder Vault
+                    </p>
+                    <p className="text-xs preps-text-secondary">
+                      Open the nested folder explorer to upload PDFs directly into Guess Paper or subfolders.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to="/more?folder=folder-guess-paper"
+                      className="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 whitespace-nowrap"
+                    >
+                      Open Guess Paper Folder
+                    </Link>
+                    <Link
+                      to="/more"
+                      className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 preps-text-primary hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      Open More Vault
+                    </Link>
+                  </div>
+                </div>
+                <AdminAiBuddyPanel />
+              </div>
             )}
 
             {activeTab === 'appearance' && <AdminAppearancePanel />}

@@ -665,3 +665,30 @@ export async function requestBulkPdfClassification(payload: {
   return { items: allItems, provider: providerName };
 }
 
+export async function requestAdminAiBuddyPlan(payload: {
+  instruction: string;
+  currentFolderPath: string;
+  treeSummary: string;
+  recentHistory?: Array<{ command: string; summary: string }>;
+}): Promise<{
+  summary: string;
+  steps: Array<{
+    title: string;
+    action: Record<string, unknown>;
+  }>;
+  provider?: string;
+}> {
+  const data = await postJson<{
+    summary?: string;
+    steps?: Array<{ title: string; action: Record<string, unknown> }>;
+    provider?: string;
+  }>('/api/admin/ai-buddy', payload, { timeoutMs: 32_000, maxRetries: 1 });
+
+  return {
+    summary: typeof data.summary === 'string' ? data.summary : 'Plan generated.',
+    steps: Array.isArray(data.steps) ? data.steps : [],
+    provider: data.provider,
+  };
+}
+
+

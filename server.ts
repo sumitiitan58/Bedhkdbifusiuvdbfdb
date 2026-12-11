@@ -2511,6 +2511,17 @@ async function createApp() {
     }
   });
 
+  // Admin AI Buddy endpoint — structured step-by-step planner for More Vault & Admin actions
+  app.post('/api/admin/ai-buddy', async (req, res) => {
+    try {
+      const { default: adminAiBuddyHandler } = await import('./api/admin/ai-buddy');
+      await adminAiBuddyHandler(req, res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Admin AI Buddy request failed.';
+      res.status(500).json({ ok: false, error: msg });
+    }
+  });
+
   // Phase 1 & 2: Pre-Signed Chunked Upload & Async Pub/Sub Ingestion Worker API
   app.use('/api/ingestion', createIngestionRouter());
   // Reliable direct PDF upload, streaming, and shared catalog API (zero base64 Firestore bloat)

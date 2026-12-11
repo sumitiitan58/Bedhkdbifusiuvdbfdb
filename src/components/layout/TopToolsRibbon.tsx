@@ -6,6 +6,7 @@ import {
   BookOpenCheck,
   ClipboardCheck,
   FileSpreadsheet,
+  FolderOpen,
   Gamepad2,
   Layers,
   ShieldCheck,
@@ -26,6 +27,7 @@ const RIBBON_LINKS: Array<{
 }> = [
   { to: '/workspace', matchPath: '/workspace', label: 'Workspace', icon: Layers },
   { to: '/materials', matchPath: '/materials', label: 'Materials', icon: BookOpen },
+  { to: '/more', matchPath: '/more', label: 'More', icon: FolderOpen },
   { to: '/dpp', matchPath: '/dpp', label: 'Chapter DPPs', icon: FileSpreadsheet },
   { to: '/cbt-mocks', matchPath: '/cbt-mocks', label: 'CBT Mocks', icon: ClipboardCheck },
   { to: '/learn?tab=ncert', matchPath: '/learn', label: 'NCERT-to-PYQ', icon: BookOpenCheck },

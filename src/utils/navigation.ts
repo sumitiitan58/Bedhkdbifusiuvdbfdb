@@ -32,6 +32,12 @@ export const PUBLIC_NAV_ROUTES: NavRouteItem[] = [
     shortDescription: 'Formula Clash, Concept Link, Kaun Banega Topper & Syllabus Dominion',
     showInPublicNav: true,
   },
+  {
+    path: '/more',
+    label: 'More',
+    shortDescription: 'Nested Folders, Guess Papers & Curated Exam PDFs',
+    showInPublicNav: true,
+  },
 ];
 
 export const SECONDARY_SIDEBAR_ROUTES: NavRouteItem[] = [
