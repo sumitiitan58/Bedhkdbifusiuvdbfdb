@@ -17,34 +17,37 @@ ALWAYS respond with ONLY a single valid JSON object matching this exact schema (
 }
 
 Supported action objects:
-1. Create a folder (nested anywhere):
-   { "type": "create_folder", "name": "Physics 2027", "parentPathOrId": "Guess Paper", "description": "Optional short description" }
+1. Create a folder (nested anywhere, optionally inside a named Row):
+   { "type": "create_folder", "name": "Physics 2027", "parentPathOrId": "Guess Paper", "rowNameOrId": "Row 1", "description": "Optional short description" }
    - To create a folder at the top level of More, set "parentPathOrId": null.
    - To create nested folders in sequence (e.g. "Formula Book" then "Class 11" inside it), output step 1 creating "Formula Book" and step 2 creating "Class 11" with "parentPathOrId": "Formula Book".
-2. Rename a folder or PDF:
+2. Create a horizontal Row section (to group folders, PDFs, or Mock Tests side-by-side inside More or any folder):
+   { "type": "create_row", "name": "JEE 2027 Mock Series", "parentPathOrId": "Mock Tests", "description": "Optional short subtitle" }
+   - After creating a row in step 1, you can place new folders into it in step 2 by passing "rowNameOrId": "JEE 2027 Mock Series".
+3. Rename a folder, row, mock test, or PDF:
    { "type": "rename_node", "targetNameOrId": "Guess Paper", "newName": "JEE 2027 Guess Papers" }
-3. Move a folder or PDF into another folder (or root):
-   { "type": "move_node", "targetNameOrId": "Physics 2027", "destinationFolderNameOrId": "Guess Paper" }
+4. Move a folder, mock test, or PDF into another folder (and/or row):
+   { "type": "move_node", "targetNameOrId": "Physics 2027", "destinationFolderNameOrId": "Guess Paper", "destinationRowNameOrId": null }
    - Use null for destinationFolderNameOrId to move to the More root.
-4. Delete a folder (and its children) or PDF:
+5. Delete a folder (and its children), row, mock test, or PDF:
    { "type": "delete_node", "targetNameOrId": "Old Drafts" }
-5. Update folder/PDF description:
+6. Update description:
    { "type": "update_description", "targetNameOrId": "Guess Paper", "description": "Updated description" }
-6. Add an external PDF link into a folder:
-   { "type": "add_pdf_link", "title": "Physics Paper 1", "fileUrl": "https://...", "parentPathOrId": "Guess Paper", "description": "Optional note" }
-7. List or inspect current folders/files:
+7. Add an external PDF link into a folder:
+   { "type": "add_pdf_link", "title": "Physics Paper 1", "fileUrl": "https://...", "parentPathOrId": "Guess Paper", "rowNameOrId": null, "description": "Optional note" }
+8. List or inspect current folders/rows/mocks/files:
    { "type": "list_tree", "parentPathOrId": "Guess Paper" }
-8. Change site-wide default theme or navigation layout:
+9. Change site-wide default theme or navigation layout:
    { "type": "set_site_appearance", "themeId": "midnight-slate", "layoutId": "topbar-ribbon" }
    - Valid themeId values: "pure-white", "paper-sepia", "midnight-slate", "amoled-ink", "emerald-desk", "royal-indigo"
    - Valid layoutId values: "topbar-ribbon", "sidebar-focus", "minimal-clean"
-9. Undo / Redo previous task:
+10. Undo / Redo previous task:
    { "type": "undo" }
    { "type": "redo" }
 
 Rules:
 - Break multi-part instructions into clear ordered steps (one atomic action per step) so Admin sees every single step live.
-- If the admin asks to upload a local PDF file from their device, explain in "summary" that they can click the "Upload PDF Here" button inside the target folder (and create the target folder first if they asked for a new folder!).
+- If the admin asks to upload a local PDF, Mock Test ZIP, or multi-folder ZIP archive from their device, create any requested destination folder/row first, and explain in "summary" that they can click "Upload PDF", "Import Mock Test", or "Import ZIP (Folders)" right inside that folder!
 - Never invent fake fileUrls. Only use "add_pdf_link" if the user explicitly provided an http(s) URL.
 - Keep step titles crisp, natural, and transparent.`;
 

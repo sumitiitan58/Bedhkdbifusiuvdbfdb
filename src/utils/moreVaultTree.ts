@@ -1,16 +1,23 @@
-export type MoreVaultNodeKind = 'folder' | 'file';
+export type MoreVaultNodeKind = 'folder' | 'file' | 'mock' | 'row';
 
 export interface MoreVaultNode {
   id: string;
   kind: MoreVaultNodeKind;
   name: string;
   parentId: string | null;
+  rowId?: string | null;
   description?: string;
   fileUrl?: string;
   fileName?: string;
   fileSizeBytes?: number;
   mimeType?: string;
   storagePath?: string;
+  mockTestId?: string;
+  mockSlug?: string;
+  mockQuestionCount?: number;
+  mockDurationMinutes?: number;
+  mockExamLabel?: string;
+  mockSubjectLabel?: string;
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -21,6 +28,13 @@ export interface MoreVaultNode {
 export type AdminBuddyAction =
   | {
       type: 'create_folder';
+      name: string;
+      parentPathOrId?: string | null;
+      rowNameOrId?: string | null;
+      description?: string;
+    }
+  | {
+      type: 'create_row';
       name: string;
       parentPathOrId?: string | null;
       description?: string;
@@ -34,6 +48,7 @@ export type AdminBuddyAction =
       type: 'move_node';
       targetNameOrId: string;
       destinationFolderNameOrId: string | null;
+      destinationRowNameOrId?: string | null;
     }
   | {
       type: 'delete_node';
@@ -49,6 +64,20 @@ export type AdminBuddyAction =
       title: string;
       fileUrl: string;
       parentPathOrId?: string | null;
+      rowNameOrId?: string | null;
+      description?: string;
+    }
+  | {
+      type: 'link_mock_test';
+      title: string;
+      mockTestId: string;
+      mockSlug?: string;
+      mockQuestionCount?: number;
+      mockDurationMinutes?: number;
+      mockExamLabel?: string;
+      mockSubjectLabel?: string;
+      parentPathOrId?: string | null;
+      rowNameOrId?: string | null;
       description?: string;
     }
   | {
@@ -64,6 +93,7 @@ export type AdminBuddyAction =
   | { type: 'redo' };
 
 export const DEFAULT_GUESS_PAPER_FOLDER_ID = 'folder-guess-paper';
+export const DEFAULT_MOCK_TESTS_FOLDER_ID = 'folder-mock-tests';
 
 export const DEFAULT_GUESS_PAPER_FOLDER: MoreVaultNode = {
   id: DEFAULT_GUESS_PAPER_FOLDER_ID,
@@ -72,6 +102,18 @@ export const DEFAULT_GUESS_PAPER_FOLDER: MoreVaultNode = {
   parentId: null,
   description: 'High-yield Guess Papers, Expected Exam Sets & Revision PDFs',
   order: 0,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  isSystemSeed: true,
+};
+
+export const DEFAULT_MOCK_TESTS_FOLDER: MoreVaultNode = {
+  id: DEFAULT_MOCK_TESTS_FOLDER_ID,
+  kind: 'folder',
+  name: 'Mock Tests',
+  parentId: null,
+  description: 'Imported NTA CBT Mock Tests, Full-Length Series & Chapter Tests',
+  order: 1,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   isSystemSeed: true,
@@ -92,28 +134,30 @@ export function slugifyVaultSegment(value: string): string {
 }
 
 export function createVaultNodeId(kind: MoreVaultNodeKind, name: string, salt?: string): string {
-  const prefix = kind === 'folder' ? 'folder' : 'pdf';
+  const prefix =
+    kind === 'folder' ? 'folder' : kind === 'row' ? 'row' : kind === 'mock' ? 'mock' : 'pdf';
   const slug = slugifyVaultSegment(name);
   const suffix =
-    salt ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    salt ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   return `${prefix}-${slug}-${suffix}`.slice(0, 120);
 }
 
-export function ensureDefaultGuessPaperFolder(nodes: MoreVaultNode[]): MoreVaultNode[] {
+export function ensureDefaultVaultFolders(nodes: MoreVaultNode[]): MoreVaultNode[] {
   const deduped = new Map<string, MoreVaultNode>();
   for (const node of nodes) {
     if (!node || typeof node.id !== 'string' || !node.id.trim()) continue;
     deduped.set(node.id, {
       ...node,
       parentId: node.parentId && node.parentId.trim() ? node.parentId : null,
+      rowId: node.rowId && node.rowId.trim() ? node.rowId : null,
       order: typeof node.order === 'number' && Number.isFinite(node.order) ? node.order : 10,
     });
   }
 
+  const values = Array.from(deduped.values());
   const hasGuessPaper =
     deduped.has(DEFAULT_GUESS_PAPER_FOLDER_ID) ||
-    Array.from(deduped.values()).some(
+    values.some(
       (n) =>
         n.kind === 'folder' &&
         n.parentId === null &&
@@ -124,8 +168,32 @@ export function ensureDefaultGuessPaperFolder(nodes: MoreVaultNode[]): MoreVault
     deduped.set(DEFAULT_GUESS_PAPER_FOLDER_ID, { ...DEFAULT_GUESS_PAPER_FOLDER });
   }
 
+  const hasMockTests =
+    deduped.has(DEFAULT_MOCK_TESTS_FOLDER_ID) ||
+    values.some(
+      (n) =>
+        n.kind === 'folder' &&
+        n.parentId === null &&
+        (normalizeVaultLabel(n.name) === 'mock tests' ||
+          normalizeVaultLabel(n.name) === 'mock test')
+    );
+
+  if (!hasMockTests) {
+    deduped.set(DEFAULT_MOCK_TESTS_FOLDER_ID, { ...DEFAULT_MOCK_TESTS_FOLDER });
+  }
+
   return Array.from(deduped.values());
 }
+
+/** Backward-compatible alias */
+export const ensureDefaultGuessPaperFolder = ensureDefaultVaultFolders;
+
+const KIND_SORT_PRIORITY: Record<MoreVaultNodeKind, number> = {
+  row: 0,
+  folder: 1,
+  mock: 2,
+  file: 3,
+};
 
 export function getChildNodes(
   nodes: MoreVaultNode[],
@@ -135,10 +203,71 @@ export function getChildNodes(
   return nodes
     .filter((n) => (n.parentId || null) === targetParent)
     .sort((a, b) => {
-      if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+      if (a.kind !== b.kind) return KIND_SORT_PRIORITY[a.kind] - KIND_SORT_PRIORITY[b.kind];
       if (a.order !== b.order) return a.order - b.order;
       return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
     });
+}
+
+export function getRowsInFolder(
+  nodes: MoreVaultNode[],
+  parentId: string | null
+): MoreVaultNode[] {
+  return getChildNodes(nodes, parentId).filter((n) => n.kind === 'row');
+}
+
+export interface GroupedRowSection {
+  row: MoreVaultNode;
+  folders: MoreVaultNode[];
+  mocks: MoreVaultNode[];
+  files: MoreVaultNode[];
+}
+
+export interface FolderGroupedContent {
+  rows: GroupedRowSection[];
+  ungroupedFolders: MoreVaultNode[];
+  ungroupedMocks: MoreVaultNode[];
+  ungroupedFiles: MoreVaultNode[];
+}
+
+export function groupNodesByRow(
+  nodes: MoreVaultNode[],
+  parentId: string | null
+): FolderGroupedContent {
+  const children = getChildNodes(nodes, parentId);
+  const rowNodes = children.filter((n) => n.kind === 'row');
+  const rowIds = new Set(rowNodes.map((r) => r.id));
+
+  const rowsMap = new Map<string, GroupedRowSection>();
+  for (const row of rowNodes) {
+    rowsMap.set(row.id, { row, folders: [], mocks: [], files: [] });
+  }
+
+  const ungroupedFolders: MoreVaultNode[] = [];
+  const ungroupedMocks: MoreVaultNode[] = [];
+  const ungroupedFiles: MoreVaultNode[] = [];
+
+  for (const child of children) {
+    if (child.kind === 'row') continue;
+    const assignedRowId = child.rowId && rowIds.has(child.rowId) ? child.rowId : null;
+    if (assignedRowId) {
+      const bucket = rowsMap.get(assignedRowId)!;
+      if (child.kind === 'folder') bucket.folders.push(child);
+      else if (child.kind === 'mock') bucket.mocks.push(child);
+      else bucket.files.push(child);
+    } else {
+      if (child.kind === 'folder') ungroupedFolders.push(child);
+      else if (child.kind === 'mock') ungroupedMocks.push(child);
+      else ungroupedFiles.push(child);
+    }
+  }
+
+  return {
+    rows: Array.from(rowsMap.values()),
+    ungroupedFolders,
+    ungroupedMocks,
+    ungroupedFiles,
+  };
 }
 
 export function getBreadcrumbTrail(
@@ -204,32 +333,56 @@ export function getFolderStats(
   nodes: MoreVaultNode[],
   folderId: string | null
 ): {
+  directRows: number;
   directFolders: number;
   directFiles: number;
+  directMocks: number;
   totalNestedFolders: number;
   totalNestedFiles: number;
+  totalNestedMocks: number;
 } {
   const direct = getChildNodes(nodes, folderId);
+  const directRows = direct.filter((n) => n.kind === 'row').length;
   const directFolders = direct.filter((n) => n.kind === 'folder').length;
   const directFiles = direct.filter((n) => n.kind === 'file').length;
+  const directMocks = direct.filter((n) => n.kind === 'mock').length;
 
   if (!folderId) {
     const totalNestedFolders = nodes.filter((n) => n.kind === 'folder').length;
     const totalNestedFiles = nodes.filter((n) => n.kind === 'file').length;
-    return { directFolders, directFiles, totalNestedFolders, totalNestedFiles };
+    const totalNestedMocks = nodes.filter((n) => n.kind === 'mock').length;
+    return {
+      directRows,
+      directFolders,
+      directFiles,
+      directMocks,
+      totalNestedFolders,
+      totalNestedFiles,
+      totalNestedMocks,
+    };
   }
 
   const descendantIds = new Set(collectDescendantIds(nodes, folderId));
   descendantIds.delete(folderId);
   let totalNestedFolders = 0;
   let totalNestedFiles = 0;
+  let totalNestedMocks = 0;
   for (const node of nodes) {
     if (!descendantIds.has(node.id)) continue;
     if (node.kind === 'folder') totalNestedFolders += 1;
-    else totalNestedFiles += 1;
+    else if (node.kind === 'file') totalNestedFiles += 1;
+    else if (node.kind === 'mock') totalNestedMocks += 1;
   }
 
-  return { directFolders, directFiles, totalNestedFolders, totalNestedFiles };
+  return {
+    directRows,
+    directFolders,
+    directFiles,
+    directMocks,
+    totalNestedFolders,
+    totalNestedFiles,
+    totalNestedMocks,
+  };
 }
 
 export function canMoveNode(
@@ -263,11 +416,9 @@ export function findNodeByQuery(
   const trimmed = rawQuery.trim();
   const candidates = kindFilter ? nodes.filter((n) => n.kind === kindFilter) : nodes;
 
-  // 1. Exact ID match
   const exactId = candidates.find((n) => n.id === trimmed);
   if (exactId) return exactId;
 
-  // 2. Slash-delimited path match e.g. "More / Guess Paper / Physics" or "Guess Paper/Physics"
   if (trimmed.includes('/')) {
     const rawSegments = trimmed
       .split('/')
@@ -301,7 +452,6 @@ export function findNodeByQuery(
 
   const normalizedQuery = normalizeVaultLabel(trimmed);
 
-  // 3. Exact name inside preferred parent folder
   const inPreferred = candidates.find(
     (n) =>
       (n.parentId || null) === preferredParentId &&
@@ -309,11 +459,9 @@ export function findNodeByQuery(
   );
   if (inPreferred) return inPreferred;
 
-  // 4. Exact name anywhere
   const exactName = candidates.find((n) => normalizeVaultLabel(n.name) === normalizedQuery);
   if (exactName) return exactName;
 
-  // 5. Partial match inside preferred parent, then globally
   const partialPreferred = candidates.find(
     (n) =>
       (n.parentId || null) === preferredParentId &&
@@ -334,11 +482,13 @@ export function searchVaultNodes(
   const q = normalizeVaultLabel(query);
   if (!q) return [];
   return nodes.filter((node) => {
+    if (node.kind === 'row') return false;
     const pathLabel = normalizeVaultLabel(getNodePathLabel(nodes, node.id));
     const nameMatch = normalizeVaultLabel(node.name).includes(q);
     const descMatch = normalizeVaultLabel(node.description || '').includes(q);
     const fileMatch = normalizeVaultLabel(node.fileName || '').includes(q);
-    return nameMatch || descMatch || fileMatch || pathLabel.includes(q);
+    const examMatch = normalizeVaultLabel(node.mockExamLabel || '').includes(q);
+    return nameMatch || descMatch || fileMatch || examMatch || pathLabel.includes(q);
   });
 }
 
@@ -352,8 +502,16 @@ export function serializeVaultTreeForAi(
     for (const node of kids) {
       const indent = '  '.repeat(depth);
       const marker = node.id === currentFolderId ? ' [CURRENT]' : '';
-      const tag = node.kind === 'folder' ? 'FOLDER' : 'PDF';
-      lines.push(`${indent}- [${tag}] "${node.name}" (id: ${node.id})${marker}`);
+      const tag =
+        node.kind === 'folder'
+          ? 'FOLDER'
+          : node.kind === 'row'
+            ? 'ROW'
+            : node.kind === 'mock'
+              ? 'MOCK_TEST'
+              : 'PDF';
+      const rowRef = node.rowId ? ` (in row: ${node.rowId})` : '';
+      lines.push(`${indent}- [${tag}] "${node.name}" (id: ${node.id})${rowRef}${marker}`);
       if (node.kind === 'folder') {
         walk(node.id, depth + 1);
       }
@@ -361,6 +519,79 @@ export function serializeVaultTreeForAi(
   };
   walk(null, 0);
   return lines.length > 0 ? lines.join('\n') : '- (empty vault)';
+}
+
+/**
+ * Ensures an arbitrary nested folder chain (e.g. ['Physics', 'Class 11', 'Kinematics'])
+ * exists under `baseParentId`, reusing matching folders case-insensitively and creating
+ * any missing folders in exact parent -> child order.
+ */
+export function ensureNestedFolderPath(
+  nodes: MoreVaultNode[],
+  baseParentId: string | null,
+  segments: string[],
+  options: {
+    topLevelRowId?: string | null;
+    actorEmail?: string;
+    nowIso?: string;
+    saltPrefix?: string;
+  } = {}
+): {
+  nextNodes: MoreVaultNode[];
+  leafFolderId: string | null;
+  createdFolders: MoreVaultNode[];
+} {
+  let working = [...nodes];
+  let cursorParentId: string | null = baseParentId || null;
+  const createdFolders: MoreVaultNode[] = [];
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  const actor = options.actorEmail || 'admin';
+
+  const cleanSegments = segments.map((s) => s.trim()).filter(Boolean);
+
+  for (let i = 0; i < cleanSegments.length; i++) {
+    const segmentName = cleanSegments[i].slice(0, 120);
+    const existing = working.find(
+      (n) =>
+        n.kind === 'folder' &&
+        (n.parentId || null) === cursorParentId &&
+        normalizeVaultLabel(n.name) === normalizeVaultLabel(segmentName)
+    );
+
+    if (existing) {
+      cursorParentId = existing.id;
+      continue;
+    }
+
+    const siblings = getChildNodes(working, cursorParentId).filter((n) => n.kind === 'folder');
+    const maxOrder = siblings.reduce((max, item) => Math.max(max, item.order), -1);
+    const created: MoreVaultNode = {
+      id: createVaultNodeId(
+        'folder',
+        segmentName,
+        options.saltPrefix ? `${options.saltPrefix}-${i}` : undefined
+      ),
+      kind: 'folder',
+      name: segmentName,
+      parentId: cursorParentId,
+      rowId: i === 0 ? options.topLevelRowId ?? null : null,
+      description: '',
+      order: maxOrder + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      createdBy: actor,
+    };
+
+    working.push(created);
+    createdFolders.push(created);
+    cursorParentId = created.id;
+  }
+
+  return {
+    nextNodes: working,
+    leafFolderId: cursorParentId,
+    createdFolders,
+  };
 }
 
 export interface VaultActionResult {
@@ -378,6 +609,22 @@ function isRootReference(value: string | null | undefined): boolean {
   return norm === '' || norm === 'root' || norm === 'more' || norm === '/' || norm === 'home';
 }
 
+function resolveRowId(
+  nodes: MoreVaultNode[],
+  parentId: string | null,
+  rowNameOrId: string | null | undefined
+): string | null {
+  if (!rowNameOrId || !rowNameOrId.trim()) return null;
+  const rowsInParent = getRowsInFolder(nodes, parentId);
+  const byId = rowsInParent.find((r) => r.id === rowNameOrId.trim());
+  if (byId) return byId.id;
+  const norm = normalizeVaultLabel(rowNameOrId);
+  const byName = rowsInParent.find((r) => normalizeVaultLabel(r.name) === norm);
+  if (byName) return byName.id;
+  const partial = rowsInParent.find((r) => normalizeVaultLabel(r.name).includes(norm));
+  return partial?.id ?? null;
+}
+
 export function applyVaultAction(
   nodes: MoreVaultNode[],
   action: AdminBuddyAction,
@@ -391,6 +638,77 @@ export function applyVaultAction(
   const currentFolderId = options.currentFolderId ?? null;
   const nowIso = options.nowIso ?? new Date().toISOString();
   const actor = options.actorEmail || 'admin';
+
+  if (action.type === 'create_row') {
+    const rawName = action.name.trim();
+    if (!rawName) {
+      return {
+        ok: false,
+        nextNodes: nodes,
+        detail: 'Row name cannot be empty.',
+        changedNodeIds: [],
+        deletedNodeIds: [],
+      };
+    }
+
+    let resolvedParentId: string | null = currentFolderId;
+    if (action.parentPathOrId !== undefined) {
+      if (isRootReference(action.parentPathOrId)) {
+        resolvedParentId = null;
+      } else {
+        const foundParent = findNodeByQuery(nodes, action.parentPathOrId, currentFolderId, 'folder');
+        if (!foundParent) {
+          return {
+            ok: false,
+            nextNodes: nodes,
+            detail: `Parent folder "${action.parentPathOrId}" was not found.`,
+            changedNodeIds: [],
+            deletedNodeIds: [],
+          };
+        }
+        resolvedParentId = foundParent.id;
+      }
+    }
+
+    const existingRow = getRowsInFolder(nodes, resolvedParentId).find(
+      (r) => normalizeVaultLabel(r.name) === normalizeVaultLabel(rawName)
+    );
+    if (existingRow) {
+      return {
+        ok: true,
+        nextNodes: nodes,
+        detail: `Row "${existingRow.name}" already exists inside ${getNodePathLabel(nodes, resolvedParentId)}.`,
+        changedNodeIds: [],
+        deletedNodeIds: [],
+        createdNodeId: existingRow.id,
+      };
+    }
+
+    const rows = getRowsInFolder(nodes, resolvedParentId);
+    const maxOrder = rows.reduce((max, item) => Math.max(max, item.order), -1);
+    const newRow: MoreVaultNode = {
+      id: createVaultNodeId('row', rawName, options.idSalt),
+      kind: 'row',
+      name: rawName.slice(0, 120),
+      parentId: resolvedParentId,
+      rowId: null,
+      description: action.description?.trim().slice(0, 300) || '',
+      order: maxOrder + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      createdBy: actor,
+    };
+
+    const nextNodes = [...nodes, newRow];
+    return {
+      ok: true,
+      nextNodes,
+      detail: `Created row "${newRow.name}" inside ${getNodePathLabel(nextNodes, resolvedParentId)}.`,
+      changedNodeIds: [newRow.id],
+      deletedNodeIds: [],
+      createdNodeId: newRow.id,
+    };
+  }
 
   if (action.type === 'create_folder') {
     const rawName = action.name.trim();
@@ -423,6 +741,8 @@ export function applyVaultAction(
       }
     }
 
+    const resolvedRow = resolveRowId(nodes, resolvedParentId, action.rowNameOrId);
+
     const existingDuplicate = nodes.find(
       (n) =>
         n.kind === 'folder' &&
@@ -447,6 +767,7 @@ export function applyVaultAction(
       kind: 'folder',
       name: rawName.slice(0, 120),
       parentId: resolvedParentId,
+      rowId: resolvedRow,
       description: action.description?.trim().slice(0, 300) || '',
       order: maxOrder + 1,
       createdAt: nowIso,
@@ -565,8 +886,20 @@ export function applyVaultAction(
       };
     }
 
+    const destinationRowId =
+      target.kind === 'row'
+        ? null
+        : resolveRowId(nodes, destinationParentId, action.destinationRowNameOrId);
+
     const nextNodes = nodes.map((n) =>
-      n.id === target.id ? { ...n, parentId: destinationParentId, updatedAt: nowIso } : n
+      n.id === target.id
+        ? {
+            ...n,
+            parentId: destinationParentId,
+            rowId: destinationRowId,
+            updatedAt: nowIso,
+          }
+        : n
     );
     return {
       ok: true,
@@ -588,6 +921,21 @@ export function applyVaultAction(
         deletedNodeIds: [],
       };
     }
+
+    // Deleting a row removes the row header and ungroups its items cleanly without losing files/folders
+    if (target.kind === 'row') {
+      const nextNodes = nodes
+        .filter((n) => n.id !== target.id)
+        .map((n) => (n.rowId === target.id ? { ...n, rowId: null, updatedAt: nowIso } : n));
+      return {
+        ok: true,
+        nextNodes,
+        detail: `Removed row "${target.name}" (folders and files inside were preserved).`,
+        changedNodeIds: nextNodes.filter((n) => n.updatedAt === nowIso).map((n) => n.id),
+        deletedNodeIds: [target.id],
+      };
+    }
+
     const toRemoveIds =
       target.kind === 'folder' ? collectDescendantIds(nodes, target.id) : [target.id];
     const removeSet = new Set(toRemoveIds);
@@ -598,7 +946,7 @@ export function applyVaultAction(
       detail:
         target.kind === 'folder'
           ? `Deleted folder "${target.name}" (${toRemoveIds.length} total item${toRemoveIds.length === 1 ? '' : 's'}).`
-          : `Deleted PDF "${target.name}".`,
+          : `Deleted ${target.kind === 'mock' ? 'Mock Test' : 'PDF'} "${target.name}".`,
       changedNodeIds: [],
       deletedNodeIds: toRemoveIds,
     };
@@ -635,11 +983,13 @@ export function applyVaultAction(
       }
     }
 
+    const resolvedRow = resolveRowId(nodes, resolvedParentId, action.rowNameOrId);
     const newFile: MoreVaultNode = {
       id: createVaultNodeId('file', title, options.idSalt),
       kind: 'file',
       name: title,
       parentId: resolvedParentId,
+      rowId: resolvedRow,
       description: action.description?.trim().slice(0, 300) || '',
       fileUrl: url,
       fileName: `${slugifyVaultSegment(title)}.pdf`,
@@ -657,6 +1007,66 @@ export function applyVaultAction(
       changedNodeIds: [newFile.id],
       deletedNodeIds: [],
       createdNodeId: newFile.id,
+    };
+  }
+
+  if (action.type === 'link_mock_test') {
+    const title = action.title.trim().slice(0, 160);
+    if (!title || !action.mockTestId.trim()) {
+      return {
+        ok: false,
+        nextNodes: nodes,
+        detail: 'Mock test title and ID are required.',
+        changedNodeIds: [],
+        deletedNodeIds: [],
+      };
+    }
+    let resolvedParentId: string | null = currentFolderId;
+    if (action.parentPathOrId !== undefined) {
+      if (isRootReference(action.parentPathOrId)) {
+        resolvedParentId = null;
+      } else {
+        const foundParent = findNodeByQuery(nodes, action.parentPathOrId, currentFolderId, 'folder');
+        if (!foundParent) {
+          return {
+            ok: false,
+            nextNodes: nodes,
+            detail: `Parent folder "${action.parentPathOrId}" was not found.`,
+            changedNodeIds: [],
+            deletedNodeIds: [],
+          };
+        }
+        resolvedParentId = foundParent.id;
+      }
+    }
+
+    const resolvedRow = resolveRowId(nodes, resolvedParentId, action.rowNameOrId);
+    const newMock: MoreVaultNode = {
+      id: createVaultNodeId('mock', title, options.idSalt),
+      kind: 'mock',
+      name: title,
+      parentId: resolvedParentId,
+      rowId: resolvedRow,
+      description: action.description?.trim().slice(0, 300) || '',
+      mockTestId: action.mockTestId.trim(),
+      mockSlug: action.mockSlug?.trim() || action.mockTestId.trim(),
+      mockQuestionCount: action.mockQuestionCount ?? 0,
+      mockDurationMinutes: action.mockDurationMinutes ?? 60,
+      mockExamLabel: action.mockExamLabel?.trim() || 'CBT Mock',
+      mockSubjectLabel: action.mockSubjectLabel?.trim() || '',
+      order: 50,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      createdBy: actor,
+    };
+    const nextNodes = [...nodes, newMock];
+    return {
+      ok: true,
+      nextNodes,
+      detail: `Added Mock Test "${newMock.name}" inside ${getNodePathLabel(nextNodes, resolvedParentId)}.`,
+      changedNodeIds: [newMock.id],
+      deletedNodeIds: [],
+      createdNodeId: newMock.id,
     };
   }
 

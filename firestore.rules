@@ -996,12 +996,12 @@ service cloud.firestore {
       }
     }
 
-    // 23. More Section Nested Folders & Guess Paper PDF Vault (Public read; Admin-only validated write)
+    // 23. More Section Nested Folders, Rows, Mock Tests & Guess Paper PDF Vault (Public read; Admin-only validated write)
     match /moreNodes/{nodeId} {
       allow get, list: if true;
       allow create, update: if isAdmin() && isValidId(nodeId) &&
         incoming().id == nodeId &&
-        incoming().kind in ['folder', 'file'] &&
+        incoming().kind in ['folder', 'file', 'mock', 'row'] &&
         incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 180 &&
         (!('fileUrl' in incoming()) || (incoming().fileUrl is string && incoming().fileUrl.size() <= 4096)) &&
         incoming().updatedAt == request.time;

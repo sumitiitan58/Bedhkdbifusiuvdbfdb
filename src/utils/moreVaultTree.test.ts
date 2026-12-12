@@ -2,26 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_GUESS_PAPER_FOLDER_ID,
+  DEFAULT_MOCK_TESTS_FOLDER_ID,
   applyVaultAction,
   canMoveNode,
   ensureDefaultGuessPaperFolder,
+  ensureNestedFolderPath,
   findNodeByQuery,
   getBreadcrumbTrail,
   getChildNodes,
   getFolderStats,
   getNodePathLabel,
+  groupNodesByRow,
   searchVaultNodes,
   serializeVaultTreeForAi,
   type MoreVaultNode,
 } from './moreVaultTree';
 
-test('ensureDefaultGuessPaperFolder seeds Guess Paper root folder when missing', () => {
+test('ensureDefaultGuessPaperFolder seeds Guess Paper and Mock Tests root folders when missing', () => {
   const seeded = ensureDefaultGuessPaperFolder([]);
-  assert.equal(seeded.length, 1);
+  assert.equal(seeded.length, 2);
   assert.equal(seeded[0].id, DEFAULT_GUESS_PAPER_FOLDER_ID);
   assert.equal(seeded[0].name, 'Guess Paper');
-  assert.equal(seeded[0].parentId, null);
-  assert.equal(seeded[0].kind, 'folder');
+  assert.equal(seeded[1].id, DEFAULT_MOCK_TESTS_FOLDER_ID);
+  assert.equal(seeded[1].name, 'Mock Tests');
 });
 
 test('nested folder creation, breadcrumbs, and PDF link addition inside Guess Paper', () => {
@@ -133,3 +136,70 @@ test('delete_node cascades nested subfolders and files cleanly', () => {
   const treeText = serializeVaultTreeForAi(del.nextNodes, DEFAULT_GUESS_PAPER_FOLDER_ID);
   assert.match(treeText, /Guess Paper.*\[CURRENT\]/);
 });
+
+test('rows group folders and mock tests cleanly and deleting a row preserves items', () => {
+  let nodes = ensureDefaultGuessPaperFolder([]);
+
+  const rowRes = applyVaultAction(
+    nodes,
+    { type: 'create_row', name: 'JEE 2027 Test Series', parentPathOrId: 'Mock Tests' },
+    { idSalt: 'r1' }
+  );
+  assert.equal(rowRes.ok, true);
+  assert.ok(rowRes.createdNodeId);
+  nodes = rowRes.nextNodes;
+
+  const mockRes = applyVaultAction(
+    nodes,
+    {
+      type: 'link_mock_test',
+      title: 'Full Syllabus Mock 01',
+      mockTestId: 'mock-01',
+      mockSlug: 'full-syllabus-mock-01',
+      mockQuestionCount: 75,
+      mockDurationMinutes: 180,
+      mockExamLabel: 'JEE Main 2027',
+      parentPathOrId: 'Mock Tests',
+      rowNameOrId: rowRes.createdNodeId,
+    },
+    { idSalt: 'mk1' }
+  );
+  assert.equal(mockRes.ok, true);
+  nodes = mockRes.nextNodes;
+
+  const grouped = groupNodesByRow(nodes, DEFAULT_MOCK_TESTS_FOLDER_ID);
+  assert.equal(grouped.rows.length, 1);
+  assert.equal(grouped.rows[0].row.name, 'JEE 2027 Test Series');
+  assert.equal(grouped.rows[0].mocks.length, 1);
+  assert.equal(grouped.ungroupedMocks.length, 0);
+
+  // Deleting row preserves the Mock Test item as ungrouped
+  const delRow = applyVaultAction(nodes, {
+    type: 'delete_node',
+    targetNameOrId: rowRes.createdNodeId!,
+  });
+  assert.equal(delRow.ok, true);
+  const afterGrouped = groupNodesByRow(delRow.nextNodes, DEFAULT_MOCK_TESTS_FOLDER_ID);
+  assert.equal(afterGrouped.rows.length, 0);
+  assert.equal(afterGrouped.ungroupedMocks.length, 1);
+});
+
+test('ensureNestedFolderPath builds deep folder trees and reuses existing folders', () => {
+  const base = ensureDefaultGuessPaperFolder([]);
+  const first = ensureNestedFolderPath(base, DEFAULT_GUESS_PAPER_FOLDER_ID, ['Physics', 'Class 12', 'Optics'], {
+    saltPrefix: 'z1',
+  });
+  assert.equal(first.createdFolders.length, 3);
+  assert.ok(first.leafFolderId);
+
+  const second = ensureNestedFolderPath(
+    first.nextNodes,
+    DEFAULT_GUESS_PAPER_FOLDER_ID,
+    ['physics', 'Class 12', 'Modern Physics'],
+    { saltPrefix: 'z2' }
+  );
+  // Physics and Class 12 reused; only Modern Physics created
+  assert.equal(second.createdFolders.length, 1);
+  assert.equal(second.createdFolders[0].name, 'Modern Physics');
+});
+

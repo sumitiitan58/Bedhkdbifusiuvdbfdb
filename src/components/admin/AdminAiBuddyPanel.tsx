@@ -27,8 +27,8 @@ interface AdminAiBuddyPanelProps {
 
 const QUICK_COMMANDS = [
   'Guess Paper ke andar Physics 2027 aur Chemistry 2027 folders banao',
-  'Formula Book folder banao aur uske andar Class 11 aur Class 12 subfolders banao',
-  'Guess Paper ke andar kya kya folders hain dikhao',
+  'Mock Tests ke andar JEE Main Series naam ki row banao aur uske andar Full Syllabus folder banao',
+  'More section ke saare folders aur rows dikhao',
 ];
 
 function StepStatusIcon({ status }: { status: AdminTaskStepLog['status'] }) {

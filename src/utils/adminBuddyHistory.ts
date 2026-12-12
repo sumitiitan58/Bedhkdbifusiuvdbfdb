@@ -190,6 +190,7 @@ function isValidActionObject(raw: unknown): raw is AdminBuddyAction {
   const type = typeof obj.type === 'string' ? obj.type : '';
   switch (type) {
     case 'create_folder':
+    case 'create_row':
       return typeof obj.name === 'string' && obj.name.trim().length > 0;
     case 'rename_node':
       return (
@@ -219,6 +220,13 @@ function isValidActionObject(raw: unknown): raw is AdminBuddyAction {
         obj.title.trim().length > 0 &&
         typeof obj.fileUrl === 'string' &&
         /^https?:\/\//i.test(obj.fileUrl.trim())
+      );
+    case 'link_mock_test':
+      return (
+        typeof obj.title === 'string' &&
+        obj.title.trim().length > 0 &&
+        typeof obj.mockTestId === 'string' &&
+        obj.mockTestId.trim().length > 0
       );
     case 'list_tree':
       return true;

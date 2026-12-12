@@ -15,7 +15,7 @@ import { THEMES, type ThemeId } from '../config/themes';
 import { LAYOUT_STYLES, type LayoutStyleId } from '../config/layoutStyles';
 import {
   applyVaultAction,
-  ensureDefaultGuessPaperFolder,
+  ensureDefaultVaultFolders,
   getNodePathLabel,
   serializeVaultTreeForAi,
   type AdminBuddyAction,
@@ -34,14 +34,18 @@ import {
   type AppearanceSnapshot,
 } from '../utils/adminBuddyHistory';
 import {
+  importNestedZipArchiveToVault,
+  importSingleMockZipToMoreFolder,
   loadCachedMoreVaultNodes,
   saveCachedMoreVaultNodes,
   saveMoreVaultNode,
   subscribeMoreVaultNodes,
   syncMoreVaultSnapshotDiff,
   uploadPdfToMoreFolder,
+  type NestedZipImportProgress,
 } from '../services/moreVaultService';
 import { requestAdminAiBuddyPlan } from '../services/geminiClient';
+import type { MockTestRecord } from '../types';
 
 export interface ActiveBuddyRun {
   id: string;
@@ -62,14 +66,21 @@ interface MoreVaultContextValue {
   canRedo: boolean;
   activeRun: ActiveBuddyRun | null;
   busy: boolean;
+  createRow: (params: {
+    name: string;
+    parentId: string | null;
+    description?: string;
+  }) => Promise<{ ok: boolean; message: string; nodeId?: string }>;
   createFolder: (params: {
     name: string;
     parentId: string | null;
+    rowId?: string | null;
     description?: string;
   }) => Promise<{ ok: boolean; message: string; nodeId?: string }>;
   uploadPdfsToFolder: (params: {
     files: File[];
     parentId: string | null;
+    rowId?: string | null;
     customTitle?: string;
     description?: string;
     onProgress?: (percent: number, fileName: string) => void;
@@ -78,12 +89,34 @@ interface MoreVaultContextValue {
     title: string;
     fileUrl: string;
     parentId: string | null;
+    rowId?: string | null;
     description?: string;
+  }) => Promise<{ ok: boolean; message: string }>;
+  linkExistingMockTestToFolder: (params: {
+    mockTest: MockTestRecord;
+    parentId: string | null;
+    rowId?: string | null;
+  }) => Promise<{ ok: boolean; message: string }>;
+  importMockZipToFolder: (params: {
+    file: File;
+    parentId: string | null;
+    rowId?: string | null;
+    customTitle?: string;
+    durationMinutes?: number;
+    onProgress?: (label: string, percent: number) => void;
+  }) => Promise<{ ok: boolean; message: string }>;
+  importNestedZipToFolder: (params: {
+    files: File[];
+    parentId: string | null;
+    rowId?: string | null;
+    stripSingleRootWrapper?: boolean;
+    onProgress?: (progress: NestedZipImportProgress & { fileName: string }) => void;
   }) => Promise<{ ok: boolean; message: string }>;
   renameNode: (nodeId: string, newName: string) => Promise<{ ok: boolean; message: string }>;
   moveNode: (
     nodeId: string,
-    targetParentId: string | null
+    targetParentId: string | null,
+    targetRowId?: string | null
   ) => Promise<{ ok: boolean; message: string }>;
   deleteNode: (nodeId: string) => Promise<{ ok: boolean; message: string }>;
   runAiBuddyCommand: (
@@ -138,7 +171,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsub = subscribeMoreVaultNodes((liveNodes) => {
-      const ensured = ensureDefaultGuessPaperFolder(liveNodes);
+      const ensured = ensureDefaultVaultFolders(liveNodes);
       setNodes(ensured);
       nodesRef.current = ensured;
       setLoading(false);
@@ -147,7 +180,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const commitLocalNodes = useCallback((nextNodes: MoreVaultNode[]) => {
-    const ensured = ensureDefaultGuessPaperFolder(nextNodes);
+    const ensured = ensureDefaultVaultFolders(nextNodes);
     nodesRef.current = ensured;
     setNodes(ensured);
     saveCachedMoreVaultNodes(ensured);
@@ -156,12 +189,69 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
 
   const assertAdmin = useCallback(() => {
     if (!isAuthorizedAdmin) {
-      throw new Error('Only authorized Admin accounts can modify folders, PDFs, or run Admin AI Buddy.');
+      throw new Error(
+        'Only authorized Admin accounts can modify folders, rows, mock tests, ZIP imports, or run Admin AI Buddy.'
+      );
     }
   }, [isAuthorizedAdmin]);
 
-  const createFolder = useCallback(
+  const createRow = useCallback(
     async (params: { name: string; parentId: string | null; description?: string }) => {
+      assertAdmin();
+      const beforeNodes = cloneVaultNodes(nodesRef.current);
+      const result = applyVaultAction(
+        beforeNodes,
+        {
+          type: 'create_row',
+          name: params.name,
+          parentPathOrId: params.parentId,
+          description: params.description,
+        },
+        {
+          currentFolderId: params.parentId,
+          actorEmail: firebaseUser?.email || 'admin',
+        }
+      );
+
+      if (!result.ok) {
+        return { ok: false, message: result.detail };
+      }
+
+      const nextNodes = commitLocalNodes(result.nextNodes);
+      await syncMoreVaultSnapshotDiff(beforeNodes, nextNodes);
+
+      const tx: AdminTaskTransaction = {
+        id: `tx-row-${Date.now().toString(36)}`,
+        command: `Create row "${params.name.trim()}"`,
+        summary: result.detail,
+        createdAt: new Date().toISOString(),
+        source: 'manual',
+        steps: [
+          {
+            id: `st-row-${Date.now().toString(36)}`,
+            stepNumber: 1,
+            title: `Create row "${params.name.trim()}"`,
+            actionType: 'create_row',
+            status: 'done',
+            detail: result.detail,
+          },
+        ],
+        beforeNodes,
+        afterNodes: nextNodes,
+      };
+      setHistoryState((prev) => pushAdminTransaction(prev, tx));
+      return { ok: true, message: result.detail, nodeId: result.createdNodeId };
+    },
+    [assertAdmin, commitLocalNodes, firebaseUser?.email]
+  );
+
+  const createFolder = useCallback(
+    async (params: {
+      name: string;
+      parentId: string | null;
+      rowId?: string | null;
+      description?: string;
+    }) => {
       assertAdmin();
       const beforeNodes = cloneVaultNodes(nodesRef.current);
       const result = applyVaultAction(
@@ -170,6 +260,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
           type: 'create_folder',
           name: params.name,
           parentPathOrId: params.parentId,
+          rowNameOrId: params.rowId ?? null,
           description: params.description,
         },
         {
@@ -214,6 +305,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
     async (params: {
       files: File[];
       parentId: string | null;
+      rowId?: string | null;
       customTitle?: string;
       description?: string;
       onProgress?: (percent: number, fileName: string) => void;
@@ -241,6 +333,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
             file,
             title,
             parentId: params.parentId,
+            rowId: params.rowId ?? null,
             description: params.description,
             uploadedBy: firebaseUser?.email || 'admin',
             onProgress: (pct) => params.onProgress?.(pct, file.name),
@@ -286,6 +379,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
       title: string;
       fileUrl: string;
       parentId: string | null;
+      rowId?: string | null;
       description?: string;
     }) => {
       assertAdmin();
@@ -297,6 +391,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
           title: params.title,
           fileUrl: params.fileUrl,
           parentPathOrId: params.parentId,
+          rowNameOrId: params.rowId ?? null,
           description: params.description,
         },
         {
@@ -336,6 +431,208 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
       };
       setHistoryState((prev) => pushAdminTransaction(prev, tx));
       return { ok: true, message: result.detail };
+    },
+    [assertAdmin, commitLocalNodes, firebaseUser?.email]
+  );
+
+  const linkExistingMockTestToFolder = useCallback(
+    async (params: {
+      mockTest: MockTestRecord;
+      parentId: string | null;
+      rowId?: string | null;
+    }) => {
+      assertAdmin();
+      const beforeNodes = cloneVaultNodes(nodesRef.current);
+      const result = applyVaultAction(
+        beforeNodes,
+        {
+          type: 'link_mock_test',
+          title: params.mockTest.title,
+          mockTestId: params.mockTest.id,
+          mockSlug: params.mockTest.slug || params.mockTest.id,
+          mockQuestionCount: params.mockTest.totalQuestions,
+          mockDurationMinutes: params.mockTest.durationMinutes,
+          mockExamLabel: params.mockTest.examCategory || params.mockTest.examType || 'CBT Mock',
+          mockSubjectLabel: params.mockTest.syllabus?.[0]?.subject || '',
+          parentPathOrId: params.parentId,
+          rowNameOrId: params.rowId ?? null,
+          description:
+            params.mockTest.seoDescription ||
+            `${params.mockTest.totalQuestions} Questions · ${params.mockTest.durationMinutes} min NTA CBT Mock`,
+        },
+        {
+          currentFolderId: params.parentId,
+          actorEmail: firebaseUser?.email || 'admin',
+        }
+      );
+
+      if (!result.ok) {
+        return { ok: false, message: result.detail };
+      }
+
+      const nextNodes = commitLocalNodes(result.nextNodes);
+      const createdNode = nextNodes.find((n) => n.id === result.createdNodeId);
+      if (createdNode) {
+        await saveMoreVaultNode(createdNode);
+      }
+
+      const tx: AdminTaskTransaction = {
+        id: `tx-mk-${Date.now().toString(36)}`,
+        command: `Add Mock Test "${params.mockTest.title}"`,
+        summary: result.detail,
+        createdAt: new Date().toISOString(),
+        source: 'manual',
+        steps: [
+          {
+            id: `st-mk-${Date.now().toString(36)}`,
+            stepNumber: 1,
+            title: result.detail,
+            actionType: 'link_mock_test',
+            status: 'done',
+            detail: `Linked live CBT Mock (${params.mockTest.totalQuestions} Qs)`,
+          },
+        ],
+        beforeNodes,
+        afterNodes: nextNodes,
+      };
+      setHistoryState((prev) => pushAdminTransaction(prev, tx));
+      return { ok: true, message: result.detail };
+    },
+    [assertAdmin, commitLocalNodes, firebaseUser?.email]
+  );
+
+  const importMockZipToFolder = useCallback(
+    async (params: {
+      file: File;
+      parentId: string | null;
+      rowId?: string | null;
+      customTitle?: string;
+      durationMinutes?: number;
+      onProgress?: (label: string, percent: number) => void;
+    }) => {
+      assertAdmin();
+      const beforeNodes = cloneVaultNodes(nodesRef.current);
+      setBusy(true);
+      try {
+        const { mockNode, mockTest } = await importSingleMockZipToMoreFolder({
+          file: params.file,
+          parentId: params.parentId,
+          rowId: params.rowId ?? null,
+          customTitle: params.customTitle,
+          durationMinutes: params.durationMinutes,
+          uploadedBy: firebaseUser?.email || 'admin',
+          onProgress: params.onProgress,
+        });
+
+        const nextNodes = commitLocalNodes([...beforeNodes, mockNode]);
+        const folderLabel = getNodePathLabel(nextNodes, params.parentId);
+        const summary = `Imported CBT Mock Test "${mockTest.title}" (${mockTest.totalQuestions} Qs) into ${folderLabel}.`;
+
+        const tx: AdminTaskTransaction = {
+          id: `tx-mkzip-${Date.now().toString(36)}`,
+          command: `Import Mock Test ZIP "${mockTest.title}"`,
+          summary,
+          createdAt: new Date().toISOString(),
+          source: 'manual',
+          steps: [
+            {
+              id: `st-mkzip-${Date.now().toString(36)}`,
+              stepNumber: 1,
+              title: `Imported "${mockTest.title}" into ${folderLabel}`,
+              actionType: 'link_mock_test',
+              status: 'done',
+              detail: `${mockTest.totalQuestions} questions published to NTA CBT player.`,
+            },
+          ],
+          beforeNodes,
+          afterNodes: nextNodes,
+        };
+        setHistoryState((prev) => pushAdminTransaction(prev, tx));
+        return { ok: true, message: summary };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Mock Test ZIP import failed.',
+        };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [assertAdmin, commitLocalNodes, firebaseUser?.email]
+  );
+
+  const importNestedZipToFolder = useCallback(
+    async (params: {
+      files: File[];
+      parentId: string | null;
+      rowId?: string | null;
+      stripSingleRootWrapper?: boolean;
+      onProgress?: (progress: NestedZipImportProgress & { fileName: string }) => void;
+    }) => {
+      assertAdmin();
+      if (!params.files || params.files.length === 0) {
+        return { ok: false, message: 'Please choose at least one .zip file.' };
+      }
+
+      const beforeNodes = cloneVaultNodes(nodesRef.current);
+      let workingNodes = cloneVaultNodes(beforeNodes);
+      const allSteps: AdminTaskStepLog[] = [];
+      let totalFolders = 0;
+      let totalPdfs = 0;
+      let totalMocks = 0;
+
+      setBusy(true);
+      try {
+        for (const file of params.files) {
+          const res = await importNestedZipArchiveToVault({
+            file,
+            baseParentId: params.parentId,
+            targetRowId: params.rowId ?? null,
+            stripSingleRootWrapper: params.stripSingleRootWrapper ?? false,
+            existingNodes: workingNodes,
+            uploadedBy: firebaseUser?.email || 'admin',
+            onProgress: (p) => params.onProgress?.({ ...p, fileName: file.name }),
+            onIntermediateNodes: (intermediate) => {
+              commitLocalNodes(intermediate);
+            },
+          });
+
+          workingNodes = commitLocalNodes(res.nextNodes);
+          totalFolders += res.createdFoldersCount;
+          totalPdfs += res.uploadedPdfsCount;
+          totalMocks += res.importedMocksCount;
+          for (const st of res.stepLogs) {
+            allSteps.push({ ...st, stepNumber: allSteps.length + 1 });
+          }
+        }
+
+        const folderLabel = getNodePathLabel(workingNodes, params.parentId);
+        const parts: string[] = [];
+        if (totalFolders > 0) parts.push(`${totalFolders} folder${totalFolders === 1 ? '' : 's'}`);
+        if (totalPdfs > 0) parts.push(`${totalPdfs} PDF${totalPdfs === 1 ? '' : 's'}`);
+        if (totalMocks > 0) parts.push(`${totalMocks} Mock Test${totalMocks === 1 ? '' : 's'}`);
+        const summary = `Imported ${parts.join(', ') || 'archive'} inside ${folderLabel} with exact folder structure preserved.`;
+
+        const tx: AdminTaskTransaction = {
+          id: `tx-zip-${Date.now().toString(36)}`,
+          command: `Import ZIP (${params.files.map((f) => f.name).join(', ')}) into ${folderLabel}`,
+          summary,
+          createdAt: new Date().toISOString(),
+          source: 'manual',
+          steps: allSteps.slice(0, 40),
+          beforeNodes,
+          afterNodes: workingNodes,
+        };
+        setHistoryState((prev) => pushAdminTransaction(prev, tx));
+        return { ok: true, message: summary };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Nested ZIP import failed.',
+        };
+      } finally {
+        setBusy(false);
+      }
     },
     [assertAdmin, commitLocalNodes, firebaseUser?.email]
   );
@@ -380,7 +677,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
   );
 
   const moveNode = useCallback(
-    async (nodeId: string, targetParentId: string | null) => {
+    async (nodeId: string, targetParentId: string | null, targetRowId?: string | null) => {
       assertAdmin();
       const beforeNodes = cloneVaultNodes(nodesRef.current);
       const result = applyVaultAction(
@@ -389,6 +686,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
           type: 'move_node',
           targetNameOrId: nodeId,
           destinationFolderNameOrId: targetParentId,
+          destinationRowNameOrId: targetRowId ?? null,
         },
         { actorEmail: firebaseUser?.email || 'admin' }
       );
@@ -502,7 +800,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
       steps[0] = {
         ...steps[0],
         status: 'done',
-        detail: `Restored folder & PDF state prior to "${transaction.command}".`,
+        detail: `Restored vault state prior to "${transaction.command}".`,
       };
       steps[1] = { ...steps[1], status: 'running' };
       setActiveRun({
@@ -714,7 +1012,6 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
               : 'Checked vault tree — no folder mutation required.',
         };
 
-        // Handle AI-planned undo / redo directly
         if (plan.steps.length === 1 && plan.steps[0].action.type === 'undo') {
           setBusy(false);
           const undoRes = await undoLastTask();
@@ -761,7 +1058,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
             provider: plan.provider,
           });
 
-          await sleep(160);
+          await sleep(150);
 
           if (action.type === 'set_site_appearance') {
             const nextTheme =
@@ -822,7 +1119,7 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
           const syncStep: AdminTaskStepLog = {
             id: `${runId}-sync`,
             stepNumber: allSteps.length + 1,
-            title: 'Syncing folder & file changes to Firebase',
+            title: 'Syncing folder, row & file changes to Firebase',
             actionType: 'sync',
             status: 'running',
           };
@@ -925,9 +1222,13 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
       canRedo: historyState.redoStack.length > 0,
       activeRun,
       busy,
+      createRow,
       createFolder,
       uploadPdfsToFolder,
       addPdfLinkToFolder,
+      linkExistingMockTestToFolder,
+      importMockZipToFolder,
+      importNestedZipToFolder,
       renameNode,
       moveNode,
       deleteNode,
@@ -943,9 +1244,13 @@ export function MoreVaultProvider({ children }: { children: ReactNode }) {
       historyState,
       activeRun,
       busy,
+      createRow,
       createFolder,
       uploadPdfsToFolder,
       addPdfLinkToFolder,
+      linkExistingMockTestToFolder,
+      importMockZipToFolder,
+      importNestedZipToFolder,
       renameNode,
       moveNode,
       deleteNode,
